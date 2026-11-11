@@ -31,7 +31,7 @@ export function morningGreetingLine(role: BriefingRole): string {
     case 'cheryl':
       return 'Good morning, Cheryl.';
     case 'gm':
-      return 'Good morning — Fitzroy Espresso';
+      return 'Good morning — Pret Victoria Hub';
     case 'playtomic':
       return 'Good morning — Coffee & Co (UK)';
     case 'dunkin':
@@ -57,7 +57,7 @@ export function timeAwareGreeting(role: BriefingRole): string {
     case 'cheryl':
       return `Good ${tod}, Cheryl.`;
     case 'gm':
-      return `Good ${tod} — Fitzroy Espresso`;
+      return `Good ${tod} — Pret Victoria Hub`;
     case 'playtomic':
       return `Good ${tod} — Coffee & Co (UK)`;
     case 'dunkin':

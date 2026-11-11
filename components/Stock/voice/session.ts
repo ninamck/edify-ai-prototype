@@ -171,11 +171,12 @@ function todayAt(hours: number, minutes: number): string {
 
 const DEMO_WALK_IN_SEEDED = new Set([
   'ing-spinach', 'ing-cream', 'sr-pesto-base', 'rc-chicken-avo', 'ing-avocado', 'mp-avocado',
-  'mp-mozzarella', 'fe-almond-milk', 'fe-greek-yogurt', 'fe-butter', 'fe-cheddar',
+  'mp-mozzarella', 'fe-pret-brie-slices', 'fe-pret-mature-cheddar-slices', 'fe-pret-humous-2024',
+  'fe-pret-butter-spreadable',
 ]);
 
 /**
- * The `?demo=1` starting point at Fitzroy Espresso: Front counter and
+ * The `?demo=1` starting point at Pret Victoria Hub: Front counter and
  * Bar fridge done, Freezer finished with one item it can't count, and
  * the Walk-in part-way through, so the strip and sheet show every state.
  */

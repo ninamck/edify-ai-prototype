@@ -204,7 +204,7 @@ export default function ProductEditPage() {
                 }}
               />
               <div style={{ fontSize: 14, color: 'var(--color-text-muted)', marginTop: 6 }}>
-                {supplier?.name ?? 'No supplier'} \u00b7 code <strong style={{ color: 'var(--color-text-secondary)' }}>{draft.supplierCode || '—'}</strong>
+                {supplier?.name ?? 'No supplier'} · code <strong style={{ color: 'var(--color-text-secondary)' }}>{draft.supplierCode || '—'}</strong>
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
@@ -280,6 +280,13 @@ export default function ProductEditPage() {
           {/* Pack & price */}
           <Card>
             <SectionHeading>Pack & price</SectionHeading>
+            {draft.demoValues && (
+              <p role="note" style={{ ...noteStyle, marginBottom: 14 }}>
+                Demo values. Pret&apos;s export gave the name and code; the pack, cost and units here are plausible stand-ins
+                {draft.countUnit ? `. Counted in ${countUnitLabel(draft.countUnit)}` : ''}
+                {draft.storageArea ? `, kept in ${draft.storageArea.toLowerCase()}` : ''}.
+              </p>
+            )}
             <FieldGrid>
               <Field label="Pack type" span={2}>
                 <PillRadio
@@ -367,12 +374,17 @@ export default function ProductEditPage() {
         <Card>
           <CollapsibleHeading
             label="Food details"
-            count={`${draft.allergensContains.length} allergen${draft.allergensContains.length === 1 ? '' : 's'} \u00b7 ${Object.values(draft.nutrition).filter((v) => v != null).length} nutrition value${Object.values(draft.nutrition).filter((v) => v != null).length === 1 ? '' : 's'}`}
+            count={`${draft.allergensNotProvided ? 'Allergens not provided' : `${draft.allergensContains.length} allergen${draft.allergensContains.length === 1 ? '' : 's'}`} \u00b7 ${Object.values(draft.nutrition).filter((v) => v != null).length} nutrition value${Object.values(draft.nutrition).filter((v) => v != null).length === 1 ? '' : 's'}`}
             open={openFood}
             onToggle={() => setOpenFood((v) => !v)}
           />
           {openFood && (
             <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {draft.allergensNotProvided && (
+                <p role="note" style={noteStyle}>
+                  Allergens not provided. Pret&apos;s export didn&apos;t carry reliable allergen data, so this grid is blank rather than &ldquo;none&rdquo;. Recipes using this product show allergens as unknown until someone fills it in.
+                </p>
+              )}
               <FieldBlock label="Contains">
                 <AllergenGrid value={draft.allergensContains} onChange={(v) => update('allergensContains', v)} />
               </FieldBlock>
@@ -827,4 +839,20 @@ const miniBtnStyle: React.CSSProperties = {
   color: 'var(--color-text-secondary)',
   fontSize: 12, fontWeight: 600,
   cursor: 'pointer', fontFamily: 'var(--font-primary)',
+};
+
+const COUNT_UNIT_LABELS: Record<string, string> = { each: 'single items', loaf: 'loaves', box: 'boxes' };
+
+function countUnitLabel(unit: string): string {
+  return COUNT_UNIT_LABELS[unit] ?? `${unit}s`;
+}
+
+const noteStyle: React.CSSProperties = {
+  margin: 0,
+  padding: '10px 12px',
+  borderRadius: 8,
+  background: 'var(--color-bg-hover)',
+  fontSize: 13,
+  lineHeight: 1.5,
+  color: 'var(--color-text-secondary)',
 };

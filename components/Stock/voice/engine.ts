@@ -214,7 +214,7 @@ const ALL_UNIT_STEMS = new Set(
 
 // ─── Item vocabulary ──────────────────────────────────────────────────────────
 // Keyed by `aliasKey(item.id)`, so one entry covers the same item at every
-// Fitzroy site (`fe-coke`, `kx-coke`, … and `ing-kx-oatmilk` → `ing-oatmilk`).
+// Pret site (`fe-coke`, `kx-coke`, … and `ing-kx-oatmilk` → `ing-oatmilk`).
 
 export function aliasKey(id: string): string {
   return id.replace(/^(fe|kx|hr|is)-/, '').replace(/^ing-(kx|hr|is)-/, 'ing-');

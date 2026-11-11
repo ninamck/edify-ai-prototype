@@ -242,7 +242,7 @@ export default function ScheduledReportsPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         editingReport={editing}
-        siteLabel="Fitzroy"
+        siteLabel="Pret"
         dataWindowLabel="Last complete week as of send date"
         defaultMode="schedule"
       />

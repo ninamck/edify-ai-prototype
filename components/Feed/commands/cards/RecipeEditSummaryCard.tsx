@@ -28,7 +28,7 @@ interface RecipeEditSummaryCardProps {
   onCancel: () => void;
 }
 
-const SITE_OPTIONS = ['Fitzroy', 'Brunswick', 'Carlton', 'Northcote'];
+const SITE_OPTIONS = ['Pret', 'Brunswick', 'Carlton', 'Northcote'];
 
 /**
  * Step 5 of the Update-recipe wizard. Shows a clean diff line plus a

@@ -47,7 +47,7 @@ export default function BenchesTab({ siteId, editing, staged, onStage, health }:
           description="Spokes and most hybrid sites don't run their own benches — the linked hub bakes for them."
         >
           <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-            Switch to the hub site (e.g. Fitzroy Espresso) from the picker above to manage its
+            Switch to the hub site (e.g. Pret Victoria Hub) from the picker above to manage its
             benches.
           </span>
         </Section>

@@ -322,7 +322,7 @@ export default function Mvp1Shell() {
         ? 'Coffee & Co (UK)'
         : briefingRole === 'plato'
           ? 'Platō Coffee'
-          : 'Fitzroy Espresso';
+          : 'Pret Victoria Hub';
 
   function renderDashboardTab() {
     if (briefingRole === 'dunkin') {

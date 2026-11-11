@@ -42,7 +42,6 @@ export default function ApprovalsLayout({ children }: { children: React.ReactNod
         <AreaTopBar
           title="Orders"
           tabs={ORDERS_TABS}
-          siteName="Fitzroy Espresso"
           backTo="/"
         />
 

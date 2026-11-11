@@ -81,7 +81,7 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
       >
       <AreaTopBar
         title={title}
-        siteName="Fitzroy Espresso"
+        siteName="Pret Victoria Hub"
         onBack={handleBack}
       />
 

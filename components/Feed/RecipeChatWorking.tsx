@@ -8,7 +8,7 @@ export const RECIPE_EDIFY_TASKS = [
   'Match ingredients to Bidfood & Urban Fresh catalogue',
   'Pull latest contract prices and pack sizes',
   'Calculate plate cost & food cost % vs target',
-  'Create recipe card in Fitzroy Espresso library',
+  'Create recipe card in Pret Victoria Hub library',
   'Stage weekend production & prep sheet entries',
 ] as const;
 

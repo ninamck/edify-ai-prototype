@@ -41,7 +41,7 @@ export default function CreditNotesLayout({ children }: { children: React.ReactN
         <AreaTopBar
           title="Reconcile"
           tabs={INVOICES_TABS}
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           backTo="/"
         />
 

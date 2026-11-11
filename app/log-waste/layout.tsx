@@ -69,7 +69,7 @@ export default function LogWasteLayout({ children }: { children: React.ReactNode
               marginTop: '2px',
             }}
           >
-            Fitzroy Espresso
+            Pret Victoria Hub
           </div>
         </div>
       </header>

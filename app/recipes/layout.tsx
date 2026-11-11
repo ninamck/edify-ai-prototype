@@ -34,7 +34,7 @@ export default function RecipesLayout({ children }: { children: React.ReactNode 
       >
         <AreaTopBar
           title="Manage Recipes"
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           rightSlot={<DemoControls variant="inline" />}
           backTo="/"
         />

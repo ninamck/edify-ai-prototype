@@ -53,7 +53,7 @@ export default function ReceiveLayout({ children }: { children: React.ReactNode 
             value: acceptedActive ? 'accepted' : 'receive',
             onChange: id => router.push(id === 'accepted' ? '/receive/accepted' : '/receive'),
           }}
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           backTo="/"
         />
 

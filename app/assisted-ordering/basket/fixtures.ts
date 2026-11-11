@@ -1,10 +1,14 @@
 import { isMultiCurrencyDemo } from '@/lib/demoConfig';
+import { PRET_CATALOGUE } from '@/components/Pret/pretCatalogue';
+import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
 import { addDays, isoDate, parseIsoDate } from './format';
 import type {
   BasketFixtures, BasketLine, BasketOrder, CatalogueProduct, DemandChange, ForecastTile, SupplierSummary,
 } from './types';
 
-export const SITE_NAME = 'Fitzroy Espresso';
+export type BasketSite = { id: string; name: string; spoke: boolean };
+
+export const DEFAULT_BASKET_SITE: BasketSite = { id: 'fitzroy-espresso', name: 'Pret Victoria Hub', spoke: false };
 export const APPROVAL_LIMIT = 200;
 
 /** Typical use by weekday, Sunday first. Fridays and Saturdays run busiest. */
@@ -89,6 +93,21 @@ type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' |
 
 export type FixtureLine = BasketLine & { startQuantity: number };
 
+/** Spokes sell less, so they use less and order less, but never round a line to nothing. */
+function scaleSpec(spec: LineSpec, scale: number): LineSpec {
+  if (scale === 1) return spec;
+  const round = (n: number) => Math.max(1, Math.round(n * scale));
+  return {
+    ...spec,
+    daily: Math.round(spec.daily * scale * 100) / 100,
+    onHand: spec.onHand === null ? null : Math.round(spec.onHand * scale),
+    suggested: spec.suggested === 0 ? 0 : round(spec.suggested),
+    startQuantity: spec.startQuantity === undefined ? undefined : round(spec.startQuantity),
+    last: spec.last.map((q) => (q === 0 ? 0 : round(q))),
+    rule: spec.rule ? { ...spec.rule, from: round(spec.rule.from), to: round(spec.rule.to) } : undefined,
+  };
+}
+
 function buildLine(spec: LineSpec, ctx: { today: string; now: Date; coverEnd: string; demand: DemandChange | null }): FixtureLine {
   const { daily, last, incoming = [], overdue = [], stockDaysOld = 0, startQuantity, ...rest } = spec;
   const stockAsOf = new Date(ctx.now);
@@ -113,29 +132,14 @@ const ALL_DAYS_BUT_SUNDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function suppliersFor(now: Date): SupplierSummary[] {
   const suppliers: SupplierSummary[] = [
     {
-      id: 'sup-cheese', name: 'The Cheese Board', currency: 'GBP', minimum: 120,
-      categories: ['Cheese', 'Dairy'], deliveryDays: ALL_DAYS_BUT_SUNDAY,
+      id: 'sup-bfl', name: 'BFL chilled', currency: 'GBP', minimum: 150,
+      categories: ['Bread', 'Dairy', 'Fruit and veg', 'Meat', 'Fillings'], deliveryDays: ALL_DAYS_BUT_SUNDAY,
       cutOffTime: relativeClock(now, 2 * 60 * 60 * 1000, 'up'), leadTimeDays: 2,
     },
     {
-      id: 'sup-bidvest', name: 'Bidvest', currency: 'GBP', minimum: 220,
-      categories: ['Dry goods', 'Chilled', 'Frozen'], deliveryDays: ALL_DAYS_BUT_SUNDAY,
-      cutOffTime: '23:00', leadTimeDays: 1,
-    },
-    {
-      id: 'sup-cpu', name: 'CPU Central Kitchen', currency: 'GBP', minimum: 0,
-      categories: ['Bakery', 'Dairy', 'Prep'], deliveryDays: ALL_DAYS_BUT_SUNDAY,
-      cutOffTime: relativeClock(now, -60 * 60 * 1000, 'down'), leadTimeDays: 1,
-    },
-    {
-      id: 'sup-freshearth', name: 'Fresh Earth Produce', currency: 'GBP', minimum: 60,
-      categories: ['Fruit and veg', 'Herbs'], deliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-      cutOffTime: '18:00', leadTimeDays: 1,
-    },
-    {
-      id: 'sup-risebakery', name: 'Rise Bakery', currency: 'GBP', minimum: 0,
-      categories: ['Pastries', 'Bread'], deliveryDays: ['Sun', ...ALL_DAYS_BUT_SUNDAY],
-      cutOffTime: '20:00', leadTimeDays: 1,
+      id: 'sup-bfl-ambient', name: 'BFL ambient and frozen', currency: 'GBP', minimum: 100,
+      categories: ['Drinks', 'Snacks', 'Bakery', 'Packaging', 'Coffee bar'], deliveryDays: ['Mon', 'Wed', 'Fri'],
+      cutOffTime: relativeClock(now, -60 * 60 * 1000, 'down'), leadTimeDays: 2,
     },
   ];
   if (isMultiCurrencyDemo) {
@@ -148,30 +152,31 @@ function suppliersFor(now: Date): SupplierSummary[] {
   return suppliers;
 }
 
+const COUNT_UNIT_PLURAL: Record<string, string> = { each: 'units' };
+const PACK_PLURAL: Record<string, string> = { box: 'boxes' };
+
+/** Chilled lines go on the chilled drop; drinks, snacks, frozen and packaging on the other. */
+function bflSupplierFor(item: PretCatalogueItem): string {
+  if (item.area === 'Freezer' || item.area === 'Dry store' || item.area === 'Front counter') return 'sup-bfl-ambient';
+  if (item.kind === 'drink') return 'sup-bfl-ambient';
+  return 'sup-bfl';
+}
+
+function pretCatalogueProduct(item: PretCatalogueItem): CatalogueProduct {
+  return {
+    productId: item.id,
+    supplierId: bflSupplierFor(item),
+    name: item.name,
+    orderUnit: item.packUnit,
+    orderUnitPlural: PACK_PLURAL[item.packUnit] ?? `${item.packUnit}s`,
+    packSize: item.packQty,
+    stockUnit: COUNT_UNIT_PLURAL[item.countUnitPlural] ?? item.countUnitPlural,
+    unitPrice: item.packCost,
+  };
+}
+
 const CATALOGUE: CatalogueProduct[] = [
-  { productId: 'chicken', supplierId: 'sup-bidvest', name: 'Chicken Breast', orderUnit: 'bag', orderUnitPlural: 'bags', packSize: 5, stockUnit: 'kg', unitPrice: 38.5 },
-  { productId: 'evoo', supplierId: 'sup-bidvest', name: 'Extra Virgin Olive Oil', orderUnit: 'bottle', orderUnitPlural: 'bottles', packSize: 5, stockUnit: 'l', unitPrice: 34.8 },
-  { productId: 'tomato-paste', supplierId: 'sup-bidvest', name: 'Tomato Paste', orderUnit: 'case', orderUnitPlural: 'cases', packSize: 12, stockUnit: 'tins', unitPrice: 14.4 },
-  { productId: 'doughnuts', supplierId: 'sup-bidvest', name: 'Doughnuts', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 12, stockUnit: 'units', unitPrice: 16.8 },
-  { productId: 'oat-milk', supplierId: 'sup-bidvest', name: 'Oat Milk', orderUnit: 'case', orderUnitPlural: 'cases', packSize: 6, stockUnit: 'l', unitPrice: 13.2 },
-  { productId: 'coconut-milk', supplierId: 'sup-bidvest', name: 'Coconut Milk', orderUnit: 'case', orderUnitPlural: 'cases', packSize: 12, stockUnit: 'tins', unitPrice: 15.6 },
-  { productId: 'smoked-salmon', supplierId: 'sup-bidvest', name: 'Smoked Salmon', orderUnit: 'pack', orderUnitPlural: 'packs', packSize: 1, stockUnit: 'kg', unitPrice: 24.9 },
-  { productId: 'bread-flour', supplierId: 'sup-cpu', name: 'Bread Flour', orderUnit: 'bag', orderUnitPlural: 'bags', packSize: 12.5, stockUnit: 'kg', unitPrice: 14.6 },
-  { productId: 'butter', supplierId: 'sup-cpu', name: 'Butter', orderUnit: 'case', orderUnitPlural: 'cases', packSize: 5, stockUnit: 'kg', unitPrice: 42.5 },
-  { productId: 'vanilla', supplierId: 'sup-cpu', name: 'Vanilla Extract', orderUnit: 'bottle', orderUnitPlural: 'bottles', packSize: 1, stockUnit: 'bottles', unitPrice: 11.2 },
-  { productId: 'gruyere', supplierId: 'sup-cheese', name: 'Gruyère', orderUnit: 'piece', orderUnitPlural: 'pieces', packSize: 0.5, stockUnit: 'kg', unitPrice: 9.8 },
-  { productId: 'cream', supplierId: 'sup-cheese', name: 'Whipping Cream', orderUnit: 'case', orderUnitPlural: 'cases', packSize: 6, stockUnit: 'l', unitPrice: 16.2 },
-  { productId: 'cheddar', supplierId: 'sup-cheese', name: 'Mature Cheddar', orderUnit: 'block', orderUnitPlural: 'blocks', packSize: 2.5, stockUnit: 'kg', unitPrice: 27.5 },
-  { productId: 'avocados', supplierId: 'sup-freshearth', name: 'Avocados', orderUnit: 'tray', orderUnitPlural: 'trays', packSize: 10, stockUnit: 'units', unitPrice: 9.5 },
-  { productId: 'spinach', supplierId: 'sup-freshearth', name: 'Baby Spinach', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 1, stockUnit: 'kg', unitPrice: 6.8 },
-  { productId: 'lemons', supplierId: 'sup-freshearth', name: 'Lemons', orderUnit: 'net', orderUnitPlural: 'nets', packSize: 20, stockUnit: 'units', unitPrice: 5.4 },
-  { productId: 'basil', supplierId: 'sup-freshearth', name: 'Fresh Basil', orderUnit: 'pot', orderUnitPlural: 'pots', packSize: 1, stockUnit: 'pots', unitPrice: 1.95 },
-  { productId: 'rocket', supplierId: 'sup-freshearth', name: 'Wild Rocket', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 1, stockUnit: 'kg', unitPrice: 7.2 },
-  { productId: 'sourdough', supplierId: 'sup-freshearth', name: 'Sourdough Loaf', orderUnit: 'pack', orderUnitPlural: 'packs', packSize: 4, stockUnit: 'loaves', unitPrice: 12.8 },
-  { productId: 'croissants', supplierId: 'sup-risebakery', name: 'Croissants', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 12, stockUnit: 'units', unitPrice: 14.4 },
-  { productId: 'pain-au-chocolat', supplierId: 'sup-risebakery', name: 'Pain au Chocolat', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 8, stockUnit: 'units', unitPrice: 11.6 },
-  { productId: 'cinnamon-scrolls', supplierId: 'sup-risebakery', name: 'Cinnamon Scrolls', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 6, stockUnit: 'units', unitPrice: 9.9 },
-  { productId: 'almond-danish', supplierId: 'sup-risebakery', name: 'Almond Danishes', orderUnit: 'box', orderUnitPlural: 'boxes', packSize: 6, stockUnit: 'units', unitPrice: 10.8 },
+  ...PRET_CATALOGUE.map(pretCatalogueProduct),
   ...(isMultiCurrencyDemo
     ? ([
         { productId: 'espresso', supplierId: 'sup-secondcup-central', name: 'Espresso Forte Whole Bean', orderUnit: 'bag', orderUnitPlural: 'bags', packSize: 1, stockUnit: 'kg', unitPrice: 28 },
@@ -179,6 +184,9 @@ const CATALOGUE: CatalogueProduct[] = [
       ] satisfies CatalogueProduct[])
     : []),
 ];
+
+/** Products a Spoke never orders: the Hub makes them and sends them over. */
+const HUB_ONLY = new Set(PRET_CATALOGUE.filter((p) => !p.heldAtSpoke).map((p) => p.id));
 
 function product(id: string) {
   const found = CATALOGUE.find((item) => item.productId === id);
@@ -189,10 +197,14 @@ function product(id: string) {
 export type FixtureOrder = Omit<BasketOrder, 'lines'> & { lines: FixtureLine[] };
 export type Fixtures = Omit<BasketFixtures, 'orders'> & { orders: FixtureOrder[] };
 
-export function buildFixtures(now: Date): Fixtures {
+export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE): Fixtures {
   const today = isoDate(now);
   const suppliers = suppliersFor(now);
-  const demandChange: DemandChange = { name: 'Charlotte Street market', date: addDays(today, 2), percent: 150 };
+  const demandChange: DemandChange = site.spoke
+    ? { name: "King's Cross rail strike", date: addDays(today, 2), percent: 60 }
+    : { name: 'Victoria Palace matinee', date: addDays(today, 2), percent: 150 };
+  /** A Spoke sells about 60% of what the Hub shop does. */
+  const scale = site.spoke ? 0.6 : 1;
 
   const order = (
     supplierId: string,
@@ -202,6 +214,9 @@ export function buildFixtures(now: Date): Fixtures {
     const supplier = suppliers.find((s) => s.id === supplierId)!;
     const delivery = pickDelivery(supplier, today, now);
     const ctx = { today, now, coverEnd: addDays(delivery.deliveryDate, 5), demand: demandChange };
+    const lines = specs
+      .filter((spec) => !(site.spoke && HUB_ONLY.has(spec.productId)))
+      .map((spec) => scaleSpec(spec, scale));
     return {
       id: `ord-${supplierId}`,
       supplierId,
@@ -210,29 +225,29 @@ export function buildFixtures(now: Date): Fixtures {
       minimum: supplier.minimum,
       ...delivery,
       ...extra,
-      lines: specs.map((spec) => buildLine(spec, ctx)),
+      lines: lines.map((spec) => buildLine(spec, ctx)),
     };
   };
 
   const orders = [
-    order('sup-cheese', [
-      { ...product('gruyere'), suggested: 4, onHand: 0.5, daily: 0.35, last: [3, 4, 4, 3] },
-      { ...product('cream'), suggested: 2, onHand: 6, daily: 2.4, last: [2, 2, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
-      { ...product('cheddar'), suggested: 1, onHand: 1.1, daily: 0.45, last: [1, 1, 1, 1] },
-    ]),
-    order('sup-bidvest', [
-      { ...product('chicken'), suggested: 2, onHand: 3.5, daily: 2.2, last: [2, 2, 1, 2], overdue: [{ daysAgo: 1, quantity: 5, orderedDaysAgo: 4 }] },
-      { ...product('evoo'), suggested: 1, onHand: 2, daily: 0.9, last: [1, 1, 1, 1], priceUp: 25 },
-      { ...product('tomato-paste'), suggested: 4, onHand: 3, daily: 4.5, last: [1, 1, 1, 1] },
-      { ...product('doughnuts'), suggested: 2, onHand: null, daily: 9, last: [2, 1, 2, 2] },
-      { ...product('oat-milk'), suggested: 1, onHand: 9, daily: 1.6, last: [1, 0, 1, 1], forMinimum: true },
-      { ...product('coconut-milk'), suggested: 0, startQuantity: 1, onHand: 4, daily: 0.8, last: [0, 1, 0, 0], addedByYou: true, lastChangedBy: 'Sam Okafor' },
-      { ...product('smoked-salmon'), suggested: 1, onHand: 1.2, daily: 0.3, last: [1, 0, 1, 0], startsRemoved: true, recentRemovals: { removed: 2, of: 4 } },
+    order('sup-bfl', [
+      { ...product('pret-bread-fosters-bloomer'), suggested: 5, onHand: 34, daily: 14, last: [5, 5, 6, 5] },
+      { ...product('pret-sourdough-bread-16mm'), suggested: 3, onHand: 9, daily: 7, last: [3, 2, 3, 3] },
+      { ...product('pret-cucumbers'), suggested: 8, onHand: 21, daily: 7, last: [7, 8, 8, 7] },
+      { ...product('pret-milk-semi-skimmed'), suggested: 5, onHand: 26, daily: 9, last: [4, 4, 5, 4], rule: { name: 'Extra milk before weekends', from: 4, to: 5, setBy: 'Priya Shah' } },
+      { ...product('pret-coronation-mayo-chef-special-new-pack-size'), suggested: 1, onHand: 3, daily: 1.2, last: [1, 1, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
+      { ...product('pret-chicken-breast-uk-sliced'), suggested: 2, onHand: 4, daily: 3.5, last: [2, 2, 1, 2], overdue: [{ daysAgo: 1, quantity: 6, orderedDaysAgo: 4 }] },
+      { ...product('pret-mature-cheddar-slices'), suggested: 1, onHand: 5, daily: 2.2, last: [1, 1, 1, 1], priceUp: 12 },
+      { ...product('pret-avocado-hass'), suggested: 2, onHand: null, daily: 22, last: [2, 2, 3, 2] },
+      { ...product('pret-wiltshire-ham-750g'), suggested: 1, onHand: 3, daily: 0.8, last: [1, 0, 1, 0], startsRemoved: true, recentRemovals: { removed: 2, of: 4 } },
+      { ...product('pret-alt-milk-oat'), suggested: 0, startQuantity: 1, onHand: 4, daily: 1.4, last: [0, 1, 0, 0], addedByYou: true, lastChangedBy: 'Sam Okafor' },
     ], { dateEstimated: false }),
-    order('sup-cpu', [
-      { ...product('bread-flour'), suggested: 2, onHand: 8, daily: 5, last: [2, 2, 3, 2], incoming: [{ inDays: 1, quantity: 12.5, orderedDaysAgo: 2 }] },
-      { ...product('butter'), suggested: 2, onHand: 1, daily: 1.1, last: [1, 1, 2, 1], rule: { name: 'Extra butter before weekends', from: 1, to: 2, setBy: 'Alex Morgan' } },
-      { ...product('vanilla'), suggested: 1, onHand: 1, daily: 0.12, last: [1, 0, 0, 1] },
+    order('sup-bfl-ambient', [
+      { ...product('pret-coca-cola-330ml'), suggested: 2, onHand: 30, daily: 16, last: [2, 2, 2, 1] },
+      { ...product('pret-crisps-salt'), suggested: 2, onHand: 20, daily: 12, last: [2, 1, 2, 2] },
+      { ...product('pret-croissant-plain'), suggested: 2, onHand: 40, daily: 30, last: [2, 2, 2, 2], incoming: [{ inDays: 1, quantity: 36, orderedDaysAgo: 2 }] },
+      { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 5, daily: 1.6, last: [1, 1, 1, 1] },
+      { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1], forMinimum: true },
     ]),
     ...(isMultiCurrencyDemo
       ? [order('sup-secondcup-central', [
@@ -247,7 +262,7 @@ export function buildFixtures(now: Date): Fixtures {
     o.needsApproval = o.currency === 'GBP' && total > APPROVAL_LIMIT;
   }
 
-  const amounts = [1240, 1180, 1620, 1410, 1980, 2210];
+  const amounts = [6420, 6180, 6590, 6310, 5980, 3120].map((a) => Math.round(a * scale));
   const changes = [1, -3, 38, 4, 2, -1];
   const forecast: ForecastTile[] = amounts.map((amount, index) => ({
     date: addDays(today, index),
@@ -257,7 +272,7 @@ export function buildFixtures(now: Date): Fixtures {
 
   return {
     today,
-    siteName: SITE_NAME,
+    siteName: site.name,
     orders,
     forecast,
     demandChange,

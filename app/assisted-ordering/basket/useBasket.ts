@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type Fixtures } from './fixtures';
+import { buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { toBase } from './format';
 import type { BasketLine, BasketOrder, CatalogueProduct } from './types';
 
@@ -24,8 +24,8 @@ export type ActiveOrder = BasketOrder & {
   deliveryDate: string | null;
 };
 
-export function useBasket(now: Date) {
-  const fixtures = useMemo<Fixtures>(() => buildFixtures(now), [now]);
+export function useBasket(now: Date, site?: BasketSite) {
+  const fixtures = useMemo<Fixtures>(() => buildFixtures(now, site), [now, site]);
   const startQuantities = useMemo(() => {
     const map: Record<string, number> = {};
     for (const order of fixtures.orders) for (const line of order.lines) map[line.id] = line.startQuantity;

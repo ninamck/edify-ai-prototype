@@ -556,7 +556,7 @@ function buildForwardInsights(p: {
       id: 'channel',
       tone: 'success',
       icon: <Bike size={14} />,
-      lead: 'Counter & drive-thru lead',
+      lead: 'Takeaway leads',
       body: `${takeawayPct}% of orders are takeaway — front-of-line throughput is what protects speed-of-service today.`,
     });
   }

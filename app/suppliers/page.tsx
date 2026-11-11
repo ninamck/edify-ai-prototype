@@ -128,7 +128,7 @@ export default function SuppliersPage() {
           QuinnSheet itself so the page chrome stays quiet. */}
       <AreaTopBar
         title="Suppliers & Products"
-        siteName="Fitzroy Espresso"
+        siteName="Pret Victoria Hub"
         ariaLabel="Suppliers sections"
         stateTabs={{
           items: [

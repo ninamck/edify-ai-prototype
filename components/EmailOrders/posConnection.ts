@@ -37,7 +37,7 @@ export const SEED_POS_CONNECTIONS: PosConnection[] = [
     id: 'pos-1',
     name: 'Square for Restaurants',
     vendor: 'Square',
-    site: 'Fitzroy Espresso',
+    site: 'Pret Victoria Hub',
     status: 'connected',
     lastSyncedAt: '2 min ago',
     cadence: '15-min',

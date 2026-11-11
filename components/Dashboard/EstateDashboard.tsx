@@ -403,7 +403,7 @@ export default function EstateDashboard({
                   lineHeight: 1.4,
                 }}
               >
-                Fitzroy Espresso estate · {estatePhaseSubtitle(phase)}
+                Pret Victoria Hub estate · {estatePhaseSubtitle(phase)}
               </p>
             </>
           ) : (
@@ -419,7 +419,7 @@ export default function EstateDashboard({
                 Estate dashboard
               </h1>
               <p style={{ margin: 0, fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)' }}>
-                Dummy data · Fitzroy Espresso estate · {estatePhaseSubtitle(phase)}
+                Dummy data · Pret Victoria Hub estate · {estatePhaseSubtitle(phase)}
               </p>
             </>
           )}

@@ -41,7 +41,7 @@ export type PromptChip = {
   phoneOnly?: boolean;
 };
 
-/** Internal / default build (Fitzroy Espresso café scenario).
+/** Internal / default build (Pret Victoria Hub café scenario).
  *  Labels follow one wording pattern — verb + object — so the list reads
  *  as a to-do list. Chips with pending data carry a count. */
 const DEFAULT_CHIPS: PromptChip[] = [

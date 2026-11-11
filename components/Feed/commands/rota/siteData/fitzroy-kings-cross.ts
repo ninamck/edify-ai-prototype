@@ -1,5 +1,5 @@
 /**
- * Fitzroy King's Cross: what Edify knows about the site for the rota
+ * Pret King's Cross: what Edify knows about the site for the rota
  * skill. The site itself is the existing commuter spoke in
  * `ACTIVE_SITES`; this file adds the labour view of it.
  *

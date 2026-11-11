@@ -24,8 +24,6 @@ import {
  */
 
 import type { Brand } from '@/components/Production/bkFixtures';
-import { BK_SITE_ID } from '@/components/Production/bkFixtures';
-
 export type ActiveSiteType = 'HUB' | 'SPOKE' | 'HYBRID' | 'HYBRID_HUB' | 'STANDALONE' | 'ALL';
 
 export type ActiveSite = {
@@ -62,19 +60,19 @@ export const ACTIVE_SITES: ActiveSite[] = [
   },
   {
     id: 'fitzroy-espresso',
-    name: 'Fitzroy Espresso',
+    name: 'Pret Victoria Hub',
     type: 'HUB',
-    caption: 'Hub kitchen · Bakes for the network',
+    caption: 'Hub kitchen · Makes for its Spokes',
   },
   {
     id: 'fitzroy-kings-cross',
-    name: "Fitzroy King's Cross",
+    name: "Pret King's Cross",
     type: 'SPOKE',
-    caption: 'Commuter spoke · Receives from Fitzroy Espresso',
+    caption: 'Commuter spoke · Receives from Pret Victoria Hub',
   },
   {
     id: 'fitzroy-heathrow',
-    name: 'Fitzroy Heathrow',
+    name: 'Pret Heathrow T5',
     type: 'HYBRID',
     // Hybrid = makes some items here on the bench, receives the rest
     // from the hub. Heathrow T5 is the canonical hybrid in the fixture
@@ -83,7 +81,7 @@ export const ACTIVE_SITES: ActiveSite[] = [
   },
   {
     id: 'fitzroy-gatwick',
-    name: 'Fitzroy Gatwick',
+    name: 'Pret Gatwick Hub',
     type: 'HYBRID_HUB',
     // Producing hybrid = the union of hybrid + hub. It makes + sells on
     // its own floor, receives a linked range from the central hub, AND
@@ -93,7 +91,7 @@ export const ACTIVE_SITES: ActiveSite[] = [
   },
   {
     id: 'fitzroy-islington',
-    name: 'Fitzroy Islington',
+    name: 'Pret Islington',
     type: 'STANDALONE',
     // Standalone = self-producing. Bakes on its own benches, no hub
     // dependency. The persona uses the Plan tab as their daily landing
@@ -101,17 +99,6 @@ export const ACTIVE_SITES: ActiveSite[] = [
     // because the manager actively shapes the day rather than
     // monitoring an automated bake.
     caption: 'Standalone site · Self-producing',
-  },
-  {
-    id: 'burger-king-stratford',
-    name: 'Burger King — Stratford',
-    type: 'STANDALONE',
-    brand: 'bk',
-    // Burger King is a standalone hot-production restaurant: no hub, no
-    // dispatch. Plan = how many of each component to drop per 15 min;
-    // Make = the crew line display reading the holding cabinet live.
-    productionSiteId: BK_SITE_ID,
-    caption: 'Burger King · Hot production',
   },
 ];
 

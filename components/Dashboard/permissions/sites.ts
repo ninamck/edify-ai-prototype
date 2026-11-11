@@ -16,7 +16,7 @@ export type Site = {
 export const ALL_SITES: Site[] = [
   { id: 'soho', name: 'Soho' },
   { id: 'borough', name: 'Borough' },
-  { id: 'fitzroy', name: 'Fitzroy' },
+  { id: 'fitzroy', name: 'Pret' },
   { id: 'shoreditch', name: 'Shoreditch' },
   { id: 'kings-cross', name: 'Kings Cross' },
   { id: 'canary', name: 'Canary Wharf' },
@@ -39,7 +39,7 @@ export function siteNames(ids: SiteId[]): string[] {
   return ALL_SITES.filter((s) => ids.includes(s.id)).map((s) => s.name);
 }
 
-/** "Soho, Borough and Fitzroy" — plain-English site list. */
+/** "Soho, Borough and Pret" — plain-English site list. */
 export function siteListPhrase(ids: SiteId[]): string {
   if (ids.length >= ALL_SITES.length) return `all ${ALL_SITES.length} sites`;
   const names = siteNames(ids);

@@ -3,7 +3,7 @@
  *
  * Shape and realism follow the Feedr / Cloud Canteen summary FST-705065
  * (14 labelled items, per-person labels, options and dietary codes). The
- * menu is Fitzroy Espresso's own till (`FITZROY_POS_INTAKE.menuItems`)
+ * menu is Pret Victoria Hub's own till (`FITZROY_POS_INTAKE.menuItems`)
  * so line matching is real against the rest of the prototype, and the
  * people are invented.
  *

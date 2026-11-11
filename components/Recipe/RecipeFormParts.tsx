@@ -41,7 +41,7 @@ export const FORM_CATEGORIES: FormCategory[] = [
   'Bakery', 'Sandwich', 'Salad', 'Snack', 'Beverage',
 ];
 
-export const SITES = ['Fitzroy Espresso', 'Brixton Outpost', 'Shoreditch Roast', 'Soho Annex'];
+export const SITES = ['Pret Victoria Hub', 'Brixton Outpost', 'Shoreditch Roast', 'Soho Annex'];
 
 export const SUPPLIERS = [
   'Bidvest', 'Fresh Earth Produce', 'Rise Bakery', 'The Cheese Board',

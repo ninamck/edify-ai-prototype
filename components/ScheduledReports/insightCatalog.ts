@@ -82,7 +82,7 @@ export const INSIGHT_CATALOG: InsightGroup[] = [
 export const SITE_OPTIONS = [
   'All sites (estate view)',
   'Riverside',
-  'Fitzroy',
+  'Pret',
   'Kings X',
   'Canary',
   'City Centre',

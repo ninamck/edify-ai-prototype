@@ -468,7 +468,7 @@ export const PRET_SITES: Site[] = [
     id: 'hub-central',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'London Central Hub',
+    name: 'Pret Victoria Hub',
     type: 'HUB',
     openingHours: { open: '04:30', close: '22:00' },
     servesSiteIds: [
@@ -481,11 +481,11 @@ export const PRET_SITES: Site[] = [
     id: 'site-standalone-north',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Islington North',
+    name: 'Pret Islington',
     type: 'STANDALONE',
     openingHours: { open: '06:00', close: '22:00' },
     // Self-producing standalone — bakes everything on its own benches.
-    // Used by the "Fitzroy Islington" persona in the SiteSwitcher: the
+    // Used by the "Pret Islington" persona in the SiteSwitcher: the
     // manager actively shapes the day's plan via stepper edits in the
     // Plan tab, no hub dependency.
     linkType: 'self',
@@ -494,7 +494,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-spoke-south',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Fitzroy Espresso',
+    name: "Pret King's Cross",
     type: 'SPOKE',
     openingHours: { open: '06:00', close: '22:00' },
     hubId: 'hub-central',
@@ -504,7 +504,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-spoke-east',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Shoreditch East',
+    name: 'Pret Shoreditch',
     type: 'SPOKE',
     openingHours: { open: '06:30', close: '21:30' },
     hubId: 'hub-central',
@@ -514,7 +514,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-spoke-west',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Notting Hill West',
+    name: 'Pret Notting Hill',
     type: 'SPOKE',
     openingHours: { open: '06:30', close: '21:00' },
     hubId: 'hub-central',
@@ -524,7 +524,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-hybrid-airport',
     estateId: 'estate-pret',
     formatId: 'format-airport',
-    name: 'Heathrow T5',
+    name: 'Pret Heathrow T5',
     type: 'HYBRID',
     openingHours: { open: '04:30', close: '23:00' },
     hubId: 'hub-central', // still pulls proofed dough from hub
@@ -539,7 +539,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-hybrid-hub-gatwick',
     estateId: 'estate-pret',
     formatId: 'format-airport',
-    name: 'Gatwick Cross',
+    name: 'Pret Gatwick Hub',
     type: 'HYBRID_HUB',
     openingHours: { open: '04:30', close: '23:00' },
     hubId: 'hub-central', // receives part of its range from central hub
@@ -550,7 +550,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-spoke-gatwick-a',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Gatwick South Terminal',
+    name: 'Pret Gatwick South Terminal',
     type: 'SPOKE',
     openingHours: { open: '05:00', close: '22:00' },
     hubId: 'site-hybrid-hub-gatwick',
@@ -560,7 +560,7 @@ export const PRET_SITES: Site[] = [
     id: 'site-spoke-gatwick-b',
     estateId: 'estate-pret',
     formatId: 'format-corner',
-    name: 'Gatwick North Terminal',
+    name: 'Pret Gatwick North Terminal',
     type: 'SPOKE',
     openingHours: { open: '05:00', close: '21:30' },
     hubId: 'site-hybrid-hub-gatwick',
@@ -718,7 +718,7 @@ export const PRET_BENCHES: Bench[] = [
     ],
   },
 
-  // ─── site-standalone-north (Islington North) — 3 benches + prep ───────────
+  // ─── site-standalone-north (Pret Islington) — 3 benches + prep ───────────
   {
     id: 'bench-north-bakery',
     siteId: 'site-standalone-north',
@@ -786,7 +786,7 @@ export const PRET_BENCHES: Bench[] = [
     primaryMode: 'increment',
   },
 
-  // ─── site-spoke-south (Fitzroy Espresso) ─────────────────────────────────
+  // ─── site-spoke-south (Pret Victoria Hub) ─────────────────────────────────
   // Its Bench 1/2/3 are generated alongside the other spokes in the spoke
   // production build-out below (see SPOKE_PRODUCTION_SITES).
 
@@ -847,7 +847,7 @@ export const PRET_BENCHES: Bench[] = [
     ],
   },
 
-  // ─── site-hybrid-hub-gatwick (Gatwick Cross — producing hybrid) ───────────
+  // ─── site-hybrid-hub-gatwick (Pret Gatwick Hub — producing hybrid) ───────────
   // Combines a retail floor (hot shelf + build) with a bakery oven big
   // enough to bake the viennoiserie/bread range for its own two spokes.
   // 3 benches + prep — the cold-chain intake bench was retired and the
@@ -1538,7 +1538,7 @@ export const PRET_PRODUCTION_ITEMS: ProductionItem[] = [
   { id: 'pi-central-eod-dough-prep',   siteId: 'hub-central', recipeId: 'prec-eod-dough-prep',   skuId: 'sku-eod-dough-prep',   mode: 'run', batchSize: 6, preferredBenchId: 'bench-bakery' },
   { id: 'pi-central-eod-roast-prep',   siteId: 'hub-central', recipeId: 'prec-eod-roast-prep',   skuId: 'sku-eod-roast-prep',   mode: 'run', batchSize: 4, preferredBenchId: 'bench-salad-build' },
 
-  // ─── site-standalone-north (Islington North) — 4 benches ─────────────────
+  // ─── site-standalone-north (Pret Islington) — 4 benches ─────────────────
   // Bakery oven — viennoiserie + breads + cakes for retail counter
   { id: 'pi-north-croissant',          siteId: 'site-standalone-north', recipeId: 'prec-croissant',           skuId: 'sku-croissant',           mode: 'run', batchSize: 8, preferredBenchId: 'bench-north-bakery', targetMinutes: 16 },
   { id: 'pi-north-pain',               siteId: 'site-standalone-north', recipeId: 'prec-pain-au-chocolat',    skuId: 'sku-pain-au-choc',        mode: 'run', batchSize: 8, preferredBenchId: 'bench-north-bakery', targetMinutes: 18 },
@@ -2499,7 +2499,7 @@ export const PRET_FORECAST: DemandForecastEntry[] = [
   { siteId: 'hub-central', skuId: 'sku-eod-dough-prep',   date: DEMO_TODAY, projectedUnits: 4, byPhase: { morning: 0, midday: 0, afternoon: 4 }, signals: [{ signal: 'sales-history', weight: 1, note: 'Tomorrow\'s dough to cold-proof overnight' }], status: 'confirmed' },
   { siteId: 'hub-central', skuId: 'sku-eod-roast-prep',   date: DEMO_TODAY, projectedUnits: 2, byPhase: { morning: 0, midday: 0, afternoon: 2 }, signals: [{ signal: 'sales-history', weight: 1, note: 'Overnight roast / stock reduction' }], status: 'confirmed' },
 
-  // ─── site-standalone-north (Islington North) — Thursday ──────────────────
+  // ─── site-standalone-north (Pret Islington) — Thursday ──────────────────
   // Single-shop scale: ~30–40% of hub-central volumes since this serves
   // walk-in retail only, no spoke dispatch. Bias morning toward bakery,
   // midday toward sandwiches, afternoon toward bakes + cookies.
@@ -3333,7 +3333,7 @@ export const EXTRA_PRODUCTION_INSTANCES: PlannedInstance[] = [
     plannedQty: 8,
   },
 
-  // ── site-standalone-north (Islington North) — single oven + small
+  // ── site-standalone-north (Pret Islington) — single oven + small
   //    prep crew. Bakery preheats at 05:30 so the counter is stocked
   //    before the 06:00 doors open.
   // bench-north-bakery — sequential single-oven schedule.
@@ -3833,7 +3833,7 @@ export const PRET_CARRY_OVER: CarryOverEntry[] = [
     status: 'draft',
     reason: '4 baguettes left over from yesterday. Net order: −4.',
   },
-  // ─── site-standalone-north (Islington North) — carry-over from yesterday ──
+  // ─── site-standalone-north (Pret Islington) — carry-over from yesterday ──
   {
     id: 'co-north-croissant',
     siteId: 'site-standalone-north',
@@ -4076,7 +4076,7 @@ export const PRET_SPOKE_SUBMISSIONS: SpokeSubmission[] = [
       { skuId: 'sku-hummus-wrap',      recipeId: 'prec-hummus-wrap',      quinnProposedUnits: 14, confirmedUnits: 14 },
     ],
   },
-  // PAC139 — Islington North is now a linked standalone (dark-kitchen
+  // PAC139 — Pret Islington is now a linked standalone (dark-kitchen
   // pattern). Same submission shape as a spoke; the dispatch matrix
   // treats it as another receiver column.
   {
@@ -4922,7 +4922,7 @@ export type SpokeReject = {
 
 /**
  * One seeded reject so the demo opens with the loop populated:
- * Fitzroy Espresso received yesterday's drop, 3 of the 18 croissants arrived
+ * Pret Victoria Hub received yesterday's drop, 3 of the 18 croissants arrived
  * damaged. The hub side surfaces it on dispatch; tomorrow's drop will
  * show "+3 (rejects from Thu)" until rolled.
  */
@@ -4948,7 +4948,7 @@ export const PRET_SPOKE_REJECT_SEEDS: SpokeReject[] = [
     hubAcknowledged: false,
     rolledIntoNext: false,
   },
-  // Gatwick Cross (producing hybrid-hub) gets the same incoming-from-spokes
+  // Pret Gatwick Hub (producing hybrid-hub) gets the same incoming-from-spokes
   // loop as the central hub so the demo can be run from the Gatwick persona
   // too: one of its terminal spokes flagged damaged pastries on yesterday's
   // drop.
@@ -5062,7 +5062,7 @@ export type AdhocRequest = {
 
 /**
  * One pending request so the demo opens with the loop populated:
- * Fitzroy Espresso had a busy lunch and needs another 6 croissants +
+ * Pret Victoria Hub had a busy lunch and needs another 6 croissants +
  * 4 egg-mayo sandwiches for tomorrow's drop. Hub sees it on dispatch.
  */
 export const PRET_ADHOC_REQUEST_SEEDS: AdhocRequest[] = [
@@ -5096,7 +5096,7 @@ export const PRET_ADHOC_REQUEST_SEEDS: AdhocRequest[] = [
     status: 'pending',
   },
   // Gatwick North Terminal had an early flight rush and needs a top-up from
-  // its hub (Gatwick Cross) for tomorrow — surfaces the ad-hoc strip when
+  // its hub (Pret Gatwick Hub) for tomorrow — surfaces the ad-hoc strip when
   // the demo is run from the Gatwick persona.
   {
     id: 'adhoc-seed-gatwick-north-tomorrow',
@@ -5228,7 +5228,7 @@ export type RemakeRequest = {
 
 /**
  * One pending remake to demo the critical-incident loop:
- * Fitzroy Espresso received yesterday's drop and the cold-chain logger
+ * Pret Victoria Hub received yesterday's drop and the cold-chain logger
  * showed the load held at 8.5°C for 47 minutes (vehicle compressor
  * failure). The whole shipment is unsafe and a full remake is needed.
  */
@@ -5258,7 +5258,7 @@ export const PRET_REMAKE_REQUEST_SEEDS: RemakeRequest[] = [
     totalUnits: 64,
     status: 'pending',
   },
-  // Gatwick Cross sees its own critical-incident loop: a chilled run to
+  // Pret Gatwick Hub sees its own critical-incident loop: a chilled run to
   // Gatwick South Terminal lost its cold chain on the airport perimeter
   // road, so the whole drop needs remaking. Lets the urgent-remake banner
   // demo run from the Gatwick persona too.
@@ -5377,7 +5377,7 @@ export const PRET_SETTINGS_HEALTH: SettingsHealthItem[] = [
     surface: 'batch-rules',
     scope: { kind: 'site', id: 'site-standalone-north' },
     title: 'Cookie batch rules not reviewed in 180 days',
-    body: 'Recipe says max 8 but the oven at Islington North takes 12 comfortably. Likely a tuning opportunity.',
+    body: 'Recipe says max 8 but the oven at Pret Islington takes 12 comfortably. Likely a tuning opportunity.',
     remediations: [
       { id: 'r1', label: 'Refresh to 12', kind: 'refresh' },
       { id: 'r2', label: 'Ask Edify to propose', kind: 'ask-quinn' },
@@ -5390,7 +5390,7 @@ export const PRET_SETTINGS_HEALTH: SettingsHealthItem[] = [
     surface: 'selection-tags',
     scope: { kind: 'site', id: 'site-standalone-north' },
     title: 'Selection tag “closing” unused for 45 days',
-    body: 'No scheduled runs have been tagged closing at Islington North in the last 45 days. Tag may be redundant here.',
+    body: 'No scheduled runs have been tagged closing at Pret Islington in the last 45 days. Tag may be redundant here.',
     remediations: [
       { id: 'r1', label: 'Archive tag', kind: 'archive' },
       { id: 'r2', label: 'Edit rules', kind: 'edit' },
@@ -5547,8 +5547,8 @@ export const PRET_USERS: User[] = [
   { id: 'user-staff-central-2', name: 'Sara — Staff, London Central',   role: 'Staff',   siteId: 'hub-central' },
   { id: 'user-staff-central-3', name: 'Marco — Staff, London Central',  role: 'Staff',   siteId: 'hub-central' },
   { id: 'user-staff-central-4', name: 'Ade — Staff, London Central',    role: 'Staff',   siteId: 'hub-central' },
-  { id: 'user-manager-south',   name: 'Nia — Manager, Fitzroy Espresso', role: 'Manager', siteId: 'site-spoke-south' },
-  { id: 'user-manager-north',   name: 'Jules — Manager, Islington North', role: 'Manager', siteId: 'site-standalone-north' },
+  { id: 'user-manager-south',   name: 'Nia — Manager, Pret Victoria Hub', role: 'Manager', siteId: 'site-spoke-south' },
+  { id: 'user-manager-north',   name: 'Jules — Manager, Pret Islington', role: 'Manager', siteId: 'site-standalone-north' },
   { id: 'user-staff-airport',   name: 'Rae — Staff, Heathrow T5',        role: 'Staff',   siteId: 'site-hybrid-airport' },
 ];
 

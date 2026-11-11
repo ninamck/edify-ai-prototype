@@ -42,7 +42,6 @@ export default function OrderHistoryLayout({ children }: { children: React.React
         <AreaTopBar
           title="Orders"
           tabs={ORDERS_TABS}
-          siteName="Fitzroy Espresso"
           backTo="/"
         />
 

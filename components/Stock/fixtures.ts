@@ -1,5 +1,6 @@
 import type {
   ItemGroup,
+  StockLocation,
   StockItem,
   SiteStockSnapshot,
   StockMovement,
@@ -10,6 +11,8 @@ import type {
   StocktakeRecord,
 } from './status';
 import type { ConfidenceScore } from '@/app/assisted-ordering/types';
+import { PRET_CATALOGUE } from '@/components/Pret/pretCatalogue';
+import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
 
 // Hours/days helpers — keep movement timestamps relative to "now" so
 // the relative-date formatter renders sensibly whenever the demo is
@@ -62,6 +65,7 @@ const SUPPLIERS = {
   bunzl:        { id: 'sup-bunzl',        name: 'Bunzl Catering Supplies',      leadTimeDays: 3 },
   lakeDistrict: { id: 'sup-lake-district',name: 'Lake District Dairies',        leadTimeDays: 1 },
   inHouse:      { id: 'sup-in-house',     name: '(in-house)',                   leadTimeDays: 0 },
+  bfl:          { id: 'sup-bfl',          name: 'BFL',                          leadTimeDays: 2 },
 } as const satisfies Record<string, SupplierRef>;
 
 // ─── Item builder + templates ─────────────────────────────────────────────────
@@ -96,6 +100,10 @@ interface ItemTemplate {
   /** When true, theoreticalStock is null + no POS data (recipes /
    *  sub-recipes that aren't sold directly). Default false. */
   recipeMode?: boolean;
+  /** Storage area, when the category default is wrong for this item. */
+  location?: StockLocation;
+  /** Only Hubs, hybrids and standalones hold it; Spokes get it made for them. */
+  hubOnly?: boolean;
 }
 
 /** Build a StockItem from a template + per-site context. Movements are
@@ -183,6 +191,7 @@ function buildItem(
       variance: 'stable',
     },
     movements,
+    ...(t.location ? { location: t.location } : {}),
   };
 }
 
@@ -191,65 +200,6 @@ function buildItem(
  *  realised per-site with a different stock multiplier so the Heathrow
  *  airport site naturally holds more than the King's Cross spoke. */
 const SHARED_TEMPLATES: ItemTemplate[] = [
-  // ─── Beverage (Bar) ────────────────────────────────────────────────
-  // 24-can cases for soft drinks, 12-bottle cases for waters — standard
-  // wholesale pack sizes. Carton drinks roll as 1 bottle = 1L.
-  { baseId: 'coke',         name: 'Coca-Cola Classic',  variant: '330ml can',     category: 'Beverage', unit: 'cans',    alts: ['cases'], conv: { cases: 24 }, recipes: 0, baseStock: 48, par: 60, unitPrice: 0.45, supplier: SUPPLIERS.brakes },
-  { baseId: 'coke-diet',    name: 'Diet Coke',          variant: '330ml can',     category: 'Beverage', unit: 'cans',    alts: ['cases'], conv: { cases: 24 }, recipes: 0, baseStock: 36, par: 48, unitPrice: 0.45, supplier: SUPPLIERS.brakes },
-  { baseId: 'sparkling',    name: 'Sparkling Water',    variant: '500ml bottle',  category: 'Beverage', unit: 'bottles', alts: ['cases'], conv: { cases: 12 }, recipes: 0, baseStock: 24, par: 36, unitPrice: 0.30, supplier: SUPPLIERS.brakes },
-  { baseId: 'still-water',  name: 'Still Water',        variant: '500ml bottle',  category: 'Beverage', unit: 'bottles', alts: ['cases'], conv: { cases: 12 }, recipes: 0, baseStock: 24, par: 36, unitPrice: 0.18, supplier: SUPPLIERS.brakes },
-  { baseId: 'oj',           name: 'Orange Juice',       variant: '1L carton',     category: 'Beverage', unit: 'L',       alts: ['mL', 'bottles'], conv: { bottles: 1 }, recipes: 3, baseStock: 12, par: 16, unitPrice: 1.80, supplier: SUPPLIERS.essentially },
-  { baseId: 'aj',           name: 'Apple Juice',        variant: '1L carton',     category: 'Beverage', unit: 'L',       alts: ['mL', 'bottles'], conv: { bottles: 1 }, recipes: 2, baseStock: 8,  par: 12, unitPrice: 1.60, supplier: SUPPLIERS.essentially },
-  { baseId: 'almond-milk',  name: 'Almond Milk',        variant: '1L Califia',    category: 'Beverage', unit: 'L',       alts: ['mL', 'units'], conv: { units: 1 }, recipes: 5, baseStock: 10, par: 14, unitPrice: 2.20, supplier: SUPPLIERS.bidvest },
-  { baseId: 'espresso-beans', name: 'Espresso Beans',   variant: 'House blend 1kg', type: 'master-product', category: 'Beverage', unit: 'kg', alts: ['g', 'bags'], conv: { bags: 1 }, recipes: 12, baseStock: 8, par: 10, unitPrice: 18.00, supplier: SUPPLIERS.barakat },
-
-  // ─── Dairy (Kitchen) ───────────────────────────────────────────────
-  // Pack sizes pulled straight from the variant: 2L milk bottles, 250g
-  // butter blocks, trays of 30 eggs.
-  { baseId: 'whole-milk',   name: 'Whole Milk',         variant: '2L bottle',     category: 'Dairy', unit: 'L', alts: ['mL', 'bottles'], conv: { bottles: 2 }, recipes: 9, baseStock: 24, par: 30, unitPrice: 0.90, supplier: SUPPLIERS.lakeDistrict },
-  { baseId: 'greek-yogurt', name: 'Greek Yogurt',       variant: '5kg tub',       category: 'Dairy', unit: 'kg',alts: ['g'],            recipes: 4, baseStock: 8,  par: 10, unitPrice: 4.50, supplier: SUPPLIERS.lakeDistrict },
-  { baseId: 'butter',       name: 'Butter',             variant: 'Unsalted 250g', category: 'Dairy', unit: 'kg',alts: ['g', 'units'],   conv: { units: 0.25 }, recipes: 7, baseStock: 5,  par: 8,  unitPrice: 6.20, supplier: SUPPLIERS.lakeDistrict },
-  { baseId: 'cheddar',      name: 'Cheddar Cheese',     variant: 'Mature block 1kg', category: 'Dairy', unit: 'kg', alts: ['g'],        recipes: 6, baseStock: 6,  par: 8,  unitPrice: 8.50, supplier: SUPPLIERS.lakeDistrict },
-  { baseId: 'eggs',         name: 'Free-range Eggs',    variant: 'Large, tray of 30', category: 'Dairy', unit: 'units', alts: ['trays'], conv: { trays: 30 }, recipes: 11, baseStock: 60, par: 90, unitPrice: 0.18, supplier: SUPPLIERS.freshEarth },
-
-  // ─── Bakery (Front of House) ──────────────────────────────────────
-  // Loaves count 1:1 against units (one loaf = one countable unit).
-  // Bagels ship as packs of 6.
-  { baseId: 'sourdough',    name: 'Sourdough Loaf',     variant: '800g',          category: 'Bakery', unit: 'units', alts: ['loaves'], conv: { loaves: 1 }, recipes: 3, baseStock: 12, par: 18, unitPrice: 1.40, supplier: SUPPLIERS.bakeryDirect },
-  { baseId: 'multigrain',   name: 'Multigrain Bread',   variant: 'Sliced 800g',   category: 'Bakery', unit: 'units', alts: ['loaves'], conv: { loaves: 1 }, recipes: 4, baseStock: 8,  par: 12, unitPrice: 1.30, supplier: SUPPLIERS.bakeryDirect },
-  { baseId: 'bagels',       name: 'Plain Bagels',       variant: 'Pack of 6',     category: 'Bakery', unit: 'units', alts: ['packs'],  conv: { packs: 6 }, recipes: 5, baseStock: 18, par: 24, unitPrice: 0.45, supplier: SUPPLIERS.bakeryDirect },
-  { baseId: 'muffins',      name: 'Blueberry Muffins',  variant: 'Individual',    category: 'Bakery', unit: 'units', alts: [],         recipes: 0, baseStock: 24, par: 30, unitPrice: 0.55, supplier: SUPPLIERS.bakeryDirect },
-
-  // ─── Produce (Kitchen) ────────────────────────────────────────────
-  // Punnets are 250g, lemons ~10 to a kilo, bananas ~120g each. Loose
-  // ranges so the operator can mix counts.
-  { baseId: 'cherry-toms',  name: 'Cherry Tomatoes',    variant: 'Punnet 250g',   category: 'Produce', unit: 'kg', alts: ['g', 'punnets'], conv: { punnets: 0.25 }, recipes: 5, baseStock: 4, par: 6,  unitPrice: 4.20, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'romaine',      name: 'Romaine Lettuce',    variant: 'Head',          category: 'Produce', unit: 'units', alts: ['heads'], conv: { heads: 1 }, recipes: 4, baseStock: 12, par: 18, unitPrice: 0.90, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'cucumber',     name: 'Cucumber',           variant: 'Long English',  category: 'Produce', unit: 'units', alts: [],        recipes: 5, baseStock: 10, par: 14, unitPrice: 0.55, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'avocado',      name: 'Avocado',            variant: 'Hass medium',   category: 'Produce', unit: 'units', alts: [],        recipes: 6, baseStock: 18, par: 24, unitPrice: 0.60, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'lemon',        name: 'Lemons',             variant: 'Unwaxed',       category: 'Produce', unit: 'units', alts: ['kg'],    conv: { kg: 10 }, recipes: 8, baseStock: 20, par: 30, unitPrice: 0.25, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'bananas',      name: 'Bananas',            variant: 'Fairtrade',     category: 'Produce', unit: 'kg',    alts: ['g', 'units'], conv: { units: 0.12 }, recipes: 2, baseStock: 6, par: 9,  unitPrice: 1.20, supplier: SUPPLIERS.freshEarth },
-  { baseId: 'berries',      name: 'Mixed Berries',      variant: 'Punnet 250g',   category: 'Produce', unit: 'kg',    alts: ['g', 'punnets'], conv: { punnets: 0.25 }, recipes: 3, baseStock: 2, par: 3,  unitPrice: 6.50, supplier: SUPPLIERS.freshEarth },
-
-  // ─── Meat (Kitchen) ───────────────────────────────────────────────
-  { baseId: 'chicken-bst',  name: 'Chicken Breast',     variant: 'Free-range, 2.5kg pack', category: 'Meat', unit: 'kg', alts: ['g', 'packs'], conv: { packs: 2.5 }, recipes: 9, baseStock: 12, par: 16, unitPrice: 8.50, supplier: SUPPLIERS.highland },
-  { baseId: 'smoked-salmon',name: 'Smoked Salmon',      variant: 'Scottish, 500g', category: 'Meat', unit: 'kg', alts: ['g', 'packs'], conv: { packs: 0.5 }, recipes: 4, baseStock: 3,  par: 4,  unitPrice: 24.00, supplier: SUPPLIERS.pacific },
-  { baseId: 'bacon',        name: 'Streaky Bacon',      variant: '1kg pack',      category: 'Meat', unit: 'kg', alts: ['g', 'packs'], conv: { packs: 1 }, recipes: 5, baseStock: 5,  par: 7,  unitPrice: 8.00, supplier: SUPPLIERS.highland },
-
-  // ─── Pantry (Dry Store) ───────────────────────────────────────────
-  // Pack sizes from the variant: 1kg pasta bags, 5kg rice sacks, 1kg
-  // Dijon jars, 100-bag tea boxes.
-  { baseId: 'penne',        name: 'Penne Pasta',        variant: 'Bronze-cut 1kg',category: 'Pantry', unit: 'kg', alts: ['g', 'bags'], conv: { bags: 1 }, recipes: 6, baseStock: 10, par: 14, unitPrice: 1.80, supplier: SUPPLIERS.bidvest },
-  { baseId: 'basmati',      name: 'Basmati Rice',       variant: '5kg sack',      category: 'Pantry', unit: 'kg', alts: ['g', 'sacks'], conv: { sacks: 5 }, recipes: 5, baseStock: 15, par: 20, unitPrice: 1.20, supplier: SUPPLIERS.bidvest },
-  { baseId: 'mayo',         name: 'Mayonnaise',         variant: 'Hellmann\'s 5L',category: 'Pantry', unit: 'L',  alts: ['mL'],         recipes: 11, baseStock: 8, par: 10, unitPrice: 4.20, supplier: SUPPLIERS.bidvest },
-  { baseId: 'dijon',        name: 'Dijon Mustard',      variant: '1kg jar',       category: 'Pantry', unit: 'kg', alts: ['g', 'jars'],  conv: { jars: 1 }, recipes: 7,  baseStock: 3, par: 4,  unitPrice: 8.00, supplier: SUPPLIERS.bidvest },
-  { baseId: 'tea-eb',       name: 'English Breakfast Tea', variant: 'Box of 100', category: 'Pantry', unit: 'units', alts: ['boxes'],   conv: { boxes: 100 }, recipes: 0,  baseStock: 200, par: 250, unitPrice: 0.04, supplier: SUPPLIERS.brakes },
-
-  // ─── Packaging (Dry Store) ────────────────────────────────────────
-  { baseId: 'cups-12',      name: '12oz Coffee Cups',   variant: 'Sleeve of 50',  category: 'Packaging', unit: 'units', alts: ['sleeves'], conv: { sleeves: 50 }, recipes: 0, baseStock: 250, par: 350, unitPrice: 0.06, supplier: SUPPLIERS.bunzl },
-  { baseId: 'lids-12',      name: '12oz Cup Lids',      variant: 'Sleeve of 100', category: 'Packaging', unit: 'units', alts: ['sleeves'], conv: { sleeves: 100 }, recipes: 0, baseStock: 300, par: 400, unitPrice: 0.04, supplier: SUPPLIERS.bunzl },
-  { baseId: 'paper-bags',   name: 'Paper Bags',         variant: 'Medium, pack of 250', category: 'Packaging', unit: 'units', alts: ['packs'], conv: { packs: 250 }, recipes: 0, baseStock: 500, par: 750, unitPrice: 0.05, supplier: SUPPLIERS.bunzl },
-
   // ─── Cleaning (Back of House) ─────────────────────────────────────
   { baseId: 'hand-soap',    name: 'Hand Soap',          variant: 'Refill 5L',     category: 'Cleaning', unit: 'L',     alts: ['mL', 'bottles'], conv: { bottles: 5 }, recipes: 0, baseStock: 4, par: 6,  unitPrice: 3.50, supplier: SUPPLIERS.bunzl },
   { baseId: 'sanitiser',    name: 'Surface Sanitiser',  variant: '750mL spray',   category: 'Cleaning', unit: 'units', alts: ['bottles'],       conv: { bottles: 1 }, recipes: 0, baseStock: 6, par: 10, unitPrice: 4.20, supplier: SUPPLIERS.bunzl },
@@ -263,7 +213,58 @@ const SHARED_TEMPLATES: ItemTemplate[] = [
 
   // ─── Recipe (Kitchen) ─────────────────────────────────────────────
   { baseId: 'caesar-wrap',  name: 'Chicken Caesar Wrap',variant: 'House recipe',  type: 'recipe', category: 'Prepared', unit: 'units', alts: [], recipes: 0, baseStock: 12, par: 18, unitPrice: 1.95, supplier: SUPPLIERS.inHouse, recipeMode: true },
+
+  // ─── Pret's products ──────────────────────────────────────────────
+  ...PRET_CATALOGUE.map(pretTemplate),
 ];
+
+function plural(unit: string): string {
+  return unit === 'box' ? 'boxes' : `${unit}s`;
+}
+
+function stableFraction(seed: string): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return (Math.abs(h) % 1000) / 1000;
+}
+
+/** Pret's names don't match the curated demo items, so these say which
+ *  Pret line is the same thing on the shelf. */
+const PRET_ALIASES: Record<string, string> = {
+  'pret-alt-milk-oat': 'Oat Milk',
+  'pret-alt-milk-coconut': 'Coconut Milk',
+  'pret-croissant-plain': 'Croissants',
+  'pret-spinach': 'Baby Spinach',
+  'pret-chicken-breast-uk-sliced': 'Chicken Breast',
+  'pret-avocado-hass': 'Avocado',
+  'pret-butter-spreadable': 'Butter',
+  'pret-12oz-lid-equity-high-street-franchise': 'Coffee Cup Lids (12oz)',
+};
+
+/** Pret items count in what staff pick up (loaves, cans, packs), with the
+ *  BFL pack as the alternate, so "two trays" rolls up to 16 loaves. */
+function pretTemplate(item: PretCatalogueItem): ItemTemplate {
+  const unit = item.countUnitPlural;
+  const packs = plural(item.packUnit);
+  const hasPack = item.packQty > 1 && packs !== unit;
+  const ingredient = item.kind === 'ingredient' || item.kind === 'coffee-bar';
+  return {
+    baseId: item.id,
+    name: item.name,
+    variant: item.contentLabel,
+    category: item.category,
+    unit,
+    alts: hasPack ? [packs] : [],
+    conv: hasPack ? { [packs]: item.packQty } : undefined,
+    recipes: ingredient ? 1 + Math.floor(stableFraction(item.id) * 5) : 0,
+    baseStock: Math.max(1, Math.round(item.dailyUse * (2 + stableFraction(`${item.id}:s`) * 2))),
+    par: Math.max(1, Math.round(item.dailyUse * 3)),
+    unitPrice: item.costPerCount,
+    supplier: SUPPLIERS.bfl,
+    location: item.area,
+    hubOnly: !item.heldAtSpoke,
+  };
+}
 
 /** Realise all shared templates against a site's context. Returns a
  *  fresh StockItem[] each call (no shared references across sites). */
@@ -272,10 +273,11 @@ function expandTemplates(
   stockMul: number,
   ageDays: number,
   confidence: ConfidenceScore = 'high',
+  { spoke = false }: { spoke?: boolean } = {},
 ): StockItem[] {
-  return SHARED_TEMPLATES.map(t =>
-    buildItem(t, { sitePrefix, stockMul, ageDays, confidence }),
-  );
+  return SHARED_TEMPLATES
+    .filter(t => !(spoke && t.hubOnly))
+    .map(t => buildItem(t, { sitePrefix, stockMul, ageDays, confidence }));
 }
 
 // "Avocados" and "Avocado" are the same thing on a shelf.
@@ -292,7 +294,11 @@ function withoutDuplicateTemplates(items: StockItem[]): StockItem[] {
   const curated = new Set(
     items.filter(i => !TEMPLATE_ID.test(i.id)).map(i => sameItemName(i.name)),
   );
-  return items.filter(i => !TEMPLATE_ID.test(i.id) || !curated.has(sameItemName(i.name)));
+  return items.filter(i => {
+    if (!TEMPLATE_ID.test(i.id)) return true;
+    const alias = PRET_ALIASES[i.id.replace(TEMPLATE_ID, '')];
+    return !curated.has(sameItemName(i.name)) && !(alias && curated.has(sameItemName(alias)));
+  });
 }
 
 // ─── Active site stock ────────────────────────────────────────────────────────
@@ -1056,7 +1062,7 @@ const KINGS_CROSS_ITEMS: StockItem[] = withoutDuplicateTemplates([
       mv('m-kx-ev-2', 'delivery', daysAgo(7),  5,   'GRN #4760 · Bidvest'),
     ],
   },
-  ...expandTemplates('kx', 0.7, 2, 'high'),
+  ...expandTemplates('kx', 0.7, 2, 'high', { spoke: true }),
 ]);
 
 const HEATHROW_ITEMS: StockItem[] = withoutDuplicateTemplates([
@@ -1249,7 +1255,7 @@ const ISLINGTON_ITEMS: StockItem[] = withoutDuplicateTemplates([
 ]);
 
 // Stocktake history per site. Each site's story:
-//   • Fitzroy Espresso — hub kitchen on a weekly cadence, recent counts
+//   • Pret Victoria Hub — hub kitchen on a weekly cadence, recent counts
 //     all clean, a needs-review entry from when the GM caught a spinach
 //     shrinkage two weeks back.
 //   • King's Cross — high-volume spoke that only does section counts
@@ -1479,7 +1485,7 @@ function defaultGroupsFor(siteId: string, items: StockItem[]): ItemGroup[] {
 export const ESTATE_SITES: SiteStockSnapshot[] = [
   {
     siteId: 'fitzroy-espresso',
-    siteName: 'Fitzroy Espresso',
+    siteName: 'Pret Victoria Hub',
     siteCaption: 'Hub kitchen',
     items: ESPRESSO_ITEMS,
     stocktakeHistory: ESPRESSO_HISTORY,
@@ -1487,7 +1493,7 @@ export const ESTATE_SITES: SiteStockSnapshot[] = [
   },
   {
     siteId: 'fitzroy-kings-cross',
-    siteName: "Fitzroy King's Cross",
+    siteName: "Pret King's Cross",
     siteCaption: 'Commuter spoke',
     items: KINGS_CROSS_ITEMS,
     stocktakeHistory: KINGS_CROSS_HISTORY,
@@ -1495,7 +1501,7 @@ export const ESTATE_SITES: SiteStockSnapshot[] = [
   },
   {
     siteId: 'fitzroy-heathrow',
-    siteName: 'Fitzroy Heathrow',
+    siteName: 'Pret Heathrow T5',
     siteCaption: 'Hybrid airport site',
     items: HEATHROW_ITEMS,
     stocktakeHistory: HEATHROW_HISTORY,
@@ -1503,7 +1509,7 @@ export const ESTATE_SITES: SiteStockSnapshot[] = [
   },
   {
     siteId: 'fitzroy-islington',
-    siteName: 'Fitzroy Islington',
+    siteName: 'Pret Islington',
     siteCaption: 'Standalone site',
     items: ISLINGTON_ITEMS,
     stocktakeHistory: ISLINGTON_HISTORY,

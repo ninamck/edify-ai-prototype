@@ -34,7 +34,7 @@ export default function ModifierGroupsLayout({ children }: { children: React.Rea
       >
         <AreaTopBar
           title="Manage Modifier Groups"
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           rightSlot={<DemoControls variant="inline" />}
           backTo="/"
         />

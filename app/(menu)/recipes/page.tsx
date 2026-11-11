@@ -552,7 +552,7 @@ function Dash() {
 
 /** Yield and sites live on `formExtras`; the defaults mirror the recipe
  *  editor's so the list and the form agree for recipes never saved there. */
-const DEFAULT_SITES = ['Fitzroy Espresso'];
+const DEFAULT_SITES = ['Pret Victoria Hub'];
 
 function kindLabel(recipe: Recipe): string {
   if (recipe.isPrep) return 'Prep';

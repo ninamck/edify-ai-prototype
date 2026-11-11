@@ -2,9 +2,9 @@
  * Persona-themed labels for the production site selector.
  *
  * The fixture site graph (PRET_SITES) keeps its original Pret-style names
- * (London Central Hub, Fitzroy Espresso, …) because lots of seeded data
+ * (Pret Victoria Hub, Pret King's Cross, …) because lots of seeded data
  * references those rows. The demo, however, presents everything under
- * the "Fitzroy" persona naming — so the user-facing site picker maps
+ * the "Pret" persona naming — so the user-facing site picker maps
  * fixture site IDs to friendlier persona labels.
  *
  * Keeping the mapping in one place means every production sub-page reads
@@ -12,7 +12,6 @@
  */
 
 import type { SiteId } from './fixtures';
-import { BK_SITE_ID } from './bkFixtures';
 
 export type ProductionSiteOption = {
   /** Underlying fixture site id — what state/data layers actually use. */
@@ -24,17 +23,13 @@ export type ProductionSiteOption = {
 };
 
 export const PRODUCTION_SITE_OPTIONS: ProductionSiteOption[] = [
-  { id: 'hub-central',           label: 'Fitzroy Espresso',     tag: 'YOUR SITE' },
-  { id: 'site-spoke-south',      label: "Fitzroy King's Cross", tag: 'SPOKE' },
-  { id: 'site-spoke-east',       label: 'Fitzroy Shoreditch',   tag: 'SPOKE' },
-  { id: 'site-spoke-west',       label: 'Fitzroy Notting Hill', tag: 'SPOKE' },
-  { id: 'site-hybrid-airport',   label: 'Fitzroy Heathrow',     tag: 'SPOKE' },
-  { id: 'site-hybrid-hub-gatwick', label: 'Fitzroy Gatwick',    tag: 'HYBRID' },
-  { id: 'site-standalone-north', label: 'Fitzroy Islington',    tag: 'SPOKE' },
-  // Burger King — a separate brand. Locked to this site whenever the BK
-  // persona is active (see ProductionSiteContext), so it never mixes with
-  // the Pret site picker in practice.
-  { id: BK_SITE_ID,              label: 'Burger King — Stratford', tag: 'YOUR SITE' },
+  { id: 'hub-central',           label: 'Pret Victoria Hub',     tag: 'YOUR SITE' },
+  { id: 'site-spoke-south',      label: "Pret King's Cross", tag: 'SPOKE' },
+  { id: 'site-spoke-east',       label: 'Pret Shoreditch',   tag: 'SPOKE' },
+  { id: 'site-spoke-west',       label: 'Pret Notting Hill', tag: 'SPOKE' },
+  { id: 'site-hybrid-airport',   label: 'Pret Heathrow T5',     tag: 'HYBRID' },
+  { id: 'site-hybrid-hub-gatwick', label: 'Pret Gatwick Hub',    tag: 'HYBRID' },
+  { id: 'site-standalone-north', label: 'Pret Islington',    tag: 'SPOKE' },
 ];
 
 /**

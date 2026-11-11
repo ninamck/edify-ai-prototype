@@ -890,7 +890,7 @@ const ALL_ALLERGENS = [
 type Site = { id: string; name: string };
 
 const MOCK_SITES: Site[] = [
-  { id: 'fitzroy', name: 'Fitzroy Espresso' },
+  { id: 'fitzroy', name: 'Pret Victoria Hub' },
   { id: 'city', name: 'City Centre' },
   { id: 'south-yarra', name: 'South Yarra' },
   { id: 'richmond', name: 'Richmond' },
@@ -6649,7 +6649,7 @@ function insightForTableQuery(query: TableQuery): string {
       ].join(' ');
     case 'sales':
       return [
-        "Weekend trade is your bright spot here — Saturday afternoons consistently lead the week, especially at **Fitzroy**.",
+        "Weekend trade is your bright spot here — Saturday afternoons consistently lead the week, especially at **Pret**.",
         "Want me to group this by daypart, add a 7-day moving average, or split out by site?",
       ].join(' ');
     case 'waste':
@@ -6659,7 +6659,7 @@ function insightForTableQuery(query: TableQuery): string {
       ].join(' ');
     case 'labour':
       return [
-        "Labour ratio is climbing fastest at **Fitzroy**, and on Tuesdays your staffing peaks aren't quite lining up with sales peaks.",
+        "Labour ratio is climbing fastest at **Pret**, and on Tuesdays your staffing peaks aren't quite lining up with sales peaks.",
         "Want me to add a sales-vs-labour ratio, group by daypart, or filter to overstaffed shifts?",
       ].join(' ');
     default:
@@ -7022,7 +7022,7 @@ export default function Feed({
   const [variableSkipped, setVariableSkipped] = useState(false);
   const [selectedAllergens, setSelectedAllergens] = useState<Set<string>>(new Set());
   const [selectedSites, setSelectedSites] = useState<Set<string>>(new Set(['fitzroy']));
-  const doneSiteNamesRef = useRef<string[]>(['Fitzroy Espresso']);
+  const doneSiteNamesRef = useRef<string[]>(['Pret Victoria Hub']);
   // Recipe wizard: the active template + pricing state. Set on
   // `startRecipeFlow`; consumed by the recipe-card editor, margin
   // explorer, packaging picker, sites copy, and done summary.

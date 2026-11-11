@@ -79,7 +79,7 @@ function shiftActions(insightTitle: string) {
   return (
     <TileActions
       insightTitle={insightTitle}
-      siteLabel="Fitzroy"
+      siteLabel="Pret"
       siblingInsights={SHIFT_INSIGHTS}
       dataWindowLabel="Today so far, as of send time"
     />
@@ -362,13 +362,13 @@ export default function ManagerDashboard({
                   lineHeight: 1.4,
                 }}
               >
-                Fitzroy Espresso · it&apos;s {nowHourLabel} · how the day is shaping up so far
+                Pret Victoria Hub · it&apos;s {nowHourLabel} · how the day is shaping up so far
               </p>
             </>
           ) : (
             <>
               <h1 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                Fitzroy Espresso <span style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>· In shift</span>
+                Pret Victoria Hub <span style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>· In shift</span>
               </h1>
               <p style={{ margin: 0, fontSize: 12, fontWeight: 500, color: 'var(--color-text-muted)' }}>
                 Dummy data · it&apos;s {nowHourLabel} · how the day is shaping up so far

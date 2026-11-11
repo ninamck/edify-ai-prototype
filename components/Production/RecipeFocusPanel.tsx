@@ -707,8 +707,8 @@ function PerSpokeSection({
   const spokes = useMemo(() => linkedReceiversFor(siteId), [siteId]);
   // Mirror the matrix's per-spoke read exactly:
   //  1. Auto-finalise any spoke whose cutoff has passed without a real
-  //     submission — without this, spokes like Fitzroy Notting Hill or
-  //     Fitzroy Heathrow read as "0" in the drawer even though the
+  //     submission — without this, spokes like Pret Notting Hill or
+  //     Pret Heathrow T5 read as "0" in the drawer even though the
   //     matrix shows their committed Quinn baseline.
   //  2. Skip lingering drafts so the drawer doesn't drive bake numbers
   //     off a half-edited order (drafts will display as "Pending" via

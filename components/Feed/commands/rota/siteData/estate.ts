@@ -5,7 +5,7 @@
  * checklists and speed of service.
  *
  * King's Cross is derived from its full day-part outcomes so the two
- * views agree. The other Fitzroy sites carry a weekly summary only;
+ * views agree. The other Pret sites carry a weekly summary only;
  * the prototype has no Deputy draft for them, so the rebalance is not
  * offered there. No new sites: every id is already in ACTIVE_SITES.
  */

@@ -122,8 +122,8 @@ export default function InvoiceDocDrawer({ invoice, onClose }: { invoice: Invoic
               <div>
                 <div style={label}>Billed to</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, lineHeight: 1.5 }}>
-                  Fitzroy Espresso<br />
-                  <span style={{ fontWeight: 400, color: '#6b6b67' }}>12 Fitzroy Lane, London EC1V 4NX</span>
+                  Pret Victoria Hub<br />
+                  <span style={{ fontWeight: 400, color: '#6b6b67' }}>12 Pret Lane, London EC1V 4NX</span>
                 </div>
               </div>
               <div>

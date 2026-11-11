@@ -56,7 +56,7 @@ function EmailPreview() {
 
   const insights = (params.get('insights') ?? '').split('|').filter(Boolean);
   const name = params.get('name') || (insights.length === 1 ? insights[0] : 'Edify report');
-  const site = params.get('site') || 'Fitzroy';
+  const site = params.get('site') || 'Pret';
   const windowLabel = params.get('window') || 'Last complete week as of send date';
   const recipients = (params.get('to') ?? '').split(',').filter(Boolean);
   const cadence = params.get('cadence') || '';

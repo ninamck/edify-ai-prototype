@@ -5,7 +5,10 @@ export function orderFigure(quantity: number, line: Pick<BasketLine, 'orderUnit'
   return `${trimNumber(quantity)} ${quantity === 1 ? line.orderUnit : line.orderUnitPlural}`;
 }
 
-const SINGULAR_UNITS: Record<string, string> = { tins: 'tin', units: 'unit', bottles: 'bottle', pots: 'pot', loaves: 'loaf' };
+const SINGULAR_UNITS: Record<string, string> = {
+  tins: 'tin', units: 'unit', bottles: 'bottle', pots: 'pot', loaves: 'loaf', cans: 'can', packs: 'pack',
+  tubs: 'tub', cartons: 'carton', bags: 'bag', rolls: 'roll', sleeves: 'sleeve', bars: 'bar', boxes: 'box',
+};
 
 export function stockFigure(quantity: number, line: Pick<BasketLine, 'stockUnit'>): string {
   const unit = quantity === 1 ? SINGULAR_UNITS[line.stockUnit] ?? line.stockUnit : line.stockUnit;

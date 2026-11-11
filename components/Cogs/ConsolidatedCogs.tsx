@@ -34,7 +34,7 @@ const SITE_ROWS: SiteRow[] = [
   },
   {
     id: 'fitzroy',
-    site: 'Fitzroy Espresso',
+    site: 'Pret Victoria Hub',
     netSales: 15300,
     actualCost: 3964,
     theoCost: 3825,
@@ -44,7 +44,7 @@ const SITE_ROWS: SiteRow[] = [
   },
   {
     id: 'shoreditch',
-    site: 'Shoreditch East',
+    site: 'Pret Shoreditch',
     netSales: 22950,
     actualCost: 5852,
     theoCost: 5738,
@@ -54,7 +54,7 @@ const SITE_ROWS: SiteRow[] = [
   },
   {
     id: 'notting-hill',
-    site: 'Notting Hill West',
+    site: 'Pret Notting Hill',
     netSales: 20400,
     actualCost: 5061,
     theoCost: 5100,
@@ -64,7 +64,7 @@ const SITE_ROWS: SiteRow[] = [
   },
   {
     id: 'islington',
-    site: 'Islington North',
+    site: 'Pret Islington',
     netSales: 18750,
     actualCost: 5213,
     theoCost: 4688,

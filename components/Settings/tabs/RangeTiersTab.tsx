@@ -186,8 +186,8 @@ export default function RangeTiersTab({ siteId, editing }: TabProps) {
   const format = site ? PRET_FORMATS.find(f => f.id === site.formatId) : undefined;
   const hasTierAssignment = PRET_SITE_TIER_ASSIGNMENTS.some(a => a.siteId === siteId);
 
-  // Sites without a tier assignment in fixtures (e.g. Shoreditch East,
-  // Notting Hill West) get an empty-state until the manager asks Quinn
+  // Sites without a tier assignment in fixtures (e.g. Pret Shoreditch,
+  // Pret Notting Hill) get an empty-state until the manager asks Quinn
   // to draft a starter proposal. Once "generated" we use the same
   // buildQuinnProposal as everywhere else.
   const [generated, setGenerated] = useState<boolean>(hasTierAssignment);

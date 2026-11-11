@@ -132,7 +132,7 @@ function ConfidenceMeter({ label, valuePct, caption }: { label: string; valuePct
 const QUINN_ACTIONS = [
   {
     title: 'Rebalance doughnut / croissant recurring order',
-    detail: 'Fitzroy · pattern + margin',
+    detail: 'Pret · pattern + margin',
   },
   {
     title: 'Approve Bidfood Thursday basket',
@@ -144,7 +144,7 @@ const QUINN_ACTIONS = [
   },
 ];
 
-export default function CommandCentre({ variant, siteLabel = 'Fitzroy Espresso', embedded = false }: CommandCentreProps) {
+export default function CommandCentre({ variant, siteLabel = 'Pret Victoria Hub', embedded = false }: CommandCentreProps) {
   const outerMargin = embedded ? 0 : '0 20px 20px';
 
 

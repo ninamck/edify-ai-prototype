@@ -343,7 +343,7 @@ function recipeToDraft(r: Recipe): FormDraft {
     category: r.category,
     yieldQty: fx.yieldQty ?? 1,
     yieldUom: fx.yieldUom ?? 'serving',
-    sites: fx.sites ?? ['Fitzroy Espresso'],
+    sites: fx.sites ?? ['Pret Victoria Hub'],
     instructions: fx.instructions ?? '',
     allergens: fx.allergens ?? [],
     photoName: fx.photoName ?? null,

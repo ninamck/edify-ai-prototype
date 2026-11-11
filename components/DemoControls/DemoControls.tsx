@@ -218,7 +218,6 @@ const VIEW_OPTIONS: { id: FranchiseViewMode; label: string }[] = [
 
 const BRAND_OPTIONS: { id: 'pret' | 'bk'; label: string; activeSiteId: string }[] = [
   { id: 'pret', label: 'Pret', activeSiteId: 'fitzroy-espresso' },
-  { id: 'bk', label: 'Burger King', activeSiteId: 'burger-king-stratford' },
 ];
 
 function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
@@ -286,16 +285,6 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
               </button>
             );
           })}
-        </div>
-        <div
-          style={{
-            fontSize: 10,
-            lineHeight: 1.4,
-            color: 'var(--color-text-muted)',
-            marginTop: 6,
-          }}
-        >
-          Burger King is a standalone hot-production restaurant — plan + make, no dispatch.
         </div>
       </div>
 

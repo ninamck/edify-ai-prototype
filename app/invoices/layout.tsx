@@ -42,7 +42,7 @@ export default function InvoicesLayout({ children }: { children: React.ReactNode
         <AreaTopBar
           title="Reconcile"
           tabs={INVOICES_TABS}
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           backTo="/"
         />
 

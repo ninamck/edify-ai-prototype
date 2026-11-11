@@ -44,7 +44,6 @@ export default function AssistedOrderingLayout({ children }: { children: React.R
         <AreaTopBar
           title="Orders"
           tabs={ORDERS_TABS}
-          siteName="Fitzroy Espresso"
           backTo="/"
         />
 

@@ -78,7 +78,7 @@ export default function MenuLayout({ children }: { children: React.ReactNode }) 
         <AreaTopBar
           title="Menu"
           tabs={MENU_TABS}
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           rightSlot={<DemoControls variant="inline" />}
           backTo="/"
         />

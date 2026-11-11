@@ -10,7 +10,7 @@ export type SiteMeta = {
 };
 
 export const SITES: SiteMeta[] = [
-  { site_id: 'fitzroy', site_name: 'Fitzroy Espresso', region: 'Inner North' },
+  { site_id: 'fitzroy', site_name: 'Pret Victoria Hub', region: 'Inner North' },
   { site_id: 'carlton', site_name: 'Carlton Roastery', region: 'Inner North' },
   { site_id: 'brunswick', site_name: 'Brunswick Brew', region: 'Inner North' },
   { site_id: 'northcote', site_name: 'Northcote Beans', region: 'North' },

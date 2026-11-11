@@ -42,7 +42,7 @@ export default function SuppliersLayout({ children }: { children: React.ReactNod
         {!isIndex && (
           <AreaTopBar
             title="Suppliers & Products"
-            siteName="Fitzroy Espresso"
+            siteName="Pret Victoria Hub"
             rightSlot={<DemoControls variant="inline" />}
             backTo="/"
           />

@@ -51,7 +51,7 @@ export const FITZROY_SHEET_INTAKE: SheetIntakeData = {
   filename: 'fitzroy-brunch-costing.xlsx',
   totalRows: 82,
   totalRecipes: 10,
-  siteName: 'Fitzroy Espresso',
+  siteName: 'Pret Victoria Hub',
 
   columnMapping: [
     { key: 'name',       label: 'Recipe name',      guessed: 'Col B: Recipe' },

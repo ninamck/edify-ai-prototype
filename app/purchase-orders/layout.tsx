@@ -33,7 +33,7 @@ export default function PurchaseOrdersLayout({ children }: { children: React.Rea
       >
         <AreaTopBar
           title="Purchase Order"
-          siteName="Fitzroy Espresso"
+          siteName="Pret Victoria Hub"
           backTo="/"
         />
 

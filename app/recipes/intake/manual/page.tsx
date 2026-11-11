@@ -185,7 +185,7 @@ export default function ManualRecipePage() {
   const [category, setCategory] = useState<Category | ''>('');
   const [yieldQty, setYieldQty] = useState<number | ''>(1);
   const [yieldUom, setYieldUom] = useState('serving');
-  const [sites, setSites] = useState<string[]>(['Fitzroy Espresso']);
+  const [sites, setSites] = useState<string[]>(['Pret Victoria Hub']);
   const [kind, setKind] = useState<Recipe['kind']>('standalone');
   const [countInStockTake, setCountInStockTake] = useState(false);
   const [excludeFromCogs, setExcludeFromCogs] = useState(false);

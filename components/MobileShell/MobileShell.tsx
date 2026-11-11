@@ -70,7 +70,7 @@ export default function MobileShell() {
       }}
     >
       <MobileTopBar
-        siteName="Fitzroy Espresso"
+        siteName="Pret Victoria Hub"
         onHamburgerOpen={() => setHamburgerOpen(true)}
         role={briefingRole}
         onRoleChange={setBriefingRole}
@@ -104,7 +104,7 @@ export default function MobileShell() {
       <MobileHamburgerDrawer
         open={hamburgerOpen}
         onClose={() => setHamburgerOpen(false)}
-        siteName="Fitzroy Espresso"
+        siteName="Pret Victoria Hub"
       />
 
       <MobileTasksDrawer

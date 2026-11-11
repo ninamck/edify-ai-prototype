@@ -14,7 +14,7 @@
  *
  * No new sites: every id already exists in ACTIVE_SITES (or, for
  * Chagee, in the branch's fixture bundle). People at King's Cross and
- * Chagee are the rota fixtures' people. The other Fitzroy sites have
+ * Chagee are the rota fixtures' people. The other Pret sites have
  * no draft in this build, so their people appear here only.
  */
 

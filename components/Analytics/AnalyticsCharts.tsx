@@ -92,7 +92,7 @@ const OK = '#166534';
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 const WEEKLY_SALES = [
-  { site: 'Fitzroy', current: 52.4, prior: 49.3 },
+  { site: 'Pret', current: 52.4, prior: 49.3 },
   { site: 'City Ctr', current: 47.1, prior: 48.0 },
   { site: 'Riverside', current: 45.8, prior: 41.2 },
   { site: 'Canary', current: 41.3, prior: 40.1 },
@@ -150,7 +150,7 @@ const WEEKLY_TREND = [
 const SITE_MOM_GROWTH = [
   { site: 'Riverside', growth: 9.4 },
   { site: 'Shoreditch', growth: 6.1 },
-  { site: 'Fitzroy', growth: 4.8 },
+  { site: 'Pret', growth: 4.8 },
   { site: 'Kings X', growth: 3.2 },
   { site: 'Canary', growth: 2.1 },
   { site: 'S. Yarra', growth: 1.4 },
@@ -158,7 +158,7 @@ const SITE_MOM_GROWTH = [
 ];
 
 const REVPAR_LABOUR = [
-  { site: 'Fitzroy', rplh: 48.2 },
+  { site: 'Pret', rplh: 48.2 },
   { site: 'Kings X', rplh: 44.6 },
   { site: 'Riverside', rplh: 42.1 },
   { site: 'Shoreditch', rplh: 39.4 },
@@ -173,7 +173,7 @@ const COGS_BUDGET_VAR = [
   { site: 'Shoreditch', var: 1.4 },
   { site: 'S. Yarra', var: 0.6 },
   { site: 'Riverside', var: -0.2 },
-  { site: 'Fitzroy', var: -0.5 },
+  { site: 'Pret', var: -0.5 },
   { site: 'Kings X', var: -0.9 },
 ];
 
@@ -184,7 +184,7 @@ const CHANNEL_SPLIT = [
 ];
 
 const DAYPART_BY_SITE = [
-  { site: 'Fitzroy',    breakfast: 22.1, lunch: 18.4, afternoon: 11.9 },
+  { site: 'Pret',    breakfast: 22.1, lunch: 18.4, afternoon: 11.9 },
   { site: 'City Ctr',   breakfast: 14.2, lunch: 22.6, afternoon: 10.3 },
   { site: 'Riverside',  breakfast: 18.0, lunch: 16.4, afternoon: 11.4 },
   { site: 'Shoreditch', breakfast: 15.2, lunch: 17.8, afternoon: 10.6 },
@@ -238,7 +238,7 @@ const PRODUCED_SOLD = [
 ];
 
 const LABOUR_PCT = [
-  { site: 'Fitzroy',    actual: 24.1 },
+  { site: 'Pret',    actual: 24.1 },
   { site: 'Kings X',    actual: 25.8 },
   { site: 'Riverside',  actual: 26.8 },
   { site: 'Shoreditch', actual: 27.1 },
@@ -253,7 +253,7 @@ const LABOUR_TARGET = 28;
 // City Ctr lands at 32.1% actual, etc.
 const COGS_PCT = [
   { site: 'Kings X',    actual: 29.1 },
-  { site: 'Fitzroy',    actual: 29.5 },
+  { site: 'Pret',    actual: 29.5 },
   { site: 'Riverside',  actual: 29.8 },
   { site: 'S. Yarra',   actual: 30.6 },
   { site: 'Shoreditch', actual: 31.4 },
@@ -292,7 +292,7 @@ const OOS_PARETO = [
 
 // Actual vs scheduled labour hours per site (this week)
 const LABOUR_HOURS = [
-  { site: 'Fitzroy',    scheduled: 412, actual: 398 },
+  { site: 'Pret',    scheduled: 412, actual: 398 },
   { site: 'City Ctr',   scheduled: 380, actual: 428 },
   { site: 'Riverside',  scheduled: 344, actual: 352 },
   { site: 'Shoreditch', scheduled: 320, actual: 336 },
@@ -327,7 +327,7 @@ const WASTE_TREND_STACKED = [
 
 // Prod adherence (% hitting plan) × availability failures (count) per site
 const PROD_AVAIL_SCATTER = [
-  { site: 'Fitzroy',    adherence: 94, failures: 3,  sales: 52 },
+  { site: 'Pret',    adherence: 94, failures: 3,  sales: 52 },
   { site: 'Kings X',    adherence: 91, failures: 5,  sales: 44 },
   { site: 'Riverside',  adherence: 88, failures: 7,  sales: 46 },
   { site: 'Shoreditch', adherence: 85, failures: 9,  sales: 44 },
@@ -1989,7 +1989,7 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   sales: {
     label: 'Total sales by site — last week',
     chartLabel: 'Here\'s total sales by site for last week, compared against the prior week:',
-    reasoning: 'Fitzroy led the estate at **£52.4k**, up 6.2% week-on-week. Riverside showed the biggest jump (+11.2%), driven by extended trading hours. City Centre was the only site to soften slightly (-0.9%). The estate total came in at **£312k**, 3.8% ahead of the prior week — driven primarily by a strong Saturday across all sites.',
+    reasoning: 'Pret led the estate at **£52.4k**, up 6.2% week-on-week. Riverside showed the biggest jump (+11.2%), driven by extended trading hours. City Centre was the only site to soften slightly (-0.9%). The estate total came in at **£312k**, 3.8% ahead of the prior week — driven primarily by a strong Saturday across all sites.',
   },
   'sales-by-day': {
     label: 'Total sales by day — last week',
@@ -2014,12 +2014,12 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   labour: {
     label: 'Revenue per labour hour by site',
     chartLabel: 'Here\'s revenue per labour hour across each site:',
-    reasoning: '**Fitzroy leads at £48.20/labour hour**, reflecting high average transaction value and efficient shift scheduling. Kings Cross follows closely at £44.60. **Canary Wharf is lowest at £31.80** — this site has a longer operating window with a late evening period that dilutes the metric. Consider reviewing rostering there.',
+    reasoning: '**Pret leads at £48.20/labour hour**, reflecting high average transaction value and efficient shift scheduling. Kings Cross follows closely at £44.60. **Canary Wharf is lowest at £31.80** — this site has a longer operating window with a late evening period that dilutes the metric. Consider reviewing rostering there.',
   },
   cogs: {
     label: 'COGS variance vs budget by site',
     chartLabel: 'Here\'s COGS variance against budget, averaged over the last 8 weeks per site:',
-    reasoning: 'Three sites are **consistently over COGS budget**: City Centre (+2.1%), Canary Wharf (+1.8%), and Shoreditch (+1.4%). Fitzroy and Kings Cross remain within target. The main driver across over-budget sites is dairy and produce variance — suggesting supplier pricing drift or yield issues worth investigating with your ops team.',
+    reasoning: 'Three sites are **consistently over COGS budget**: City Centre (+2.1%), Canary Wharf (+1.8%), and Shoreditch (+1.4%). Pret and Kings Cross remain within target. The main driver across over-budget sites is dairy and produce variance — suggesting supplier pricing drift or yield issues worth investigating with your ops team.',
   },
   eatin: {
     label: 'Sales split · eat-in v takeaway v delivery',
@@ -2029,7 +2029,7 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   daypart: {
     label: 'Revenue by daypart · per site',
     chartLabel: 'Here\'s revenue per site split by breakfast, lunch, and afternoon:',
-    reasoning: '**Fitzroy is breakfast-heavy (43% of daily revenue)** — the commuter crowd. **City Centre is the opposite**: lunch makes up 48% of the day. Canary Wharf and Kings Cross are the most balanced. Use this split when you\'re sizing production runs and rostering — a breakfast-heavy site is more sensitive to 7am open-ready than an afternoon-heavy site.',
+    reasoning: '**Pret is breakfast-heavy (43% of daily revenue)** — the commuter crowd. **City Centre is the opposite**: lunch makes up 48% of the day. Canary Wharf and Kings Cross are the most balanced. Use this split when you\'re sizing production runs and rostering — a breakfast-heavy site is more sensitive to 7am open-ready than an afternoon-heavy site.',
   },
   lfl: {
     label: 'This week v same week last year',
@@ -2049,12 +2049,12 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   'labour-pct': {
     label: 'Labour % of sales · vs target',
     chartLabel: 'Here\'s labour as a % of sales by site this month, compared to the 28% target:',
-    reasoning: 'Four sites are at or under the **28% target** — Fitzroy is the leanest at 24.1%. **Canary Wharf is the biggest miss at 33.4%** (5.4 points over), followed by City Centre at 30.2%. The main drivers: Canary\'s late-evening roster and City Centre\'s weekend over-staffing. Two tactical shifts (clip the late hour at Canary, cut one weekend shift at City Centre) should close most of the gap.',
+    reasoning: 'Four sites are at or under the **28% target** — Pret is the leanest at 24.1%. **Canary Wharf is the biggest miss at 33.4%** (5.4 points over), followed by City Centre at 30.2%. The main drivers: Canary\'s late-evening roster and City Centre\'s weekend over-staffing. Two tactical shifts (clip the late hour at Canary, cut one weekend shift at City Centre) should close most of the gap.',
   },
   'cogs-pct': {
     label: 'COGS % of revenue · by site',
     chartLabel: 'Here\'s COGS as a % of revenue by site this month, compared to the 30% target:',
-    reasoning: 'Estate-wide COGS is running at **30.6% of revenue this month** — 0.6 points over the 30% target. **Three sites are over budget**: City Centre (32.1%), Canary Wharf (31.8%), and Shoreditch (31.4%). **Kings Cross is the leanest at 29.1%**, with Fitzroy and Riverside also inside target. The main drivers across over-budget sites are dairy and produce variance — supplier pricing drift and yield issues are worth checking with your ops team.',
+    reasoning: 'Estate-wide COGS is running at **30.6% of revenue this month** — 0.6 points over the 30% target. **Three sites are over budget**: City Centre (32.1%), Canary Wharf (31.8%), and Shoreditch (31.4%). **Kings Cross is the leanest at 29.1%**, with Pret and Riverside also inside target. The main drivers across over-budget sites are dairy and produce variance — supplier pricing drift and yield issues are worth checking with your ops team.',
   },
   'cogs-top-ingredients': {
     label: 'Top 5 ingredients by cost · this month',
@@ -2074,7 +2074,7 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   'labour-hours': {
     label: 'Actual vs scheduled labour hours · this week',
     chartLabel: 'Here\'s actual labour hours vs scheduled, per site this week:',
-    reasoning: 'Three sites are **meaningfully over schedule**: City Centre (+48h, +12.6%), Canary (+36h, +12.8%), Shoreditch (+16h, +5.0%). Fitzroy and Kings X both came in **under schedule** (less overtime, shifts released early). The City Centre and Canary overruns are the bulk of this week\'s labour budget miss — worth a manager debrief on why the extra hours were needed.',
+    reasoning: 'Three sites are **meaningfully over schedule**: City Centre (+48h, +12.6%), Canary (+36h, +12.8%), Shoreditch (+16h, +5.0%). Pret and Kings X both came in **under schedule** (less overtime, shifts released early). The City Centre and Canary overruns are the bulk of this week\'s labour budget miss — worth a manager debrief on why the extra hours were needed.',
   },
   'waste-kpi': {
     label: 'Total waste this week · estate',
@@ -2089,7 +2089,7 @@ export const ANALYTICS_CONFIG: Record<AnalyticsChartId, {
   'prod-avail-scatter': {
     label: 'Production adherence × availability failures',
     chartLabel: 'Here\'s each site plotted by production plan adherence vs availability failures (bubble size = sales):',
-    reasoning: 'The correlation is **strong and negative** — sites that stick to their production plan run out of stock less often. Fitzroy (94% adherence, 3 failures) and Canary (71%, 22 failures) are the two poles. The **lower-right cluster** (City Centre, Canary) is where the operational effort should go — each 5 percentage points of adherence correlates with ~4 fewer OOS events per month.',
+    reasoning: 'The correlation is **strong and negative** — sites that stick to their production plan run out of stock less often. Pret (94% adherence, 3 failures) and Canary (71%, 22 failures) are the two poles. The **lower-right cluster** (City Centre, Canary) is where the operational effort should go — each 5 percentage points of adherence correlates with ~4 fewer OOS events per month.',
   },
   'waste-category-treemap': {
     label: 'Waste by category · nested',

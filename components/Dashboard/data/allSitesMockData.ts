@@ -3,7 +3,7 @@
 // site never sees these tiles because every one of them compares sites,
 // suppliers or recipes across the estate.
 //
-// Estate = the 12 Fitzroy Espresso cafés in `permissions/sites.ts`. Weekly
+// Estate = the 12 Pret Victoria Hub cafés in `permissions/sites.ts`. Weekly
 // net sales run about £340k across the estate (roughly £28k a site), so the
 // figures below are sized to that: about £4k a day per café, food and drink
 // cost around 30% of net sales, waste around 2.5% of net sales.

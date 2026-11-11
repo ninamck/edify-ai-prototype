@@ -27,7 +27,7 @@ export interface RotaNudge {
 const NUDGES: Record<string, RotaNudge> = {
   'fitzroy-kings-cross': {
     siteId: 'fitzroy-kings-cross',
-    siteName: "Fitzroy King's Cross",
+    siteName: "Pret King's Cross",
     trigger: 'Pre-order just confirmed: 40 lunch boxes for collection 12:00 to 12:30 today, up from the 12 on the plan.',
     effect: 'Packing 28 more boxes is about 45 minutes of counter time between 11:15 and 12:00, when Alba is due her break at 11:30.',
     question: "Pull Alba's break forward to 10:45 so both of you are on the counter from 11:15?",

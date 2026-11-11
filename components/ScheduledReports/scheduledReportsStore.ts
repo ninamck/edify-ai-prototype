@@ -77,7 +77,7 @@ const SEED_REPORTS: ScheduledReport[] = [
     format: 'csv',
     cadence: { kind: 'daily' },
     sendTime: '06:30',
-    siteScope: 'Fitzroy',
+    siteScope: 'Pret',
     dataWindow: 'Yesterday, as of send date',
     owner: 'Nina McKenzie',
     active: true,

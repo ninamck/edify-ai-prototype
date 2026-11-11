@@ -125,7 +125,7 @@ function TodayPageInner() {
       )}
 
       {/* When the hub manager picks a hub-fed site from the selector on
-          Today (e.g. Fitzroy King's Cross), swap the bake editor for the
+          Today (e.g. Pret King's Cross), swap the bake editor for the
           same hub→spoke summary panel — but flipped to the hub's
           perspective. Same data, re-skinned as "what we're sending
           today" rather than the spoke's "what's arriving". */}

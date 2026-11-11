@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import s from './basket.module.css';
 import { useBasket } from './useBasket';
 import BasketView from './BasketView';
@@ -8,7 +9,12 @@ import Checkout from './Checkout';
 import OrdersSent from './OrdersSent';
 
 function Flow({ now }: { now: Date }) {
-  const basket = useBasket(now);
+  const { activeSite, isSpoke } = useActiveSite();
+  const site = useMemo(
+    () => ({ id: activeSite.id, name: activeSite.name, spoke: isSpoke }),
+    [activeSite.id, activeSite.name, isSpoke],
+  );
+  const basket = useBasket(now, site);
 
   useEffect(() => {
     document.querySelector(`.${s.scroll}`)?.scrollTo({ top: 0 });
@@ -34,5 +40,11 @@ export default function PredictiveOrdering() {
     setNow(new Date());
   }, []);
   if (!now) return <div className={s.root} />;
-  return <Flow now={now} />;
+  return <FlowForSite now={now} />;
+}
+
+/** A different shop is a different basket, so switching resets the order in progress. */
+function FlowForSite({ now }: { now: Date }) {
+  const { activeSiteId } = useActiveSite();
+  return <Flow key={activeSiteId} now={now} />;
 }

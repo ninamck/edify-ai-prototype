@@ -12,7 +12,7 @@ import {
 } from '@/components/Feed/commands/diffs';
 import BlastRadiusBlock from '@/components/Activity/BlastRadiusBlock';
 
-const SITE_OPTIONS = ['Fitzroy', 'Brunswick', 'Carlton', 'Northcote'];
+const SITE_OPTIONS = ['Pret', 'Brunswick', 'Carlton', 'Northcote'];
 
 interface ProductSwapSummaryCardProps {
   state: CardState;

@@ -43,7 +43,7 @@ export type POSIntakeData = {
 
 export const FITZROY_POS_INTAKE: POSIntakeData = {
   source: 'Square',
-  siteName: 'Fitzroy Espresso',
+  siteName: 'Pret Victoria Hub',
   menuItemsTotal: 124,
   menuItemsWithModifiers: 87,
   menuItemsWithSalesData: 64,

@@ -106,7 +106,7 @@ const AVOCADO_TOAST_TEMPLATE: RecipeWizardTemplate = {
       qty: 90,
       uom: 'g',
       unitCostP: 0.85,
-      source: 'Fitzroy Bakehouse',
+      source: 'Pret Bakehouse',
       swaps: [
         {
           id: 'sourdough-supermarket',
@@ -211,9 +211,9 @@ const AVOCADO_TOAST_TEMPLATE: RecipeWizardTemplate = {
   supplierLinkMsg:
     "I've linked most of these to your existing Edify catalogue — olive oil, lemons, chilli and salt are all matched to current suppliers.\n\n" +
     "However, I noticed you don't have a supplier set up for **sourdough loaves** yet.\n\n" +
-    "I'd recommend **Fitzroy Bakehouse** — they're already supplying two of your sites for pastries, deliver six mornings a week, and most operators on a similar menu shape source through them. Want me to add them as the sourdough supplier?",
+    "I'd recommend **Pret Bakehouse** — they're already supplying two of your sites for pastries, deliver six mornings a week, and most operators on a similar menu shape source through them. Want me to add them as the sourdough supplier?",
   supplierAddedFragment:
-    'Fitzroy Bakehouse is now set up as a supplier and linked to sourdough in your recipe.',
+    'Pret Bakehouse is now set up as a supplier and linked to sourdough in your recipe.',
 };
 
 // ───────────────────────────────────────────────────────────────

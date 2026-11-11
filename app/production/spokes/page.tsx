@@ -54,7 +54,7 @@ import { productionSiteLabel } from '@/components/Production/productionSiteOptio
 
 // When the demo's active persona is a SPOKE, this page locks onto the
 // matching fixture site and presents the persona names in the header
-// (top-bar says "Fitzroy King's Cross" / "Fitzroy Espresso", so the
+// (top-bar says "Pret King's Cross" / "Pret Victoria Hub", so the
 // page should too — even though the underlying fixtures are still
 // keyed by `site-spoke-south` / `hub-central`).
 const SPOKE_PERSONA_SITE_ID: SiteId = 'site-spoke-south';
@@ -175,7 +175,7 @@ export default function SpokeSubmissionsPage() {
   const hubId = spoke?.hubId ?? 'hub-central';
   const hub = getSite(hubId);
 
-  // Display names — always use the persona-mapped Fitzroy labels
+  // Display names — always use the persona-mapped Pret labels
   // (the same ones the layout-level site picker shows) so the page
   // header, captions, and prompts read consistently across every
   // spoke. Falls back to the raw fixture name only for sites we

@@ -49,7 +49,7 @@ export const SALES_TREND: SalesTrendPoint[] = [
 export type SiteGpPoint = { site: string; gp: number };
 
 export const SITE_GP: SiteGpPoint[] = [
-  { site: 'Fitzroy', gp: 69.4 },
+  { site: 'Pret', gp: 69.4 },
   { site: 'City Centre', gp: 66.1 },
   { site: 'Riverside', gp: 70.2 },
   { site: 'Canary', gp: 67.8 },
@@ -80,7 +80,7 @@ export const COGS_VAR: CogsVariancePoint[] = [
 export type LabourPoint = { site: string; actual: number; plan: number };
 
 export const LABOUR_VS_SALES: LabourPoint[] = [
-  { site: 'Fitzroy', actual: 27.2, plan: 26.8 },
+  { site: 'Pret', actual: 27.2, plan: 26.8 },
   { site: 'City Ctr', actual: 29.4, plan: 27.5 },
   { site: 'Riverside', actual: 26.1, plan: 26.0 },
   { site: 'Canary', actual: 28.0, plan: 27.2 },

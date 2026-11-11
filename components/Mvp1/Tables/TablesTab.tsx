@@ -469,7 +469,7 @@ function TableCard({
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <TileActions
           insightTitle={displayTitle}
-          siteLabel="Fitzroy"
+          siteLabel="Pret"
           siblingInsights={siblingTitles}
           dataWindowLabel="Last 4 complete weeks as of send date"
         />
@@ -637,7 +637,7 @@ function ChartCard({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <TileActions
             insightTitle={title}
-            siteLabel="Fitzroy"
+            siteLabel="Pret"
             siblingInsights={siblingTitles}
             dataWindowLabel="Last 4 complete weeks as of send date"
           />

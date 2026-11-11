@@ -31,7 +31,7 @@ export default function ScheduledReportsLayout({ children }: { children: React.R
           overflow: 'hidden',
         }}
       >
-        <AreaTopBar title="Scheduled reports" siteName="Fitzroy Espresso" backTo="/" />
+        <AreaTopBar title="Scheduled reports" siteName="Pret Victoria Hub" backTo="/" />
 
         <div
           style={{

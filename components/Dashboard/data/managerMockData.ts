@@ -1,6 +1,6 @@
 /**
  * Mock data for the in-shift Manager dashboard.
- * Scenario: Fitzroy Espresso on a trading day. Weather came in warmer than
+ * Scenario: Pret Victoria Hub on a trading day. Weather came in warmer than
  * forecast, creating a "push cold drinks" decision.
  *
  * The dashboard is phase-aware: morning / midday / afternoon / evening shift
@@ -106,7 +106,7 @@ export interface WasteRow {
   flag?: string;           // short action hint, only on anomalies
 }
 
-// Scenario: 11am at Fitzroy Espresso. Muffins and baguettes are running over —
+// Scenario: 11am at Pret Victoria Hub. Muffins and baguettes are running over —
 // a GM can still push them before lunch closes.
 export const WASTE_TODAY: WasteRow[] = [
   { product: 'Blueberry muffin',     category: 'pastry', unitsToday: 6, unitsTypical: 2, spendToday: 15, spendTypical: 5,  flag: 'Push before lunch close' },

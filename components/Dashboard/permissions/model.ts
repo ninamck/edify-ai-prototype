@@ -239,7 +239,7 @@ const ROLE_PLURAL: Record<Exclude<DemoRole, 'admin'>, string> = {
   employee: 'employees',
 };
 
-/** "All managers at Soho, Borough and Fitzroy" — the who-can-see-this line. */
+/** "All managers at Soho, Borough and Pret" — the who-can-see-this line. */
 export function audienceSummary(d: DemoDashboard): string {
   switch (d.kind) {
     case 'personal':

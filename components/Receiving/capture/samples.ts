@@ -203,8 +203,8 @@ export interface Sample {
   duplicateOf?: { grnNumber: string; time: string };
 }
 
-const SITE = 'Fitzroy Espresso';
-const DELIVER_TO = 'Deliver to: Fitzroy Espresso, 12 Charlotte St, W1T 2LS';
+const SITE = 'Pret Victoria Hub';
+const DELIVER_TO = 'Deliver to: Pret Victoria Hub, 12 Charlotte St, W1T 2LS';
 
 const clean: Sample = {
   id: 'clean',
@@ -642,7 +642,7 @@ const menu: Sample = {
   site: SITE,
   poNumbers: [],
   pages: 1,
-  paper: { brand: 'Fitzroy Espresso', colour: '#1d1d1f', address: ['Brunch, served until 3pm'], footer: ['Ask us about allergens.'] },
+  paper: { brand: 'Pret Victoria Hub', colour: '#1d1d1f', address: ['Brunch, served until 3pm'], footer: ['Ask us about allergens.'] },
   lines: [
     { id: 'm1', printed: 'Smashed avocado on sourdough', name: '', pack: '', ordered: null, got: 1, price: 9.5 },
     { id: 'm2', printed: 'Eggs royale', name: '', pack: '', ordered: null, got: 1, price: 11 },

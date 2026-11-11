@@ -12,6 +12,8 @@
  */
 import { isMultiCurrencyDemo } from '@/lib/demoConfig';
 import type { CurrencyCode } from '@/lib/currency';
+import { PRET_CATALOGUE } from '@/components/Pret/pretCatalogue';
+import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
 
 export type SupplierStatus = 'Available' | 'Unavailable' | 'Pending';
 export type ProductClass = 'General' | 'Food' | 'Beverage' | 'Non-food';
@@ -25,7 +27,8 @@ export type ProductCategory =
   | 'Produce'
   | 'Meat'
   | 'Seafood'
-  | 'Pantry';
+  | 'Pantry'
+  | 'Prepared';
 
 export type DayOfWeek =
   | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
@@ -45,26 +48,26 @@ export const ALL_ALLERGENS: Allergen[] = [
 
 export const ALL_CATEGORIES: ProductCategory[] = [
   'Other', 'Beverage', 'Packaging', 'Cleaning',
-  'Dairy', 'Bakery', 'Produce', 'Meat', 'Seafood', 'Pantry',
+  'Dairy', 'Bakery', 'Produce', 'Meat', 'Seafood', 'Pantry', 'Prepared',
 ];
 
 export const ALL_CLASSES: ProductClass[] = ['General', 'Food', 'Beverage', 'Non-food'];
 
 /**
- * The sites the prototype actually runs on — the "Fitzroy" personas from the
+ * The sites the prototype actually runs on — the "Pret" personas from the
  * top-bar site switcher (see components/ActiveSite/ActiveSiteContext.tsx) and
  * the production site picker. Kept in sync here so supplier/product/master site
  * pickers and the master-product cost table show the same estate the rest of
  * the app does (the receiving flow delivers against these names too).
  */
 export const ALL_SITES: string[] = [
-  'Fitzroy Espresso',
-  "Fitzroy King's Cross",
-  'Fitzroy Shoreditch',
-  'Fitzroy Notting Hill',
-  'Fitzroy Heathrow',
-  'Fitzroy Gatwick',
-  'Fitzroy Islington',
+  'Pret Victoria Hub',
+  "Pret King's Cross",
+  'Pret Shoreditch',
+  'Pret Notting Hill',
+  'Pret Heathrow T5',
+  'Pret Gatwick Hub',
+  'Pret Islington',
 ];
 
 export type Supplier = {
@@ -174,6 +177,14 @@ export type Product = {
   status: SupplierStatus;
   /** When set, "needs attention" pill appears in the list. */
   flag?: { label: string } | null;
+  /** Allergens weren't supplied with the import, so the grid is empty, not "none". */
+  allergensNotProvided?: boolean;
+  /** Pack, cost and units are demo values filled in around an imported name and code. */
+  demoValues?: boolean;
+  /** Storage area the product is counted in. */
+  storageArea?: string;
+  /** Count unit staff use ("loaf", "can"), when it differs from the pack. */
+  countUnit?: string;
 };
 
 /**
@@ -239,6 +250,9 @@ export const formatPrice = (amount: number) =>
 // Seed data
 
 const ALL_AGILITY_SITES = [...ALL_SITES];
+
+/** Spokes receive production from the Hub, so they don't stock Hub-only ingredients. */
+const SPOKE_ONLY_SITES = ["Pret King's Cross", 'Pret Shoreditch', 'Pret Notting Hill'];
 
 /**
  * Second Cup's Canadian supply base — the franchisor's central supply chain
@@ -423,6 +437,21 @@ export const SEED_SUPPLIERS: Supplier[] = [
     leadTimeDays: 2,
     deliveryDays: ['Mon', 'Wed', 'Fri'],
   },
+  {
+    id: 'sup-bfl',
+    name: 'BFL',
+    shortCode: 'BFL',
+    categories: ['Bakery', 'Dairy', 'Produce', 'Meat', 'Seafood', 'Pantry', 'Prepared', 'Beverage', 'Packaging', 'Other'],
+    sites: ALL_SITES,
+    status: 'Available',
+    email: 'pret.orders@bfl.co.uk',
+    contactName: 'Pret account desk',
+    notes: 'Pret\'s distributor for food, drinks and packaging. Order by 16:00 on day one for delivery on day three.',
+    cutOffTime: '16:00',
+    leadTimeDays: 2,
+    minimumOrderValue: 150,
+    deliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  },
   // Second Cup build only: the CAD-billing franchisor supply base.
   ...(isMultiCurrencyDemo ? [SECOND_CUP_SUPPLIER] : []),
 ];
@@ -431,7 +460,7 @@ export const SEED_SUPPLIERS: Supplier[] = [
  *  the flagship site, so recipe costing has a real per-unit cost to
  *  derive ingredient line costs from. Other sites stay "estimated". */
 const wacAt = (wac: number, onHandQty = 20): Record<string, MasterSiteCost> => ({
-  'Fitzroy Heathrow': { wac, onHandQty, lastCalculated: '24 Mar 2026' },
+  'Pret Heathrow T5': { wac, onHandQty, lastCalculated: '24 Mar 2026' },
 });
 
 export const SEED_MASTER_PRODUCTS: MasterProduct[] = [
@@ -474,10 +503,10 @@ export const SEED_MASTER_PRODUCTS: MasterProduct[] = [
   { id: 'mp-savvy-b', name: 'Marlborough Sauvignon Blanc', category: 'Beverage', unit: '750ml bottle', slug: 'savvy-b' },
   // Eggs master — reference unit is a single egg so SKUs of different pack
   // sizes (15pk, 30pk, …) blend into one weighted-average cost. One site
-  // ('Fitzroy Heathrow') already has a real WAC; every other site shows
+  // ('Pret Heathrow T5') already has a real WAC; every other site shows
   // "Estimated" until a delivery lands there. The receiving flow's
   // alternative-product demo records a new SKU + WAC against the PO's site
-  // ('Fitzroy Espresso'), flipping that row from estimated to calculated.
+  // ('Pret Victoria Hub'), flipping that row from estimated to calculated.
   {
     id: 'mp-eggs',
     name: 'Free Range Eggs',
@@ -488,7 +517,7 @@ export const SEED_MASTER_PRODUCTS: MasterProduct[] = [
     status: 'Available',
     defaultProductId: 'prd-barakat-eggs-15',
     siteCosts: {
-      'Fitzroy Heathrow': { wac: 0.55, onHandQty: 150, lastCalculated: '24 Mar 2026' },
+      'Pret Heathrow T5': { wac: 0.55, onHandQty: 150, lastCalculated: '24 Mar 2026' },
     },
   },
   // Bacon master — anchor for the chat-driven "import product from
@@ -852,7 +881,7 @@ export const SEED_PRODUCTS: Product[] = [
     name: 'House Tomato Sauce 500ml (CPU)',
     source: 'made',
     recipeId: 'rec-cpu-tomato-sauce',
-    madeAtSite: 'Fitzroy Espresso',
+    madeAtSite: 'Pret Victoria Hub',
     supplierCode: 'CPU-TS-500',
     supplierId: 'sup-cpu',
     masterProductId: 'mp-tomato-sauce',
@@ -869,7 +898,7 @@ export const SEED_PRODUCTS: Product[] = [
     name: 'Sourdough Bagel (CPU bake)',
     source: 'made',
     recipeId: 'rec-cpu-bagel',
-    madeAtSite: 'Fitzroy Espresso',
+    madeAtSite: 'Pret Victoria Hub',
     supplierCode: 'CPU-BAG-1',
     supplierId: 'sup-cpu',
     masterProductId: 'mp-bagel',
@@ -949,4 +978,49 @@ export const SEED_PRODUCTS: Product[] = [
         }),
       ]
     : []),
+  ...PRET_CATALOGUE.map(pretSupplierProduct),
 ];
+
+function pretProductClass(item: PretCatalogueItem): ProductClass {
+  if (item.kind === 'packaging' || item.kind === 'label') return 'Non-food';
+  if (item.kind === 'drink' || item.category === 'Beverage') return 'Beverage';
+  return 'Food';
+}
+
+/**
+ * Pret's export gives a name and a code and little else, so the pack, cost
+ * and unit fields are demo values. Products are counted in `countUnit`,
+ * delivered in packs of `packQty`, and used in recipes in `recipeUnit`.
+ */
+function pretSupplierProduct(item: PretCatalogueItem): Product {
+  const weighed = item.recipeUnit === 'g' || item.recipeUnit === 'ml';
+  const altUoms: AltUom[] = [];
+  if (!weighed && item.recipePerCount > 1) {
+    altUoms.push({ type: item.recipeUnit, numberOfUnits: item.recipePerCount });
+  }
+  return p({
+    id: `prd-${item.id}`,
+    name: item.name,
+    supplierId: 'sup-bfl',
+    supplierCode: item.pretCode,
+    productClass: pretProductClass(item),
+    category: item.category,
+    tags: item.trial ? ['Trial'] : [],
+    packType: item.packQty > 1 ? 'Pack' : 'Single',
+    packQty: item.packQty,
+    allowSplitPack: item.kind === 'bought-to-sell' || item.kind === 'drink',
+    packCost: item.packCost,
+    taxRatePct: item.kind === 'packaging' || item.kind === 'label' || item.kind === 'drink' ? 20 : 0,
+    singleUnitType: weighed ? (item.recipeUnit as 'g' | 'ml') : 'Each',
+    singleUnitVolumeOrWeight: weighed ? item.recipePerCount : undefined,
+    unitOfMeasure: item.countUnit,
+    excludeFromCogs: item.kind === 'label',
+    altUoms,
+    sites: item.heldAtSpoke ? ALL_SITES : ALL_SITES.filter((s) => !SPOKE_ONLY_SITES.includes(s)),
+    allergensNotProvided: item.kind !== 'packaging' && item.kind !== 'label',
+    demoValues: true,
+    storageArea: item.area,
+    countUnit: item.countUnit,
+  });
+}
+

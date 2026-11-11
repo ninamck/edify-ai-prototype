@@ -1,16 +1,16 @@
 /**
  * Mock data for the three starter dashboard templates.
  *
- * Same fictional estate as the rest of the internal prototype (Fitzroy
+ * Same fictional estate as the rest of the internal prototype (Pret
  * Espresso + five sister sites). Numbers are internally consistent —
  * the weekly league rolls up to the period figures, one site is missing
  * its stocktake everywhere that matters, and the GP bridge reconciles:
  * theoretical − waste − unexplained = actual.
  */
 
-// ─── Daily · single site (Fitzroy), yesterday's trade ────────────────────────
+// ─── Daily · single site (Pret), yesterday's trade ────────────────────────
 
-export const DAILY_SITE = 'Fitzroy';
+export const DAILY_SITE = 'Pret';
 export const DAILY_DATE_LABEL = 'Monday 20 Jul';
 
 export type DailySparkPoint = { d: string; sales: number; forecast: number };
@@ -133,7 +133,7 @@ export type WeeklySiteRow = {
 
 export const WEEKLY_SITES: WeeklySiteRow[] = [
   { site: 'Riverside', sales: 52400, vsLwPct: 4.8, vsForecastPct: 2.9, theoGpPct: 70.2, stocktakeDone: true, actualGpPct: 68.9, wastePctOfSales: 1.1, spendPctOfSales: 29.4, spendVsTrailing4wkPct: 1.2 },
-  { site: 'Fitzroy', sales: 48100, vsLwPct: 3.1, vsForecastPct: 1.4, theoGpPct: 69.4, stocktakeDone: true, actualGpPct: 68.1, wastePctOfSales: 1.3, spendPctOfSales: 30.1, spendVsTrailing4wkPct: 0.6 },
+  { site: 'Pret', sales: 48100, vsLwPct: 3.1, vsForecastPct: 1.4, theoGpPct: 69.4, stocktakeDone: true, actualGpPct: 68.1, wastePctOfSales: 1.3, spendPctOfSales: 30.1, spendVsTrailing4wkPct: 0.6 },
   { site: 'Kings X', sales: 44700, vsLwPct: 2.2, vsForecastPct: -0.6, theoGpPct: 68.9, stocktakeDone: true, actualGpPct: 67.2, wastePctOfSales: 1.6, spendPctOfSales: 30.8, spendVsTrailing4wkPct: 2.1 },
   { site: 'Canary', sales: 41900, vsLwPct: -0.8, vsForecastPct: -1.9, theoGpPct: 67.8, stocktakeDone: true, actualGpPct: 65.4, wastePctOfSales: 2.4, spendPctOfSales: 32.6, spendVsTrailing4wkPct: 6.8 },
   { site: 'City Centre', sales: 39600, vsLwPct: 1.4, vsForecastPct: 0.2, theoGpPct: 66.1, stocktakeDone: true, actualGpPct: 64.9, wastePctOfSales: 1.9, spendPctOfSales: 31.9, spendVsTrailing4wkPct: 1.8 },
@@ -212,7 +212,7 @@ export const COGS_VARIANCE: CogsVarianceRow[] = [
   { site: 'Shoreditch', category: 'Bakery', theoreticalK: 5.6, actualK: 6.2 },
   { site: 'Kings X', category: 'Dairy', theoreticalK: 7.8, actualK: 8.3 },
   { site: 'City Centre', category: 'Coffee', theoreticalK: 9.4, actualK: 9.8 },
-  { site: 'Fitzroy', category: 'Produce', theoreticalK: 3.9, actualK: 4.1 },
+  { site: 'Pret', category: 'Produce', theoreticalK: 3.9, actualK: 4.1 },
   { site: 'Riverside', category: 'Coffee', theoreticalK: 9.9, actualK: 9.8 },
 ];
 
@@ -257,7 +257,7 @@ export type StockHoldingRow = {
 
 export const STOCK_HOLDING: StockHoldingRow[] = [
   { site: 'Riverside', valueK: 16.8, daysCover: 9.2 },
-  { site: 'Fitzroy', valueK: 15.1, daysCover: 8.7 },
+  { site: 'Pret', valueK: 15.1, daysCover: 8.7 },
   { site: 'Kings X', valueK: 14.4, daysCover: 9.8 },
   { site: 'Canary', valueK: 15.9, daysCover: 11.6 },
   { site: 'City Centre', valueK: 12.3, daysCover: 8.9 },
@@ -288,7 +288,7 @@ export type CpuTransferRow = {
 };
 
 export const CPU_TRANSFERS: CpuTransferRow[] = [
-  { route: 'CPU → Fitzroy', sentK: 12.4, receivedK: 12.4 },
+  { route: 'CPU → Pret', sentK: 12.4, receivedK: 12.4 },
   { route: 'CPU → Riverside', sentK: 13.1, receivedK: 13.1 },
   { route: 'CPU → Kings X', sentK: 11.2, receivedK: 10.9 },
   { route: 'CPU → Canary', sentK: 10.8, receivedK: 10.8 },

@@ -375,7 +375,7 @@ export default function AmountsView({
   // their own bake plan on this surface. Hubs already have a dispatch
   // matrix + Quinn proposal flow; spokes don't land here. Hybrids that
   // bake some of their own production and self-baking standalones (e.g.
-  // Fitzroy Islington) get an explicit one-tap action to re-baseline
+  // Pret Islington) get an explicit one-tap action to re-baseline
   // the plan against Edify's forecast-derived proposal — even when no
   // overrides exist yet, so they can pull the forecast in proactively.
   const planSite = getSite(siteId);

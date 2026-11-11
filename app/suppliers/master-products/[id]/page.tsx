@@ -77,7 +77,7 @@ export default function MasterProductDetailPage() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(master);
 
   // Site rows = the standard estate plus any extra sites that already carry a
-  // cost (e.g. a receiving site like "Fitzroy Espresso" not in the estate list).
+  // cost (e.g. a receiving site like "Pret Victoria Hub" not in the estate list).
   const extraSites = Object.keys(master.siteCosts ?? {}).filter((s) => !ALL_SITES.includes(s));
   const siteRows = [...ALL_SITES, ...extraSites];
 

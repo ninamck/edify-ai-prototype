@@ -94,7 +94,7 @@ type Tab = { id: View; label: string };
 
 const SITE_VIEWS: ReadonlySet<View> = new Set(['all', 'stocktake', 'waste', 'transfers']);
 
-// `?demo=1` opens a full count at Fitzroy Espresso part-way through,
+// `?demo=1` opens a full count at Pret Victoria Hub part-way through,
 // with a scripted run of utterances (see components/Stock/voice/demo.ts).
 const DEMO_SITE_ID = 'fitzroy-espresso';
 const DEMO_TARGET: CountTarget = { kind: 'full' };
@@ -244,7 +244,7 @@ function StockPageInner() {
     }
   }, [view]);
 
-  // The demo always runs at Fitzroy Espresso, whichever site the
+  // The demo always runs at Pret Victoria Hub, whichever site the
   // persona switcher last remembered.
   useEffect(() => {
     if (demoActive && activeSiteId !== DEMO_SITE_ID) setActiveSiteId(DEMO_SITE_ID);
