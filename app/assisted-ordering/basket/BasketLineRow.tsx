@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import s from './basket.module.css';
-import { Badge, Button, DeleteIconButton, QuantityStepper, cx } from './ui';
-import { REASONS, REASON_PROMPTS, editDirection, lastOrdersText, lineStatus, shortFrom, stockFigure } from './logic';
+import { Badge, Button, DeleteIconButton, Dialog, QuantityStepper, cx } from './ui';
+import { REASONS, REASON_PROMPTS, editDirection, lastUseText, lineStatus, needsReason, orderFigure, packContents, shortFrom, stockFigure } from './logic';
 import { formatMoney, weekdayLong, weekdayShort } from './format';
 import type { BasketLine, BasketOrder } from './types';
 import type { LineReasons } from './useBasket';
@@ -24,11 +24,49 @@ type RowProps = {
   onUndo: () => void;
   onStop: () => void;
   onReasons: (value: LineReasons) => void;
+  onCount: (quantity: number) => void;
 };
+
+function QuickCount({ line, open, onClose, onSave }: { line: BasketLine; open: boolean; onClose: () => void; onSave: (quantity: number) => void }) {
+  const [value, setValue] = useState('');
+  const n = Number(value);
+  const valid = value.trim() !== '' && Number.isFinite(n) && n >= 0;
+  return (
+    <Dialog open={open} onClose={onClose} title={`Count ${line.name}`}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid) return;
+          onSave(n);
+          setValue('');
+        }}
+      >
+        <p className={s.dialogBody}>
+          Count what&apos;s on the shelf now, in {line.stockUnit}. Your order stays as it is and Edify works the suggestion out again.
+        </p>
+        <label className={s.reasonsPrompt} htmlFor={`count-${line.id}`}>{line.stockUnit[0].toUpperCase() + line.stockUnit.slice(1)} on the shelf</label>
+        <input
+          id={`count-${line.id}`}
+          className={s.input}
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          style={{ maxWidth: 160, display: 'block', marginTop: 6 }}
+        />
+        <div className={s.dialogActions}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!valid}>Save count</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
 
 export default function BasketLineRow(props: RowProps) {
   const { line, order, quantity, removed, stopped, reasons, today, siteName } = props;
   const [open, setOpen] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const closeCount = useCallback(() => setCounting(false), []);
   const detailId = `why-${line.id}`;
 
   if (stopped) {
@@ -98,7 +136,7 @@ export default function BasketLineRow(props: RowProps) {
             <span className={s.productName}>{line.name}</span>
           </button>
           <div className={s.subRow}>
-            <span>{line.orderUnit[0].toUpperCase() + line.orderUnit.slice(1)} · {formatMoney(line.unitPrice, order.currency)}</span>
+            <span>{packContents(line)} · {formatMoney(line.unitPrice, order.currency)}</span>
             {pills.map((pill) => <Badge key={pill}>{pill}</Badge>)}
             {status?.kind === 'badge' && <Badge tone="warn">{status.text}</Badge>}
             {status?.kind === 'strong' && <span className={s.statusStrong}>{status.text}</span>}
@@ -118,10 +156,20 @@ export default function BasketLineRow(props: RowProps) {
             <><span aria-hidden>–</span><span className={s.srOnly}>Not known</span></>
           ) : stockFigure(line.onHand, line)}
         </div>
-        <div className={cx(s.cellMuted, s.hideMobile)}>{lastOrdersText(line)}</div>
+        <div className={cx(s.cellMuted, s.hideMobile)}>{lastUseText(line)}</div>
         <div className={s.orderCell}>
-          <QuantityStepper value={quantity} onChange={props.onQuantity} label={line.name} warn={!!short} />
-          <DeleteIconButton label={`Remove ${line.name}`} onClick={props.onRemove} />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <QuantityStepper value={quantity} onChange={props.onQuantity} label={line.name} warn={!!short} />
+              <DeleteIconButton label={`Remove ${line.name}`} onClick={props.onRemove} />
+            </div>
+            {!line.addedByYou && quantity !== line.suggested && (
+              <div className={s.cellMuted} style={{ fontSize: 12, marginTop: 4 }}>
+                Edify suggested {orderFigure(line.suggested, line)}{' '}
+                <button type="button" className={s.inlineLink} onClick={() => props.onQuantity(line.suggested)}>Use it</button>
+              </div>
+            )}
+          </div>
         </div>
         <div className={s.subtotal}>
           <span className={s.srOnly}>{line.name} subtotal: </span>
@@ -131,11 +179,20 @@ export default function BasketLineRow(props: RowProps) {
 
       {direction && (
         <div className={s.reasons}>
-          <EditReasonPrompt kind={direction} value={reasons} onChange={props.onReasons} />
+          <EditReasonPrompt kind={direction} value={reasons} onChange={props.onReasons} required={needsReason(line, quantity, reasons)} />
         </div>
       )}
 
-      {open && <LineWhy id={detailId} line={line} order={order} quantity={quantity} today={today} />}
+      {open && <LineWhy id={detailId} line={line} order={order} quantity={quantity} today={today} onCount={() => setCounting(true)} />}
+      <QuickCount
+        line={line}
+        open={counting}
+        onClose={closeCount}
+        onSave={(n) => {
+          props.onCount(n);
+          setCounting(false);
+        }}
+      />
     </li>
   );
 }
@@ -145,11 +202,13 @@ export function EditReasonPrompt({
   value,
   onChange,
   inline,
+  required,
 }: {
   kind: keyof typeof REASONS;
   value: LineReasons | undefined;
   onChange: (value: LineReasons) => void;
   inline?: boolean;
+  required?: boolean;
 }) {
   const picked = value?.picked ?? [];
   const [otherOpen, setOtherOpen] = useState(!!value?.other);
@@ -162,7 +221,10 @@ export function EditReasonPrompt({
 
   return (
     <div className={inline ? cx(s.reasons, s.reasonsInline) : undefined}>
-      <p className={s.reasonsPrompt}>{REASON_PROMPTS[kind]}</p>
+      <p className={s.reasonsPrompt}>
+        {REASON_PROMPTS[kind]}
+        {required && <span className={s.statusStrong}> Needed before you send.</span>}
+      </p>
       <div className={s.chips} role="group" aria-label={REASON_PROMPTS[kind]}>
         {REASONS[kind].map((reason) => {
           const on = picked.includes(reason);

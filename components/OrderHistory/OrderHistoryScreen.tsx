@@ -11,6 +11,8 @@ import {
   type PendingApproval,
 } from '@/components/Approvals/approvalsStore';
 import { useActingUser } from '@/components/DemoControls/demoStore';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { usePlacedOrders, type PlacedOrder } from '@/components/Pret/basketStore';
 
 type OrderStatus = 'Sent' | 'Confirmed' | 'Delivered' | 'Partial' | 'Cancelled' | 'Pending Review' | 'Declined' | 'Approved';
 type Tab = 'all' | 'pending' | 'delivered' | 'cancelled';
@@ -25,21 +27,22 @@ interface Order {
   total: number;
   status: OrderStatus;
   approvalId?: string;
+  placedId?: string;
 }
 
 const MOCK_ORDERS: Order[] = [
-  { id: '1',  poNumber: 'PO-2026-041', supplier: 'Melbourne Coffee Traders',  dateOrdered: '7 Apr 2026',  deliveryDate: '9 Apr 2026',  items: 4,  total: 842.00,  status: 'Sent' },
-  { id: '2',  poNumber: 'PO-2026-040', supplier: 'Anchor Dairy Co.',          dateOrdered: '6 Apr 2026',  deliveryDate: '8 Apr 2026',  items: 6,  total: 1230.50, status: 'Confirmed' },
-  { id: '3',  poNumber: 'PO-2026-039', supplier: 'Baking Essentials Pty Ltd', dateOrdered: '5 Apr 2026',  deliveryDate: '7 Apr 2026',  items: 9,  total: 576.20,  status: 'Delivered' },
-  { id: '4',  poNumber: 'PO-2026-038', supplier: 'Pure Produce Co.',          dateOrdered: '4 Apr 2026',  deliveryDate: '6 Apr 2026',  items: 12, total: 2104.80, status: 'Partial' },
-  { id: '5',  poNumber: 'PO-2026-037', supplier: 'Melbourne Coffee Traders',  dateOrdered: '3 Apr 2026',  deliveryDate: '5 Apr 2026',  items: 3,  total: 390.00,  status: 'Delivered' },
-  { id: '6',  poNumber: 'PO-2026-036', supplier: 'Suncoast Beverages',        dateOrdered: '2 Apr 2026',  deliveryDate: '4 Apr 2026',  items: 5,  total: 678.40,  status: 'Delivered' },
-  { id: '7',  poNumber: 'PO-2026-035', supplier: 'Anchor Dairy Co.',          dateOrdered: '1 Apr 2026',  deliveryDate: '3 Apr 2026',  items: 7,  total: 1445.90, status: 'Delivered' },
-  { id: '8',  poNumber: 'PO-2026-034', supplier: 'Pure Produce Co.',          dateOrdered: '31 Mar 2026', deliveryDate: '2 Apr 2026',  items: 8,  total: 920.00,  status: 'Cancelled' },
-  { id: '9',  poNumber: 'PO-2026-033', supplier: 'Baking Essentials Pty Ltd', dateOrdered: '29 Mar 2026', deliveryDate: '31 Mar 2026', items: 11, total: 1388.60, status: 'Delivered' },
-  { id: '10', poNumber: 'PO-2026-032', supplier: 'Suncoast Beverages',        dateOrdered: '27 Mar 2026', deliveryDate: '29 Mar 2026', items: 4,  total: 512.30,  status: 'Delivered' },
-  { id: '11', poNumber: 'PO-2026-031', supplier: 'Melbourne Coffee Traders',  dateOrdered: '25 Mar 2026', deliveryDate: '27 Mar 2026', items: 2,  total: 210.00,  status: 'Cancelled' },
-  { id: '12', poNumber: 'PO-2026-030', supplier: 'Anchor Dairy Co.',          dateOrdered: '24 Mar 2026', deliveryDate: '26 Mar 2026', items: 6,  total: 1190.75, status: 'Delivered' },
+  { id: '1',  poNumber: 'PRT-048191', supplier: 'BFL ambient and frozen',    dateOrdered: '7 Apr 2026',  deliveryDate: '9 Apr 2026',  items: 4,  total: 842.00,  status: 'Sent' },
+  { id: '2',  poNumber: 'PRT-048190', supplier: 'BFL chilled',               dateOrdered: '6 Apr 2026',  deliveryDate: '8 Apr 2026',  items: 6,  total: 1230.50, status: 'Confirmed' },
+  { id: '3',  poNumber: 'PRT-048189', supplier: 'BFL chilled',               dateOrdered: '5 Apr 2026',  deliveryDate: '7 Apr 2026',  items: 9,  total: 576.20,  status: 'Delivered' },
+  { id: '4',  poNumber: 'PRT-048188', supplier: 'BFL chilled',               dateOrdered: '4 Apr 2026',  deliveryDate: '6 Apr 2026',  items: 12, total: 2104.80, status: 'Partial' },
+  { id: '5',  poNumber: 'PRT-048187', supplier: 'BFL ambient and frozen',    dateOrdered: '3 Apr 2026',  deliveryDate: '5 Apr 2026',  items: 3,  total: 390.00,  status: 'Delivered' },
+  { id: '6',  poNumber: 'PRT-048186', supplier: 'BFL ambient and frozen',    dateOrdered: '2 Apr 2026',  deliveryDate: '4 Apr 2026',  items: 5,  total: 678.40,  status: 'Delivered' },
+  { id: '7',  poNumber: 'PRT-048185', supplier: 'BFL chilled',               dateOrdered: '1 Apr 2026',  deliveryDate: '3 Apr 2026',  items: 7,  total: 1445.90, status: 'Delivered' },
+  { id: '8',  poNumber: 'PRT-048184', supplier: 'BFL chilled',               dateOrdered: '31 Mar 2026', deliveryDate: '2 Apr 2026',  items: 8,  total: 920.00,  status: 'Cancelled' },
+  { id: '9',  poNumber: 'PRT-048183', supplier: 'BFL chilled',               dateOrdered: '29 Mar 2026', deliveryDate: '31 Mar 2026', items: 11, total: 1388.60, status: 'Delivered' },
+  { id: '10', poNumber: 'PRT-048182', supplier: 'BFL ambient and frozen',    dateOrdered: '27 Mar 2026', deliveryDate: '29 Mar 2026', items: 4,  total: 512.30,  status: 'Delivered' },
+  { id: '11', poNumber: 'PRT-048181', supplier: 'BFL ambient and frozen',    dateOrdered: '25 Mar 2026', deliveryDate: '27 Mar 2026', items: 2,  total: 210.00,  status: 'Cancelled' },
+  { id: '12', poNumber: 'PRT-048180', supplier: 'BFL chilled',               dateOrdered: '24 Mar 2026', deliveryDate: '26 Mar 2026', items: 6,  total: 1190.75, status: 'Delivered' },
 ];
 
 const STATUS_BADGE_VARIANT: Record<OrderStatus, 'info' | 'success' | 'warning' | 'error' | 'default'> = {
@@ -89,6 +92,22 @@ function approvalToOrder(a: PendingApproval): Order {
   };
 }
 
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function placedToOrder(p: PlacedOrder): Order {
+  return {
+    id: `placed-${p.id}`,
+    poNumber: p.poNumber,
+    supplier: p.supplierName,
+    dateOrdered: shortDay(p.placedAt),
+    deliveryDate: p.deliveryDate ? shortDay(`${p.deliveryDate}T12:00:00`) : '—',
+    items: p.lines.length,
+    total: p.total,
+    status: p.status === 'Sent' ? 'Sent' : 'Pending Review',
+    placedId: p.id,
+  };
+}
+
 export default function OrderHistoryScreen() {
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
@@ -104,9 +123,16 @@ export default function OrderHistoryScreen() {
     [approvals, actingUserId],
   );
 
+  const { activeSiteId } = useActiveSite();
+  const [placed] = usePlacedOrders();
+  const [selectedPlaced, setSelectedPlaced] = useState<PlacedOrder | null>(null);
+  const placedHere = useMemo(
+    () => placed.filter(p => activeSiteId === 'all-sites' || p.siteId === activeSiteId),
+    [placed, activeSiteId],
+  );
   const allOrders = useMemo(
-    () => [...myApprovalOrders, ...MOCK_ORDERS],
-    [myApprovalOrders],
+    () => [...placedHere.map(placedToOrder), ...myApprovalOrders, ...MOCK_ORDERS],
+    [placedHere, myApprovalOrders],
   );
 
   const ordersThisWeek = allOrders.filter(o =>
@@ -128,6 +154,10 @@ export default function OrderHistoryScreen() {
   }, [tab, search, allOrders]);
 
   const handleRowClick = (order: Order) => {
+    if (order.placedId) {
+      setSelectedPlaced(placed.find(p => p.id === order.placedId) ?? null);
+      return;
+    }
     if (!order.approvalId) return;
     const approval = approvals.find(a => a.id === order.approvalId);
     if (approval) setSelectedApproval(approval);
@@ -247,12 +277,63 @@ export default function OrderHistoryScreen() {
         </div>
       )}
 
+      {selectedPlaced && <PlacedOrderModal order={selectedPlaced} onClose={() => setSelectedPlaced(null)} />}
       {selectedApproval && (
         <ApprovalStatusModal
           approval={selectedApproval}
           onClose={() => setSelectedApproval(null)}
         />
       )}
+    </div>
+  );
+}
+
+function PlacedOrderModal({ order, onClose }: { order: PlacedOrder; onClose: () => void }) {
+  const unit = (n: number, l: PlacedOrder['lines'][number]) => `${n} ${n === 1 ? l.orderUnit : l.orderUnitPlural}`;
+  const changed = order.lines.filter(l => l.edify !== null && l.edify !== l.quantity);
+  const cell: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid var(--color-border-subtle)', fontSize: '13px', textAlign: 'left', verticalAlign: 'top' };
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(10,20,25,0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="placed-title"
+        onClick={e => e.stopPropagation()}
+        style={{ width: 'min(620px, calc(100vw - 48px))', maxHeight: 'min(80vh, 720px)', background: '#fff', borderRadius: '14px', overflow: 'auto', padding: '18px', fontFamily: 'var(--font-primary)' }}
+      >
+        <h2 id="placed-title" style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{order.poNumber} · {order.supplierName}</h2>
+        <p style={{ margin: '4px 0 12px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+          {order.siteName} · placed by {order.placedBy} {new Date(order.placedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          {' · '}£{order.total.toFixed(2)} · {`${changed.length} of ${order.lines.length} lines changed`} from Edify&apos;s suggestion
+        </p>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th scope="col" style={cell}>Product</th>
+              <th scope="col" style={cell}>Edify</th>
+              <th scope="col" style={cell}>Ordered</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.lines.map(l => (
+              <tr key={l.name}>
+                <td style={cell}>
+                  {l.name}
+                  {l.reason && <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>Why: {l.reason}</div>}
+                </td>
+                <td style={cell}>{l.edify === null ? 'Added by hand' : unit(l.edify, l)}</td>
+                <td style={{ ...cell, fontWeight: l.edify !== null && l.edify !== l.quantity ? 700 : 400 }}>{unit(l.quantity, l)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
+          <button type="button" onClick={onClose} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--color-border)', background: '#fff', fontWeight: 600, cursor: 'pointer' }}>Close</button>
+        </div>
+      </div>
     </div>
   );
 }

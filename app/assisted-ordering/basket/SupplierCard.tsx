@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Clock, Plus, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button } from './ui';
-import { cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney } from './format';
+import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
 import { deliveryNote } from './logic';
 import { ProductSearch } from './ProductSearch';
 import type { ActiveOrder, BasketState } from './useBasket';
@@ -13,9 +13,10 @@ import BasketLineRow from './BasketLineRow';
 export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
   if (!order.cutOffAt) return null;
   const urgency = cutOffUrgency(order.cutOffAt, now);
-  const label = formatCutOffLabel(order.cutOffAt, now);
+  const closes = closesIn(order.cutOffAt, now);
+  const label = `${formatCutOffLabel(order.cutOffAt, now)}${closes ? ` · closes in ${closes}` : ''}`;
   if (urgency === 'passed') {
-    return <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> Cut-off passed {label}</Badge>;
+    return <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> Cut-off passed {formatCutOffLabel(order.cutOffAt, now)}</Badge>;
   }
   if (urgency === 'urgent') {
     return <Badge tone="warn"><Clock size={12} aria-hidden /> Cut-off {label}</Badge>;
@@ -124,7 +125,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
       <div className={s.cols} aria-hidden>
         <span>Product</span>
         <span>On hand</span>
-        <span>Last 4 orders</span>
+        <span>Used, last 3 {weekdayShort(fixtures.today)}</span>
         <span>Order</span>
         <span className={s.right}>Subtotal</span>
       </div>
@@ -145,6 +146,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
             onUndo={() => basket.undoRemove(line)}
             onStop={() => basket.stopSuggesting(line)}
             onReasons={(value) => basket.setLineReasons(line.id, value)}
+            onCount={(n) => basket.recordCount(line, n)}
           />
         ))}
       </ul>

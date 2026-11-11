@@ -5,7 +5,7 @@ import Link from 'next/link';
 import s from './basket.module.css';
 import { cx } from './ui';
 import { formatMoney, formatShortDate, formatTime, isoDate, trimNumber, weekdayLong, weekdayShort } from './format';
-import { lastOrdersText, needOverWindow, orderFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
+import { aboutADay, lastUseText, needOverWindow, orderFigure, recipeFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
 import type { BasketLine, BasketOrder, UseDay } from './types';
 
 type Layout = 'columns' | 'rows';
@@ -98,29 +98,64 @@ function ForecastDays({ line, today, layout }: { line: BasketLine; today: string
 
 const dayAndDate = formatShortDate;
 
-function OrderedRows({ line, across }: { line: BasketLine; across: boolean }) {
-  const amount = (quantity: number) => (quantity === 0 ? 'None' : orderFigure(quantity, line));
-  if (across) {
-    return (
-      <ul className={s.historyAcross}>
-        {line.lastOrders.map((o) => (
-          <li key={o.date} className={s.historyCell}>
-            <span className={s.nowrap}>{dayAndDate(o.date)}</span>
-            <span className={s.historyValue}>{amount(o.quantity)}</span>
+function UsedRows({ line, across }: { line: BasketLine; across: boolean }) {
+  const about = aboutADay(line);
+  return (
+    <>
+      <ul className={across ? s.historyAcross : s.historyRows}>
+        {line.lastUse.map((u) => (
+          <li key={u.date} className={across ? s.historyCell : s.historyRow}>
+            <span className={s.nowrap}>{dayAndDate(u.date)}</span>
+            <span className={across ? s.historyValue : s.historyRowValue}>{stockFigure(u.quantity, line)}</span>
           </li>
         ))}
       </ul>
-    );
-  }
+      {about && <p className={s.whyP}>{about}</p>}
+    </>
+  );
+}
+
+function Workings({ line, quantity }: { line: BasketLine; quantity: number }) {
+  const w = line.workings;
+  if (!w) return null;
+  const f = (n: number) => stockFigure(n, line);
+  const packs = line.rule ? line.rule.from : w.packs;
   return (
-    <ul className={s.historyRows}>
-      {line.lastOrders.map((o) => (
-        <li key={o.date} className={s.historyRow}>
-          <span className={s.nowrap}>{dayAndDate(o.date)}</span>
-          <span className={s.historyRowValue}>{amount(o.quantity)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className={s.whyP}>
+        Need until {weekdayLong(w.needUntil)}&apos;s delivery <span className={s.keyFact}>{f(w.need)}</span>, minus{' '}
+        {trimNumber(w.onHand)} on hand{w.onHandGuessed ? ' (a guess, no recent count)' : ''}
+        {w.coming > 0 ? `, minus ${trimNumber(w.coming)} already coming` : ''}, plus {trimNumber(w.safety)} safety stock.{' '}
+        That&apos;s {f(w.units)},{' '}
+        {w.units === 0
+          ? 'so nothing to order.'
+          : sameUnits(line)
+            ? `so ${orderFigure(packs, line)}.`
+            : `rounded up to ${orderFigure(packs, line)} of ${trimNumber(line.packSize)}.`}
+      </p>
+      {line.rule && (
+        <p className={s.whyP}>
+          Your rule &ldquo;{line.rule.name}&rdquo; adds {orderFigure(line.rule.to - line.rule.from, line)}: {orderFigure(line.rule.to, line)}.
+        </p>
+      )}
+      {quantity !== line.suggested && (
+        <p className={s.whyP}>
+          Edify suggested {orderFigure(line.suggested, line)}. You have {orderFigure(quantity, line)}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function ProductionNote({ line }: { line: BasketLine }) {
+  if (!line.production) return null;
+  const inRecipe = recipeFigure(line.production.quantity, line);
+  return (
+    <p className={s.whyP}>
+      {line.production.where} {line.production.where.endsWith('plan') ? 'uses' : 'use'}{' '}
+      <span className={s.keyFact}>{stockFigure(line.production.quantity, line)}</span>
+      {inRecipe ? ` (${inRecipe})` : ''}. It&apos;s in the need above.
+    </p>
   );
 }
 
@@ -129,20 +164,26 @@ function readAt(asOf: Date, today: string): string {
   return day === today ? `today ${formatTime(asOf)}` : formatShortDate(day);
 }
 
-function OnHandDetail({ line, deliveryDate, today }: { line: BasketLine; deliveryDate: string | null; today: string }) {
+function OnHandDetail({ line, deliveryDate, today, onCount }: { line: BasketLine; deliveryDate: string | null; today: string; onCount?: () => void }) {
   const runsOut = runsOutOn(line, deliveryDate);
   const asOf = new Date(line.stockAsOf);
   return (
     <>
       {line.onHand === null ? (
         <p className={s.whyP}>
-          No recent count, so we guessed. <Link href="/stock" className={s.actionLink}>Count it</Link>
+          No recent count, so we guessed.{' '}
+          {onCount && <button type="button" className={s.inlineLink} onClick={onCount}>Count it now</button>}
         </p>
       ) : (
         <p className={s.whyP}>
-          {line.stockSource === 'live' ? 'Live stock' : 'Stocktake'}, {readAt(asOf, today)}
-          {line.stockWeak && (
-            <>. <Link href="/stock" className={s.actionLink}>Count again</Link></>
+          <span className={s.keyFact}>{stockFigure(line.onHand, line)} on hand</span> ·{' '}
+          {line.counted ? `counted by ${line.counted.by}` : line.stockSource === 'live' ? 'estimated from the last count and sales' : 'stocktake'},{' '}
+          {readAt(asOf, today)}
+          {line.stockWeak && '. The last count is old'}.{' '}
+          {onCount && (
+            <button type="button" className={s.inlineLink} onClick={onCount}>
+              {line.counted ? 'Count again' : 'Count it now'}
+            </button>
           )}
         </p>
       )}
@@ -152,6 +193,11 @@ function OnHandDetail({ line, deliveryDate, today }: { line: BasketLine; deliver
           · from {weekdayShort(d.orderedOn)}&apos;s order
         </p>
       ))}
+      {line.arrived && (
+        <p className={s.whyP}>
+          <span className={s.keyFact}>+ {stockFigure(line.arrived.quantity, line)} arrived</span> · the late delivery came in, so the suggestion went down.
+        </p>
+      )}
       {line.overdue.map((d) => (
         <p key={`late-${d.date}`} className={s.whyP}>
           <span className={s.keyFact}>{stockFigure(d.quantity, line)} due {weekdayShort(d.date)}, not arrived</span>{' '}
@@ -177,17 +223,27 @@ function EachDayWhy({
   deliveryDate,
   today,
   layout,
+  quantity,
+  onCount,
 }: {
   line: BasketLine;
   deliveryDate: string | null;
   today: string;
   layout: Layout;
+  quantity: number;
+  onCount?: () => void;
 }) {
-  const ordered = line.lastOrders.length > 0;
-  const stock = hasStockToAct(line, deliveryDate);
+  const ordered = line.lastUse.length > 0;
+  const stock = !line.addedByYou || hasStockToAct(line, deliveryDate);
   const alone = layout === 'columns' && stock !== ordered;
   return (
     <div className={s.eachDay}>
+      {line.workings && (
+        <WhyBox title={`How we got to ${orderFigure(line.suggested, line)}`}>
+          <Workings line={line} quantity={quantity} />
+          <ProductionNote line={line} />
+        </WhyBox>
+      )}
       {line.forecast.length > 0 && (
         <WhyBox title="Expected use each day">
           <ForecastDays line={line} today={today} layout={layout} />
@@ -196,12 +252,12 @@ function EachDayWhy({
       <div className={cx(s.whyPair, layout === 'columns' && !alone && s.whyPairTwo)}>
         {stock && (
           <WhyBox title="Stock">
-            <OnHandDetail line={line} deliveryDate={deliveryDate} today={today} />
+            <OnHandDetail line={line} deliveryDate={deliveryDate} today={today} onCount={onCount} />
           </WhyBox>
         )}
         {ordered && (
-          <WhyBox title={`Ordered, last 4 ${weekdayLong(today)}s`}>
-            <OrderedRows line={line} across={alone} />
+          <WhyBox title={`Used, last 3 ${weekdayLong(today)}s`}>
+            <UsedRows line={line} across={alone} />
           </WhyBox>
         )}
       </div>
@@ -215,21 +271,21 @@ export default function LineWhy({
   order,
   quantity,
   today,
+  onCount,
 }: {
   id: string;
   line: BasketLine;
   order: BasketOrder & { deliveryDate: string | null };
   quantity: number;
   today: string;
+  onCount?: () => void;
 }) {
   const [showDays, setShowDays] = useState(false);
   const usual = usualOrder(line);
 
   const notes: ReactNode[] = [];
   if (line.rule) {
-    notes.push(
-      <>Your rule &ldquo;{line.rule.name}&rdquo; changed this from {orderFigure(line.rule.from, line)} to {orderFigure(line.rule.to, line)}. Set by {line.rule.setBy}.</>,
-    );
+    notes.push(<>Rule &ldquo;{line.rule.name}&rdquo; set by {line.rule.setBy}.</>);
   }
   if (line.forMinimum) {
     notes.push(<>Added to reach {order.supplierName}&apos;s {formatMoney(order.minimum, order.currency)} minimum.</>);
@@ -246,7 +302,7 @@ export default function LineWhy({
   return (
     <div id={id} className={s.why}>
       <div className={s.desktopWhy}>
-        <EachDayWhy line={line} deliveryDate={order.deliveryDate} today={today} layout="columns" />
+        <EachDayWhy line={line} deliveryDate={order.deliveryDate} today={today} layout="columns" quantity={quantity} onCount={onCount} />
       </div>
 
       <div className={s.mobileWhy}>
@@ -260,11 +316,11 @@ export default function LineWhy({
             <div className={s.glanceValue}>{line.forecast.length ? stockFigure(needOverWindow(line), line) : 'Not known'}</div>
           </div>
           <div className={s.glanceBox}>
-            <div className={s.glanceLabel}>Last 4 {weekdayShort(today)}</div>
-            <div className={s.glanceValue}>{lastOrdersText(line)}</div>
+            <div className={s.glanceLabel}>Used, last 3 {weekdayShort(today)}</div>
+            <div className={s.glanceValue}>{lastUseText(line)}</div>
           </div>
         </div>
-        {showDays && <EachDayWhy line={line} deliveryDate={order.deliveryDate} today={today} layout="rows" />}
+        {showDays && <EachDayWhy line={line} deliveryDate={order.deliveryDate} today={today} layout="rows" quantity={quantity} onCount={onCount} />}
         <div>
           <button type="button" className={s.textLink} onClick={() => setShowDays((v) => !v)} aria-expanded={showDays}>
             {showDays ? 'Hide each day' : 'See each day'}

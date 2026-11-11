@@ -5,8 +5,8 @@ import { CalendarClock, Clock, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, Dialog, cx, useDismiss } from './ui';
 import {
-  cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
-  parseIsoDate, relativeDayName,
+  closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
+  formatTime, isoDate, parseIsoDate, relativeDayName,
 } from './format';
 import { ProductSearch } from './ProductSearch';
 import SupplierCard from './SupplierCard';
@@ -57,6 +57,59 @@ function FirstCutOff({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
   );
 }
 
+function DueToday({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
+  const due = orders
+    .filter((o): o is ActiveOrder & { cutOffAt: Date } => !!o.cutOffAt && isoDate(o.cutOffAt) === isoDate(now) && cutOffUrgency(o.cutOffAt, now) !== 'passed')
+    .sort((a, b) => a.cutOffAt.getTime() - b.cutOffAt.getTime());
+  if (due.length === 0) return null;
+  return (
+    <section className={cx(s.note, s.callout)} aria-labelledby="due-today" style={{ display: 'block' }}>
+      <h2 id="due-today" className={s.sectionTitle} style={{ margin: '0 0 6px' }}>Orders due today</h2>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {due.map((o) => (
+          <li key={o.id}>
+            <strong>{o.supplierName}</strong> by {formatTime(o.cutOffAt)}, closes in {closesIn(o.cutOffAt, now)} · {o.activeLines.length} lines
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SinceLastLooked({ basket }: { basket: BasketState }) {
+  const { resumedFrom, sinceLastLooked } = basket;
+  const [hidden, setHidden] = useState(false);
+  if (!resumedFrom || hidden) return null;
+  const saved = new Date(resumedFrom.savedAt);
+  return (
+    <section className={cx(s.note, s.callout)} aria-label="Since you last looked" style={{ display: 'block' }}>
+      <p style={{ margin: 0 }}>
+        <strong>Picked up the order {resumedFrom.savedBy} saved at {formatTime(saved)}.</strong> Your changes are kept.{' '}
+        {sinceLastLooked.length === 0
+          ? 'Nothing Edify suggests has changed since.'
+          : `${sinceLastLooked.length} ${sinceLastLooked.length === 1 ? 'line' : 'lines'} changed since you last looked:`}
+      </p>
+      {sinceLastLooked.length > 0 && (
+        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+          {sinceLastLooked.map((c) => (
+            <li key={c.name}>{c.name}: {c.from} to {c.to}, because {c.why}.</li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        className={s.textLink}
+        onClick={() => {
+          setHidden(true);
+          basket.dismissSinceLastLooked();
+        }}
+      >
+        Got it
+      </button>
+    </section>
+  );
+}
+
 function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
   const { fixtures, mode } = basket;
   const today = parseIsoDate(fixtures.today);
@@ -77,6 +130,11 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
             {mode === 'predictive' && <BetaBadge />}
           </div>
           {mode === 'predictive' && <FirstCutOff orders={basket.ordersWithLines} now={now} />}
+          {mode === 'predictive' && (
+            <p className={s.cardNoteQuiet} style={{ margin: '4px 0 0' }}>
+              Worked out at {fixtures.workedOutAt} from stock at {fixtures.stockAt}. Based on {fixtures.forecastSource}.
+            </p>
+          )}
         </div>
       </div>
       <div className={s.tabs} role="tablist" aria-label="Start from">
@@ -200,6 +258,8 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
             <div className={s.stack}>
               {mode === 'predictive' ? (
                 <>
+                  <SinceLastLooked basket={basket} />
+                  <DueToday orders={ordersWithLines} now={now} />
                   <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} />
                   {demand && (
                     <p className={s.note}>
@@ -243,6 +303,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <Button onClick={() => setConfirmClear(true)} disabled={ordersWithLines.length === 0}>Clear basket</Button>
           <div className={s.barRight}>
             <Button onClick={continueShopping}>Continue shopping</Button>
+            <Button onClick={basket.saveDraft} disabled={ordersWithLines.length === 0}>Save for later</Button>
             <Button variant="primary" className={s.barPrimary} onClick={() => basket.setStep('checkout')} disabled={ordersWithLines.length === 0}>
               Checkout · {formatMoney(basketTotal)}
             </Button>

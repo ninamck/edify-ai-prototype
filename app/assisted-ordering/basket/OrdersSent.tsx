@@ -31,6 +31,7 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
                   <div className={s.timelineMeta}>
                     Just now · {summary.sent.length} purchase {plural(summary.sent.length, 'order', 'orders')} to {summary.sent.join(', ')}
                   </div>
+                  <div className={s.timelineMeta}>{summary.sent.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>
               </li>
             )}
@@ -42,6 +43,7 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
                   <div className={s.timelineMeta}>
                     {summary.awaitingApproval.join(', ')} {plural(summary.awaitingApproval.length, 'waits', 'wait')} for an approver before going to the supplier
                   </div>
+                  <div className={s.timelineMeta}>{summary.awaitingApproval.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>
               </li>
             )}
@@ -58,7 +60,8 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
             )}
           </ol>
           <div className={s.sentActions}>
-            <Link href="/" className={cx(s.btn, s.btnPrimary)}>Back to Home</Link>
+            <Link href="/order-history" className={cx(s.btn, s.btnPrimary)}>See it in Placed orders</Link>
+            <Link href="/" className={s.btn}>Back to Home</Link>
             <Button onClick={onAgain}>Place another order</Button>
           </div>
         </section>

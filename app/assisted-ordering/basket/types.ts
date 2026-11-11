@@ -21,6 +21,20 @@ export type PastOrder = {
   quantity: number;
 };
 
+/** The sum behind Edify's suggestion, in stock units. */
+export type Workings = {
+  /** The next delivery after this one: the order has to last until then. */
+  needUntil: string;
+  need: number;
+  onHand: number;
+  onHandGuessed: boolean;
+  coming: number;
+  safety: number;
+  /** Stock units to order before rounding to whole packs. */
+  units: number;
+  packs: number;
+};
+
 export type BasketLine = {
   id: string;
   productId: string;
@@ -56,6 +70,20 @@ export type BasketLine = {
   recentRemovals?: { removed: number; of: number };
   startsRemoved?: boolean;
   lastChangedBy?: string;
+  /** Use on the last 3 same weekdays, oldest first, in stock units. */
+  lastUse: { date: string; quantity: number }[];
+  /** Average daily use, in stock units. */
+  dailyAverage: number;
+  workings?: Workings;
+  /** Tomorrow's production plan needs this much, in stock units. */
+  production?: { where: string; quantity: number };
+  /** For lines counted in one unit and used in another: 16 slices a loaf. */
+  recipeUnit?: string;
+  recipePerCount?: number;
+  /** Counted from the order with the quick count. */
+  counted?: { at: string; by: string };
+  /** A late delivery that has now arrived. */
+  arrived?: { quantity: number; at: string };
 };
 
 export type BasketOrder = {
@@ -113,6 +141,12 @@ export type DemandChange = { name: string; date: string; percent: number };
 export type BasketFixtures = {
   today: string;
   siteName: string;
+  /** When Edify last worked the suggestions out. */
+  workedOutAt: string;
+  /** The stock reading the suggestions used. */
+  stockAt: string;
+  /** Which forecast the suggestions follow. */
+  forecastSource: string;
   orders: BasketOrder[];
   forecast: ForecastTile[];
   demandChange: DemandChange | null;

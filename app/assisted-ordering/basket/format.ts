@@ -145,3 +145,12 @@ export function formatSignedPercent(value: number): string {
   if (rounded < 0) return `\u2212${Math.abs(rounded)}%`;
   return '0%';
 }
+
+/** "2h 10m" until a cut-off within the next day, otherwise null. */
+export function closesIn(cutOffAt: Date, now: Date): string | null {
+  const minutes = Math.round((cutOffAt.getTime() - now.getTime()) / 60000);
+  if (minutes <= 0 || minutes >= 24 * 60) return null;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, '0')}m`;
+}

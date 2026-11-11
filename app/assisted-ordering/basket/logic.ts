@@ -87,7 +87,7 @@ export function lineStatus(line: BasketLine, quantity: number, deliveryDate: str
 export function editDirection(line: BasketLine, quantity: number): 'raised' | 'lowered' | null {
   if (line.addedByYou || line.suggested <= 0) return null;
   const diff = quantity - line.suggested;
-  if (Math.abs(diff) < line.suggested / 2) return null;
+  if (Math.abs(diff) < line.suggested * REASON_THRESHOLD) return null;
   return diff > 0 ? 'raised' : 'lowered';
 }
 
@@ -119,4 +119,40 @@ export function deliveryNote(order: Pick<BasketOrder, 'movedFrom'>): string | nu
 
 export function linesLabel(count: number): string {
   return `${count} ${plural(count, 'line', 'lines')}`;
+}
+
+const PACK_NAME: Record<string, string> = { case: 'Case', tray: 'Tray', pack: 'Pack', crate: 'Crate', box: 'Box', bag: 'Bag', tub: 'Tub', bottle: 'Bottle' };
+
+/** "Tray of 8 loaves", or just "Bottle" when the pack is one stock unit. */
+export function packContents(line: Pick<BasketLine, 'orderUnit' | 'packSize' | 'stockUnit' | 'orderUnitPlural'>): string {
+  const name = PACK_NAME[line.orderUnit] ?? line.orderUnit[0].toUpperCase() + line.orderUnit.slice(1);
+  if (sameUnits(line)) return name;
+  return `${name} of ${trimNumber(line.packSize)} ${line.packSize === 1 ? SINGULAR_UNITS[line.stockUnit] ?? line.stockUnit : line.stockUnit}`;
+}
+
+/** "14 · 14 · 13" for the last three same weekdays. */
+export function lastUseText(line: BasketLine): string {
+  if (line.lastUse.length === 0) return 'None';
+  return line.lastUse.map((u) => trimNumber(u.quantity)).join(' · ');
+}
+
+/** "About 14 a day" */
+export function aboutADay(line: BasketLine): string | null {
+  if (!line.dailyAverage) return null;
+  const n = line.dailyAverage < 2 ? trimNumber(line.dailyAverage) : String(Math.round(line.dailyAverage));
+  return `About ${n} ${line.stockUnit} a day`;
+}
+
+/** "160 slices" when a loaf is used as 16 slices. */
+export function recipeFigure(quantity: number, line: BasketLine): string | null {
+  if (!line.recipeUnit || !line.recipePerCount) return null;
+  return `${Math.round(quantity * line.recipePerCount).toLocaleString('en-GB')} ${line.recipeUnit}${quantity * line.recipePerCount === 1 ? '' : 's'}`;
+}
+
+/** Reasons are required once a change crosses this share of Edify's suggestion. */
+export const REASON_THRESHOLD = 0.5;
+
+export function needsReason(line: BasketLine, quantity: number, picked: { picked: string[]; other?: string } | undefined): boolean {
+  if (!editDirection(line, quantity)) return false;
+  return !picked || (picked.picked.length === 0 && !picked.other);
 }

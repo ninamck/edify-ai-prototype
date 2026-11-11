@@ -5,7 +5,7 @@ import { CalendarDays, ChevronDown, StickyNote } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, Dialog, useDismiss } from './ui';
 import { cutOffUrgency, formatCutOffLabel, formatLongDate, formatMoney, formatShortDate, weekdayShort } from './format';
-import { lineStatus, orderFigure, shortFrom } from './logic';
+import { lineStatus, needsReason, orderFigure, shortFrom } from './logic';
 import { APPROVAL_LIMIT, deliveryOptions } from './fixtures';
 import { CardHeader, MovMeter } from './SupplierCard';
 import SendPanel from './SendPanel';
@@ -94,17 +94,30 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
         <thead>
           <tr>
             <th scope="col">Product</th>
-            <th scope="col">Qty</th>
+            <th scope="col">Edify</th>
+            <th scope="col">You</th>
             <th scope="col" className={s.right}>Subtotal</th>
           </tr>
         </thead>
         <tbody>
           {order.activeLines.map((line) => {
             const quantity = basket.quantities[line.id] ?? 0;
+            const changed = !line.addedByYou && quantity !== line.suggested;
+            const r = basket.reasons[line.id];
+            const why = r ? [...r.picked, ...(r.other ? [r.other] : [])].join(', ') : '';
+            const missing = needsReason(line, quantity, r);
             return (
               <tr key={line.id}>
-                <td style={{ fontWeight: 600 }}>{line.name}</td>
-                <td>{orderFigure(quantity, line)}</td>
+                <td style={{ fontWeight: 600 }}>
+                  {line.name}
+                  {changed && (
+                    <div style={{ fontSize: 12, fontWeight: 500, color: missing ? 'var(--color-error, #B01038)' : 'var(--muted)' }}>
+                      {missing ? 'Reason needed. Go back to the basket to pick one.' : why ? `Why: ${why}` : 'Small change, no reason needed'}
+                    </div>
+                  )}
+                </td>
+                <td style={{ color: 'var(--muted)' }}>{line.addedByYou ? 'Added by you' : orderFigure(line.suggested, line)}</td>
+                <td style={{ fontWeight: changed ? 700 : 400 }}>{orderFigure(quantity, line)}</td>
                 <td className={s.right} style={{ fontWeight: 700 }}>{formatMoney(quantity * line.unitPrice, order.currency)}</td>
               </tr>
             );
@@ -190,7 +203,8 @@ function flagsFor(orders: ActiveOrder[], basket: BasketState): Flag[] {
 export default function Checkout({ basket, now }: { basket: BasketState; now: Date }) {
   const { ordersWithLines, basketTotal } = basket;
   const [confirming, setConfirming] = useState(false);
-  const blocked = ordersWithLines.some((o) => orderProblem(o, now) !== null);
+  const missing = basket.missingReasons;
+  const blocked = ordersWithLines.some((o) => orderProblem(o, now) !== null) || missing.length > 0;
   const flags = flagsFor(ordersWithLines, basket);
   const sendLabel = `Send ${ordersWithLines.length} ${ordersWithLines.length === 1 ? 'order' : 'orders'}`;
 
@@ -201,6 +215,13 @@ export default function Checkout({ basket, now }: { basket: BasketState; now: Da
           <header>
             <h1 className={s.title}>Checkout</h1>
             <p className={s.subTitle}>Check when each order arrives and add a note for the supplier, then send.</p>
+            {missing.length > 0 && (
+              <p className={s.problem} role="alert">
+                {missing.length === 1 ? '1 line is' : `${missing.length} lines are`} changed by half or more from Edify&apos;s suggestion without a reason:{' '}
+                {missing.map((l) => l.name).join(', ')}.{' '}
+                <button type="button" className={s.inlineLink} onClick={() => basket.setStep('basket')}>Add reasons</button>
+              </p>
+            )}
           </header>
           <div className={s.grid}>
             <div className={s.stack}>

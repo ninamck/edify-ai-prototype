@@ -1,12 +1,19 @@
 import { isMultiCurrencyDemo } from '@/lib/demoConfig';
 import { PRET_CATALOGUE } from '@/components/Pret/pretCatalogue';
 import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
-import { addDays, isoDate, parseIsoDate } from './format';
+import { pretProduct } from '@/components/Pret/pretUnits';
+import { addDays, formatTime, isoDate, parseIsoDate } from './format';
 import type {
   BasketFixtures, BasketLine, BasketOrder, CatalogueProduct, DemandChange, ForecastTile, SupplierSummary,
 } from './types';
 
 export type BasketSite = { id: string; name: string; spoke: boolean };
+
+/** What has happened since the order was first worked out: quick counts and late deliveries that arrived. */
+export type BasketInputs = {
+  counts?: Record<string, { quantity: number; at: string; by: string }>;
+  arrived?: Record<string, string>;
+};
 
 export const DEFAULT_BASKET_SITE: BasketSite = { id: 'fitzroy-espresso', name: 'Pret Victoria Hub', spoke: false };
 export const APPROVAL_LIMIT = 200;
@@ -80,7 +87,7 @@ function lastFour(today: string, quantities: number[]) {
   return quantities.map((quantity, index) => ({ date: addDays(today, -7 * (quantities.length - index)), quantity }));
 }
 
-type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' | 'overdue' | 'stockAsOf' | 'stockSource' | 'stockWeak'> & {
+type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' | 'overdue' | 'stockAsOf' | 'stockSource' | 'stockWeak' | 'lastUse' | 'dailyAverage'> & {
   daily: number;
   last: number[];
   incoming?: { inDays: number; quantity: number; orderedDaysAgo: number }[];
@@ -108,22 +115,106 @@ function scaleSpec(spec: LineSpec, scale: number): LineSpec {
   };
 }
 
-function buildLine(spec: LineSpec, ctx: { today: string; now: Date; coverEnd: string; demand: DemandChange | null }): FixtureLine {
+function stableJitter(seed: string, spread: number): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return 1 + (((Math.abs(h) % 1000) / 1000) * 2 - 1) * spread;
+}
+
+type LineCtx = {
+  today: string;
+  now: Date;
+  coverEnd: string;
+  deliveryDate: string;
+  nextDelivery: string;
+  demand: DemandChange | null;
+  inputs: BasketInputs;
+  spoke: boolean;
+};
+
+/**
+ * Edify's suggestion: what the shop will use until the delivery after this
+ * one, less what's on hand and already coming, plus half a day's safety
+ * stock, rounded up to whole packs.
+ */
+function workOut(line: Pick<BasketLine, 'packSize' | 'forecast' | 'incoming' | 'onHand'>, daily: number, ctx: LineCtx) {
+  const window = line.forecast.filter((d) => d.date < ctx.nextDelivery);
+  const need = Math.round(window.reduce((sum, d) => sum + d.quantity, 0));
+  const onHandGuessed = line.onHand === null;
+  const onHand = line.onHand ?? Math.round(daily * 1.5);
+  const coming = line.incoming.filter((d) => d.date < ctx.nextDelivery).reduce((sum, d) => sum + d.quantity, 0);
+  const safety = Math.max(1, Math.round(daily * 0.5));
+  const units = Math.max(0, need - onHand - coming + safety);
+  const packs = Math.ceil(units / line.packSize);
+  return { needUntil: ctx.nextDelivery, need, onHand, onHandGuessed, coming, safety, units, packs };
+}
+
+function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
   const { daily, last, incoming = [], overdue = [], stockDaysOld = 0, startQuantity, ...rest } = spec;
   const stockAsOf = new Date(ctx.now);
   if (stockDaysOld > 0) stockAsOf.setDate(stockAsOf.getDate() - stockDaysOld);
   else stockAsOf.setMinutes(stockAsOf.getMinutes() - 12);
-  return {
+  const item = pretProduct(spec.productId);
+  const counted = ctx.inputs.counts?.[spec.productId];
+  const arrivedAt = ctx.inputs.arrived?.[spec.productId];
+  const lateQuantity = overdue.reduce((sum, d) => sum + d.quantity, 0);
+
+  let onHand = spec.onHand;
+  let stockWeak = spec.stockWeak ?? false;
+  let stockSource: 'live' | 'stocktake' = spec.stockSource ?? 'live';
+  let asOf = stockAsOf.toISOString();
+  if (arrivedAt && onHand !== null) onHand += lateQuantity;
+  if (counted) {
+    onHand = counted.quantity;
+    stockWeak = false;
+    stockSource = 'stocktake';
+    asOf = counted.at;
+  }
+
+  const base = {
     ...rest,
+    onHand,
     id: `line-${spec.productId}`,
-    stockWeak: spec.stockWeak ?? false,
-    stockSource: spec.stockSource ?? 'live',
-    stockAsOf: stockAsOf.toISOString(),
+    stockWeak,
+    stockSource,
+    stockAsOf: asOf,
     forecast: expectedUse(ctx.today, ctx.coverEnd, daily, ctx.demand),
     lastOrders: lastFour(ctx.today, last),
+    lastUse: [21, 14, 7].map((back) => {
+      const date = addDays(ctx.today, -back);
+      const usual = daily * WEEKDAY_SHAPE[parseIsoDate(date).getDay()];
+      return { date, quantity: Math.max(0, Math.round(usual * stableJitter(`${spec.productId}|${date}`, 0.15))) };
+    }),
+    dailyAverage: daily,
     incoming: incoming.map((d) => ({ date: addDays(ctx.today, d.inDays), quantity: d.quantity, orderedOn: addDays(ctx.today, -d.orderedDaysAgo) })),
-    overdue: overdue.map((d) => ({ date: addDays(ctx.today, -d.daysAgo), quantity: d.quantity, orderedOn: addDays(ctx.today, -d.orderedDaysAgo) })),
-    startQuantity: startQuantity ?? spec.suggested,
+    overdue: arrivedAt ? [] : overdue.map((d) => ({ date: addDays(ctx.today, -d.daysAgo), quantity: d.quantity, orderedOn: addDays(ctx.today, -d.orderedDaysAgo) })),
+    recipeUnit: item && item.recipeUnit !== 'g' && item.recipeUnit !== 'ml' && item.recipePerCount > 1 ? item.recipeUnit : undefined,
+    recipePerCount: item?.recipePerCount,
+    counted: counted ? { at: counted.at, by: counted.by } : undefined,
+    arrived: arrivedAt ? { quantity: lateQuantity, at: arrivedAt } : undefined,
+  };
+
+  const fixed = spec.forMinimum || spec.addedByYou;
+  const workings = fixed ? undefined : workOut(base, daily, ctx);
+  let suggested = fixed ? spec.suggested : workings!.packs;
+  const rule = spec.rule && workings ? { ...spec.rule, from: workings.packs, to: workings.packs + 1 } : undefined;
+  if (rule) suggested = rule.to;
+
+  const production =
+    item?.kind === 'ingredient' && (!ctx.spoke || spec.productId === 'pret-mature-cheddar-slices' || spec.productId === 'pret-bread-fosters-bloomer')
+      ? {
+          where: ctx.spoke ? "Tomorrow's in-shop toasties" : "Tomorrow's Hub production plan",
+          quantity: Math.max(1, Math.round(daily * WEEKDAY_SHAPE[parseIsoDate(addDays(ctx.today, 1)).getDay()] * (ctx.spoke ? 0.3 : 0.8))),
+        }
+      : undefined;
+
+  return {
+    ...base,
+    suggested,
+    rule,
+    workings,
+    production,
+    startQuantity: fixed ? startQuantity ?? spec.suggested : suggested,
   };
 }
 
@@ -197,7 +288,7 @@ function product(id: string) {
 export type FixtureOrder = Omit<BasketOrder, 'lines'> & { lines: FixtureLine[] };
 export type Fixtures = Omit<BasketFixtures, 'orders'> & { orders: FixtureOrder[] };
 
-export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE): Fixtures {
+export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE, inputs: BasketInputs = {}): Fixtures {
   const today = isoDate(now);
   const suppliers = suppliersFor(now);
   const demandChange: DemandChange = site.spoke
@@ -213,7 +304,12 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE)
   ): FixtureOrder => {
     const supplier = suppliers.find((s) => s.id === supplierId)!;
     const delivery = pickDelivery(supplier, today, now);
-    const ctx = { today, now, coverEnd: addDays(delivery.deliveryDate, 5), demand: demandChange };
+    const nextDelivery =
+      deliveryOptions(supplier, today, 10).find((o) => o.date > delivery.deliveryDate)?.date ?? addDays(delivery.deliveryDate, 1);
+    const ctx: LineCtx = {
+      today, now, coverEnd: addDays(delivery.deliveryDate, 5), deliveryDate: delivery.deliveryDate, nextDelivery,
+      demand: demandChange, inputs, spoke: site.spoke,
+    };
     const lines = specs
       .filter((spec) => !(site.spoke && HUB_ONLY.has(spec.productId)))
       .map((spec) => scaleSpec(spec, scale));
@@ -225,7 +321,9 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE)
       minimum: supplier.minimum,
       ...delivery,
       ...extra,
-      lines: lines.map((spec) => buildLine(spec, ctx)),
+      lines: lines
+        .map((spec) => buildLine(spec, ctx))
+        .filter((line) => line.suggested > 0 || line.startsRemoved || line.addedByYou || line.forMinimum),
     };
   };
 
@@ -270,9 +368,16 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE)
     change: changes[index],
   }));
 
+  const workedOut = new Date(Math.floor(now.getTime() / (5 * 60 * 1000)) * 5 * 60 * 1000);
+  const stockAt = new Date(now.getTime() - 12 * 60 * 1000);
   return {
     today,
     siteName: site.name,
+    workedOutAt: formatTime(workedOut),
+    stockAt: formatTime(stockAt),
+    forecastSource: site.spoke
+      ? `${site.name}'s forecast, confirmed by the shop manager at 12:48`
+      : `${site.name}'s forecast and tomorrow's production plan, confirmed at 12:48`,
     orders,
     forecast,
     demandChange,
@@ -318,6 +423,8 @@ export function lineFromProduct(item: CatalogueProduct, today: string, now: Date
     incoming: [],
     overdue: [],
     lastOrders: lastFour(today, [0, 0, 0, 0]),
+    lastUse: [],
+    dailyAverage: 0,
     addedByYou: true,
   };
 }
