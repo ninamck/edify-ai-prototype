@@ -24,7 +24,7 @@ export function packLabel(p: PretCatalogueItem): string {
 /** "16 slices a loaf", "1,000 g a pack". */
 export function recipeLabel(p: PretCatalogueItem): string {
   if (p.recipeUnit === 'each' && p.recipePerCount === 1) return `used whole`;
-  const unit = p.recipeUnit === 'g' || p.recipeUnit === 'ml'
+  const unit = p.recipeUnit === 'g' || p.recipeUnit === 'ml' || p.recipeUnit === 'each'
     ? p.recipeUnit
     : p.recipePerCount === 1 ? p.recipeUnit : `${p.recipeUnit}s`;
   const countUnit = p.countUnit === 'each' ? 'item' : p.countUnit;

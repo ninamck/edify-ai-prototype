@@ -126,6 +126,8 @@ function DrawerBody({
     ? `From stocktake ${formatStocktakeAge(item.stockDataAgeDays)} + POS depletion`
     : `From stocktake ${formatStocktakeAge(item.stockDataAgeDays)} — no POS data`;
 
+  const sinceCount = sinceLastCount(item);
+
   // Generated deterministically from the item id + category — see
   // status.ts. Same item ⇒ same recipe list across renders.
   const linkedRecipes = getLinkedRecipes(item);
@@ -292,7 +294,7 @@ function DrawerBody({
           <Section label="Snapshot">
             <MetricRow>
               <EditableMetric
-                label="On hand"
+                label="Estimated now"
                 value={item.currentStock}
                 unit={item.stockUnit}
                 unitOptions={[
@@ -342,6 +344,29 @@ function DrawerBody({
               }}
             >
               {provenance} · supplier {item.supplierName}
+            </div>
+            <div
+              style={{
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'var(--color-bg-hover)',
+                fontSize: 13,
+                lineHeight: 1.5,
+                color: 'var(--color-text-primary)',
+              }}
+            >
+              <div>
+                <strong>Estimated now: {formatStock(item.currentStock, item.stockUnit)}.</strong>{' '}
+                Last counted: {formatStock(sinceCount.lastCounted, item.stockUnit)} on {sinceCount.countedLabel}.
+              </div>
+              <div style={{ color: 'var(--color-text-secondary)' }}>
+                Since then: {formatStock(sinceCount.delivered, item.stockUnit)} delivered, {formatStock(sinceCount.used, item.stockUnit)} sold or used
+                {sinceCount.wasted > 0 ? `, ${formatStock(sinceCount.wasted, item.stockUnit)} wasted` : ''}.
+              </div>
+              <div style={{ marginTop: 4, fontWeight: 600, color: item.confidenceScore === 'low' ? 'var(--color-error)' : 'var(--color-text-primary)' }}>
+                {CONFIDENCE_NEXT[item.confidenceScore]}
+              </div>
             </div>
           </Section>
 
@@ -1106,3 +1131,29 @@ const secondaryCtaStyle: React.CSSProperties = {
   cursor: 'pointer',
   fontFamily: 'var(--font-primary)',
 };
+
+const CONFIDENCE_NEXT: Record<StockItem['confidenceScore'], string> = {
+  high: 'High confidence: fine to order from this figure.',
+  medium: 'Medium confidence: count it at the next key-line count.',
+  low: 'Low confidence: count before ordering.',
+};
+
+/** "Estimated now vs last counted": walk the movements back to the last count. */
+function sinceLastCount(item: StockItem) {
+  const countedAt = new Date();
+  countedAt.setDate(countedAt.getDate() - item.stockDataAgeDays);
+  countedAt.setHours(7, 10, 0, 0);
+  const after = item.movements.filter(m => new Date(m.date).getTime() >= countedAt.getTime());
+  const delivered = after.filter(m => m.quantity > 0).reduce((s, m) => s + m.quantity, 0);
+  const wasted = -after.filter(m => m.kind === 'waste').reduce((s, m) => s + m.quantity, 0);
+  const used = -after.filter(m => m.quantity < 0 && m.kind !== 'waste').reduce((s, m) => s + m.quantity, 0);
+  const lastCounted = Math.max(0, item.currentStock - delivered + used + wasted);
+  const day = item.stockDataAgeDays === 0 ? 'today'
+    : item.stockDataAgeDays === 1 ? 'yesterday'
+      : countedAt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  return { lastCounted: round1(lastCounted), delivered: round1(delivered), used: round1(used), wasted: round1(wasted), countedLabel: `${day} at 07:10` };
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}

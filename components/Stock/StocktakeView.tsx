@@ -73,6 +73,8 @@ interface Props {
   initialCounts?: Record<string, string>;
   /** Every edit, so the page's shared session stays in step. */
   onCountsChange?: (counts: Record<string, string>) => void;
+  /** Send the count to review. Omit to keep the prototype alert. */
+  onSubmit?: () => void;
 }
 
 // Per-cell key in `counts`. We keep counts at (itemId, cell) level so
@@ -119,6 +121,7 @@ export default function StocktakeView({
   onUseVoice,
   initialCounts,
   onCountsChange,
+  onSubmit,
 }: Props) {
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT);
   // A completed count has already updated stock, so it opens view-only.
@@ -179,7 +182,12 @@ export default function StocktakeView({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function setCount(itemId: string, suffix: string, value: string) {
-    const next = { ...counts, [keyFor(itemId, suffix)]: value };
+    setCells(itemId, { [suffix]: value });
+  }
+
+  function setCells(itemId: string, patch: Record<string, string>) {
+    const next = { ...counts };
+    for (const [suffix, value] of Object.entries(patch)) next[keyFor(itemId, suffix)] = value;
     setCounts(next);
     onCountsChange?.(next);
     setSaveState('saving');
@@ -240,6 +248,10 @@ export default function StocktakeView({
   function handleSubmit() {
     if (totalCounted === 0) {
       alert('Enter at least one count before submitting.');
+      return;
+    }
+    if (onSubmit) {
+      onSubmit();
       return;
     }
     alert(
@@ -607,6 +619,7 @@ export default function StocktakeView({
               isMobile={isMobile}
               readOnly={readOnly}
               onChange={(suffix, value) => setCount(item.id, suffix, value)}
+              onClear={() => setCells(item.id, Object.fromEntries(countCellKeys(item).map(k => [k, ''])))}
             />
           ))}
         </div>
@@ -681,12 +694,14 @@ function CountRow({
   isMobile,
   readOnly,
   onChange,
+  onClear,
 }: {
   item: StockItem;
   counts: Record<CountKey, string>;
   isMobile: boolean;
   readOnly: boolean;
   onChange: (suffix: string, value: string) => void;
+  onClear?: () => void;
 }) {
   const alternates = item.alternateUnits ?? [];
   const allUnits = [item.stockUnit, ...alternates];
@@ -755,7 +770,11 @@ function CountRow({
               </span>
             )}
             {isMaster && <RowBadge label="MP" tone="info" />}
-            {item.noCountingUnit && <RowBadge label="No counting unit" tone="warning" />}
+            {item.noCountingUnit && (
+              <a href={`/support-centre/units?q=${encodeURIComponent(item.name)}`} style={{ textDecoration: 'none' }}>
+                <RowBadge label="No counting unit · set it up" tone="warning" />
+              </a>
+            )}
           </div>
           <div
             style={{
@@ -815,6 +834,14 @@ function CountRow({
             </div>
           </>
         )}
+        <RecountPrompt
+          key={rollup.hasInput ? 'counted' : 'empty'}
+          variance={variance}
+          variancePct={variancePct}
+          unit={item.stockUnit}
+          readOnly={readOnly}
+          onRecount={() => onClear?.()}
+        />
       </div>
 
       {/* Right — category badge sitting above the Count / Theoretical
@@ -1102,3 +1129,58 @@ function NoCountHint() {
 
 // UnitInput moved to ./UnitInput.tsx so the inline quick-count panel
 // in the item detail drawer can reuse the same control.
+
+// ─── Recount prompt ───────────────────────────────────────────────────────────
+
+/** Asks once when a line comes out far from what Edify expected. */
+function RecountPrompt({
+  variance,
+  variancePct,
+  unit,
+  readOnly,
+  onRecount,
+}: {
+  variance: number | null;
+  variancePct: number | null;
+  unit: string;
+  readOnly: boolean;
+  onRecount: () => void;
+}) {
+  const [dismissed, setDismissed] = useState(false);
+  if (readOnly || dismissed || variance === null || variancePct === null) return null;
+  if (variancePct < 25 || Math.abs(variance) < 2) return null;
+  const n = Math.abs(variance) >= 10 ? Math.round(Math.abs(variance)) : Math.round(Math.abs(variance) * 10) / 10;
+  return (
+    <div
+      role="status"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        padding: '8px 10px',
+        borderRadius: 8,
+        background: 'var(--color-warning-light)',
+        color: 'var(--color-warning)',
+        fontSize: 13,
+        fontWeight: 600,
+      }}
+    >
+      <span>That&apos;s {n} {unit} {variance < 0 ? 'below' : 'above'} what we expected. Count it again?</span>
+      <button
+        type="button"
+        onClick={onRecount}
+        style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid currentColor', background: '#fff', color: 'inherit', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+      >
+        Count again
+      </button>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        style={{ padding: '4px 10px', borderRadius: 6, border: 'none', background: 'transparent', color: 'inherit', fontWeight: 600, fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}
+      >
+        It&apos;s right
+      </button>
+    </div>
+  );
+}

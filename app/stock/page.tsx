@@ -38,6 +38,9 @@ import {
   sessionKey,
 } from '@/components/Stock/voice/session';
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
+import { productIdOf, useCountTasks, useSubmittedCounts, type SubmittedCount } from '@/components/Pret/countStore';
+import { personFor } from '@/components/Pret/people';
+import { CountTasksPanel, LatestCountPanel } from '@/components/Pret/CountPanels';
 import WasteLogPicker from '@/components/Waste/WasteLogPicker';
 import WasteLogCard from '@/components/Waste/WasteLogCard';
 import { WASTE_REASONS, type WasteReasonId } from '@/components/Waste/wasteData';
@@ -54,6 +57,7 @@ import {
   type ItemGroup,
   type StockItem,
   type StockLocation,
+  type StocktakeLine,
   type StocktakeRecord,
   type StocktakeStatus,
 } from '@/components/Stock/status';
@@ -367,12 +371,32 @@ function StockPageInner() {
   // first, then anything the operator's added this session. The
   // StocktakeList button row renders straight off this so the user's
   // additions appear immediately on create.
+  const [countTasks, setCountTasks] = useCountTasks();
+  const [submittedCounts, setSubmittedCounts] = useSubmittedCounts();
+  const siteTasks = useMemo(
+    () => countTasks.filter(t => t.siteId === activeSite.siteId),
+    [countTasks, activeSite.siteId],
+  );
   const siteGroups = useMemo<ItemGroup[]>(() => {
+    const taskGroups = siteTasks.map(t => ({
+      id: t.id,
+      name: t.title,
+      itemIds: activeSite.items.filter(i => t.productIds.includes(productIdOf(i.id))).map(i => i.id),
+    }));
     return [
       ...activeSite.itemGroups,
       ...(userGroups[activeSite.siteId] ?? []),
+      ...taskGroups,
     ];
-  }, [activeSite.itemGroups, activeSite.siteId, userGroups]);
+  }, [activeSite.itemGroups, activeSite.siteId, activeSite.items, userGroups, siteTasks]);
+
+  // A count task opens straight into a count of its lines.
+  const taskParam = searchParams.get('task');
+  useEffect(() => {
+    if (!taskParam || isAllSites) return;
+    const task = countTasks.find(t => t.id === taskParam && t.siteId === activeSiteId);
+    if (task) setActiveTarget({ kind: 'group', groupId: task.id, groupName: task.title });
+  }, [taskParam, activeSiteId, isAllSites]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // £-value rollups for the leading summary tile on the Stocktake
   // list. Per-site for the standalone Stocktake tab; estate-wide for
@@ -405,9 +429,13 @@ function StockPageInner() {
     [stocktakeStatusOverrides],
   );
 
+  const siteSubmitted = useMemo(
+    () => submittedCounts.filter(r => r.siteId === activeSite.siteId),
+    [submittedCounts, activeSite.siteId],
+  );
   const activeSiteHistory = useMemo(
-    () => applyStatusOverrides(activeSite.stocktakeHistory),
-    [activeSite.stocktakeHistory, applyStatusOverrides],
+    () => applyStatusOverrides([...siteSubmitted, ...activeSite.stocktakeHistory]),
+    [siteSubmitted, activeSite.stocktakeHistory, applyStatusOverrides],
   );
 
   // Estate-wide stocktake history with each record's site denormalised
@@ -417,7 +445,7 @@ function StockPageInner() {
   const estateHistory = useMemo<StocktakeRecord[]>(() => {
     const merged: StocktakeRecord[] = [];
     for (const site of ESTATE_SITES) {
-      for (const record of site.stocktakeHistory) {
+      for (const record of [...submittedCounts.filter(r => r.siteId === site.siteId), ...site.stocktakeHistory]) {
         merged.push({ ...record, siteName: site.siteName });
       }
     }
@@ -425,7 +453,7 @@ function StockPageInner() {
     return overridden.sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
-  }, [applyStatusOverrides]);
+  }, [applyStatusOverrides, submittedCounts]);
 
   // Persist a newly-created group against the active site. Called by
   // StocktakeList when the operator hits "Save" on the create panel.
@@ -535,6 +563,76 @@ function StockPageInner() {
     setCountMode('grid');
   }, [leaveDemo, countTarget]);
 
+  // A submitted count becomes a record: straight into review when any line
+  // is off, otherwise completed. Uncounted lines are left out, never zero.
+  const finishCount = useCallback(() => {
+    if (!countTarget || countTarget.kind === 'continue') return;
+    const lines: StocktakeLine[] = [];
+    for (const cap of Object.values(countSession.captures)) {
+      if (cap.status !== 'counted') continue;
+      const item = stockById.get(cap.itemId);
+      if (!item) continue;
+      const counts: Record<string, number> = {};
+      for (const p of cap.parts) counts[p.cell] = p.qty;
+      lines.push({
+        id: `${cap.itemId}-${Date.now()}`,
+        itemId: item.id,
+        itemName: item.name,
+        itemVariant: item.variant,
+        category: item.category,
+        stockUnit: item.stockUnit,
+        unitPrice: item.unitPrice,
+        counts,
+        countedQty: Math.round(cap.baseQty * 100) / 100,
+        theoreticalAtCount: Math.round((item.theoreticalStock ?? item.currentStock) * 100) / 100,
+      });
+    }
+    if (lines.length === 0) return;
+    const off = lines.filter(l => Math.abs(l.countedQty - l.theoreticalAtCount) >= 0.5);
+    const net = lines.reduce((sum, l) => sum + (l.countedQty - l.theoreticalAtCount) * (l.unitPrice ?? 0), 0);
+    const task = countTarget.kind === 'group' ? siteTasks.find(t => t.id === countTarget.groupId) : undefined;
+    const who = personFor(activeSiteId).name;
+    const record: SubmittedCount = {
+      id: `pret-count-${Date.now()}`,
+      siteId: activeSite.siteId,
+      date: new Date().toISOString(),
+      counterName: who,
+      scope: countTarget.kind === 'full' ? 'Full count' : countTarget.kind === 'area' ? 'Section count' : 'Spot count',
+      sectionName:
+        countTarget.kind === 'area' ? countTarget.location
+          : countTarget.kind === 'group' ? countTarget.groupName
+            : countTarget.kind === 'quick' ? 'Flagged items' : undefined,
+      itemsCounted: lines.length,
+      variancesFound: off.length,
+      netVarianceValue: Math.round(net * 100) / 100,
+      movementCount: lines.length * 4,
+      status: off.length > 0 ? 'needs-review' : 'completed',
+      lines,
+      taskId: task?.id,
+      monthly: countTarget.kind === 'full',
+    };
+    setSubmittedCounts(prev => [record, ...prev]);
+    if (task) {
+      const done = {
+        ...task,
+        status: 'done' as const,
+        doneAt: record.date,
+        doneBy: who,
+        recordId: record.id,
+        found: off.length === 0
+          ? `All ${lines.length} lines matched`
+          : `${off.length} of ${lines.length} lines off, ${net < 0 ? '−' : '+'}£${Math.abs(net).toFixed(2)}`,
+      };
+      setCountTasks(prev => (prev.some(t => t.id === task.id) ? prev.map(t => (t.id === task.id ? done : t)) : [done, ...prev]));
+    }
+    setCountSessions(prev => {
+      const next = { ...prev };
+      delete next[countKey];
+      return next;
+    });
+    setActiveTarget(record.status === 'needs-review' ? { kind: 'continue', recordId: record.id } : null);
+  }, [countTarget, countSession, stockById, siteTasks, activeSiteId, activeSite.siteId, setSubmittedCounts, setCountTasks, countKey]);
+
   // Submitting closes the count and clears its session. Uncounted items
   // were listed on the summary as blank, never as zero. A record that
   // becomes completed keeps its session, so reopening it shows what
@@ -547,13 +645,8 @@ function StockPageInner() {
       setActiveTarget(null);
       return;
     }
-    setCountSessions(prev => {
-      const next = { ...prev };
-      delete next[countKey];
-      return next;
-    });
-    setActiveTarget(null);
-  }, [leaveDemo, countTarget, countKey]);
+    finishCount();
+  }, [leaveDemo, countTarget, finishCount]);
 
   // Variance-review submit handlers. The review view emits one event
   // per stock-affecting resolution (accept-count / log-waste) and a
@@ -586,12 +679,13 @@ function StockPageInner() {
         ...prev,
         [summary.recordId]: 'completed',
       }));
+      setSubmittedCounts(prev => prev.map(r => (r.id === summary.recordId ? { ...r, status: 'completed' } : r)));
     }
     // Give the inline "Review submitted" affordance a beat to play
     // before bouncing back to the list so the operator sees the
     // outcome land.
     window.setTimeout(() => setActiveTarget(null), 900);
-  }, []);
+  }, [setSubmittedCounts]);
 
   // Branch decision for the Stocktake tab body: review view kicks in
   // when continuing a record that's in needs-review and carries
@@ -754,6 +848,7 @@ function StockPageInner() {
                 scope={countTarget}
                 onBack={closeCount}
                 onUseVoice={viewingPast ? undefined : () => setCountMode('voice')}
+                onSubmit={viewingPast ? undefined : finishCount}
                 initialCounts={cellsFromCaptures(countSession.captures)}
                 onCountsChange={cells =>
                   setCountSession(s =>
@@ -763,6 +858,17 @@ function StockPageInner() {
               />
             )
           ) : (
+            <>
+            <CountTasksPanel
+              tasks={siteTasks}
+              onStart={task => setActiveTarget({ kind: 'group', groupId: task.id, groupName: task.title })}
+            />
+            <LatestCountPanel
+              records={activeSiteHistory}
+              submitted={siteSubmitted}
+              onSignOff={id => setSubmittedCounts(prev => prev.map(r => (r.id === id ? { ...r, signedOff: { by: personFor(activeSiteId).name, at: new Date().toISOString() } } : r)))}
+              onOpen={id => setActiveTarget({ kind: 'continue', recordId: id })}
+            />
             <StocktakeList
               history={activeSiteHistory}
               siteName={activeSite.siteName}
@@ -771,13 +877,14 @@ function StockPageInner() {
               totalItemCount={activeSiteItems.length}
               availableLocations={availableLocations}
               estimatedStockValue={siteEstimatedStockValue}
-              groups={siteGroups}
+              groups={siteGroups.filter(g => !g.id.startsWith('task-'))}
               allItems={activeSiteItems}
               onStart={target => setActiveTarget(target)}
               onCreateGroup={handleCreateGroup}
               countMode={countMode}
               onCountModeChange={setCountMode}
             />
+            </>
           )
         ) : view === 'all' ? (
           <>

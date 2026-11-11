@@ -305,16 +305,16 @@ export default function AllItemsTable({ items, onItemSelect, onItemEdit }: Props
               overflowing. Sum sits comfortably under the page
               container's usable width (1144px on a 1200px shell). */}
           <colgroup>
-            <col style={{ width: 195 }} /> {/* Item */}
-            <col style={{ width: 120 }} /> {/* Type */}
-            <col style={{ width: 115 }} /> {/* Category */}
-            <col style={{ width: 150 }} /> {/* Status */}
-            <col style={{ width: 130 }} /> {/* On hand (value + unit) */}
-            <col style={{ width: 60 }}  /> {/* Par */}
-            <col style={{ width: 100 }} /> {/* Days cover */}
-            <col style={{ width: 75 }}  /> {/* Recipes */}
-            <col style={{ width: 92 }}  /> {/* Stocktake */}
-            <col style={{ width: 90 }}  /> {/* Supplier */}
+            <col style={{ width: 195 }} />{/* Item */}
+            <col style={{ width: 120 }} />{/* Type */}
+            <col style={{ width: 115 }} />{/* Category */}
+            <col style={{ width: 150 }} />{/* Status */}
+            <col style={{ width: 130 }} />{/* On hand (value + unit) */}
+            <col style={{ width: 60 }} />{/* Par */}
+            <col style={{ width: 100 }} />{/* Days cover */}
+            <col style={{ width: 75 }} />{/* Recipes */}
+            <col style={{ width: 92 }} />{/* Stocktake */}
+            <col style={{ width: 90 }} />{/* Supplier */}
           </colgroup>
           <thead>
             {/* Single header row — each column header bundles its own

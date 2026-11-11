@@ -52,6 +52,8 @@ export interface VoiceItem {
   weak: string[];
   /** False when the item has no counting unit set up yet. */
   countable: boolean;
+  /** What Edify expects on the shelf, in the stock unit. */
+  expected?: number;
 }
 
 export interface VoiceArea {
@@ -520,6 +522,7 @@ export function buildVoiceItem(item: StockItem, areaId: string): VoiceItem {
     id: item.id,
     name: item.name,
     packLine: packLineFor(item),
+    expected: item.theoreticalStock ?? item.currentStock,
     areaId,
     base,
     units,

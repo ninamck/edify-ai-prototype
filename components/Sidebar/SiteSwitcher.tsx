@@ -118,7 +118,7 @@ export default function SiteSwitcher({ siteName, compact = false }: SiteSwitcher
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPos, setMenuPos] = useState<{ left: number; top: number; width: number } | null>(null);
 
-  const displayName = siteName ?? activeSite.name;
+  const displayName = activeSite.id === 'all-sites' ? (siteName ?? activeSite.name) : activeSite.name;
 
   // Close on outside click / escape.
   useEffect(() => {

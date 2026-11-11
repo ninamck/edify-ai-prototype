@@ -314,11 +314,29 @@ export default function VoiceStocktake({
       now: new Date().toISOString(),
     });
     commit(res.session);
-    if (res.heard.result) setHeard(res.heard);
-    if (res.announce.length) setLive(res.announce.join('. '));
-    if (res.speak) ask(res.speak);
-    if (res.capturedIds.length) setFocusItemId(null);
+    const far = !demo && res.capturedIds.length === 1 ? farOff(res.capturedIds[0], res.session) : null;
+    if (far) {
+      setHeard({ utterance: text, result: `${res.heard.result ? `${res.heard.result}. ` : ''}${far}`, tone: 'ask' });
+      setLive(far);
+      ask(far);
+    } else {
+      if (res.heard.result) setHeard(res.heard);
+      if (res.announce.length) setLive(res.announce.join('. '));
+      if (res.speak) ask(res.speak);
+    }
+    if (res.capturedIds.length) setFocusItemId(far ? res.capturedIds[0] : null);
     if (res.commands.length) runCommands(res.commands, text);
+  }
+
+  /** "That's 10 below what we expected. Count it again?" when a line is far off. */
+  function farOff(itemId: string, session: Session): string | null {
+    const item = latest.current.areas.flatMap(a => a.items).find(i => i.id === itemId);
+    const cap = session.captures[itemId];
+    if (!item || item.expected === undefined || !cap || cap.status !== 'counted') return null;
+    const diff = cap.baseQty - item.expected;
+    if (Math.abs(diff) < 2 || item.expected <= 0 || Math.abs(diff) / item.expected < 0.25) return null;
+    const n = Math.abs(diff) >= 10 ? Math.round(Math.abs(diff)) : Math.round(Math.abs(diff) * 10) / 10;
+    return `That's ${n} ${n === 1 ? item.base.one : item.base.many} ${diff < 0 ? 'below' : 'above'} what we expected. Count it again?`;
   }
 
   function chooseAnswer(questionId: string, choice: string | null) {

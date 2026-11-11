@@ -104,6 +104,8 @@ interface ItemTemplate {
   location?: StockLocation;
   /** Only Hubs, hybrids and standalones hold it; Spokes get it made for them. */
   hubOnly?: boolean;
+  /** A new supplier code arrived with no counting unit set up yet. */
+  noCountingUnit?: boolean;
 }
 
 /** Build a StockItem from a template + per-site context. Movements are
@@ -192,6 +194,7 @@ function buildItem(
     },
     movements,
     ...(t.location ? { location: t.location } : {}),
+    ...(t.noCountingUnit ? { noCountingUnit: true, packNote: 'New BFL pack size, counting unit not set up yet' } : {}),
   };
 }
 
@@ -263,6 +266,7 @@ function pretTemplate(item: PretCatalogueItem): ItemTemplate {
     supplier: SUPPLIERS.bfl,
     location: item.area,
     hubOnly: !item.heldAtSpoke,
+    noCountingUnit: item.id === 'pret-coronation-mayo-chef-special-new-pack-size',
   };
 }
 

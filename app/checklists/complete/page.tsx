@@ -12,6 +12,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useCorrectiveActions } from '../correctiveActionsStore';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { COUNT_TASK_LABEL, useCountTasks, whenDate, whenLabel, type CountTask } from '@/components/Pret/countStore';
 import { useChecklistStore, mergeInstances } from '../templatesStore';
 import type { ChecklistInstance, CorrectiveAction, InstanceStatus, UserRole } from '../types';
 
@@ -271,8 +273,46 @@ function CorrectiveActionCard({ action, onClick }: { action: CorrectiveAction; o
   );
 }
 
+function CountTaskCard({ task, onClick }: { task: CountTask; onClick: () => void }) {
+  const overdue = task.status === 'open' && whenDate(task.dueAt).getTime() < Date.now();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: '12px', width: '100%', textAlign: 'left',
+        padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--color-border-subtle)',
+        background: '#fff', cursor: 'pointer', fontFamily: 'var(--font-primary)',
+      }}
+    >
+      <ClipboardList size={18} color="var(--color-text-secondary)" style={{ flexShrink: 0, marginTop: 2 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+          <span style={{ padding: '2px 8px', borderRadius: '100px', background: 'var(--color-bg-hover)', fontSize: '12px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+            {COUNT_TASK_LABEL[task.kind]}
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{task.title}</span>
+        </div>
+        <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>{task.why}</div>
+        <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 600, color: overdue ? '#B01038' : 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <Clock size={11} />
+          {task.status === 'done'
+            ? `Done by ${task.doneBy} ${whenLabel(task.doneAt ?? task.dueAt)}${task.found ? ` · ${task.found}` : ''}`
+            : `${overdue ? 'Overdue, was due' : 'Due'} ${whenLabel(task.dueAt)} · ${task.productIds.length} lines · from ${task.raisedBy}`}
+        </div>
+      </div>
+      <ChevronRight size={16} color="var(--color-text-muted)" style={{ flexShrink: 0, alignSelf: 'center' }} />
+    </button>
+  );
+}
+
 export default function CompleteTasksPage() {
   const router = useRouter();
+  const { activeSiteId } = useActiveSite();
+  const [countTasks] = useCountTasks();
+  const shopCounts = countTasks.filter((t) => t.siteId === activeSiteId);
+  const openCounts = shopCounts.filter((t) => t.status === 'open');
+  const doneCounts = shopCounts.filter((t) => t.status === 'done');
   const correctiveActions = useCorrectiveActions();
   const store = useChecklistStore();
   const instances = mergeInstances(store.instances);
@@ -290,11 +330,11 @@ export default function CompleteTasksPage() {
         {/* Summary strip */}
         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
           <div style={summaryCardStyle}>
-            <span style={{ fontSize: '22px', fontWeight: 800, color: 'var(--color-text-primary)' }}>{pending.length}</span>
+            <span style={{ fontSize: '22px', fontWeight: 800, color: 'var(--color-text-primary)' }}>{pending.length + openCounts.length}</span>
             <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: 500 }}>To do</span>
           </div>
           <div style={summaryCardStyle}>
-            <span style={{ fontSize: '22px', fontWeight: 800, color: '#166534' }}>{complete.length}</span>
+            <span style={{ fontSize: '22px', fontWeight: 800, color: '#166534' }}>{complete.length + doneCounts.length}</span>
             <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Done today</span>
           </div>
           <button
@@ -356,10 +396,13 @@ export default function CompleteTasksPage() {
         )}
 
         {/* Pending section */}
-        {pending.length > 0 && (
+        {pending.length + openCounts.length > 0 && (
           <div style={{ marginBottom: '24px' }}>
             <div style={sectionHeaderStyle}>To do</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {openCounts.map((t) => (
+                <CountTaskCard key={t.id} task={t} onClick={() => router.push(`/stock?tab=stocktake&task=${t.id}`)} />
+              ))}
               {pending.map((inst) => (
                 <InstanceCard
                   key={inst.id}
@@ -372,10 +415,13 @@ export default function CompleteTasksPage() {
         )}
 
         {/* Complete section */}
-        {complete.length > 0 && (
+        {complete.length + doneCounts.length > 0 && (
           <div>
             <div style={sectionHeaderStyle}>Completed today</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {doneCounts.map((t) => (
+                <CountTaskCard key={t.id} task={t} onClick={() => router.push('/stock?tab=stocktake')} />
+              ))}
               {complete.map((inst) => (
                 <InstanceCard
                   key={inst.id}

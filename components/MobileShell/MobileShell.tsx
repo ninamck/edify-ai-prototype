@@ -13,6 +13,7 @@ import MobileDashboard from './MobileDashboard';
 import type { BriefingRole, BriefingPhase } from '@/components/briefing';
 import { phaseFromHour } from '@/components/briefing';
 import type { ShellViewMode } from '@/components/ShellTopBar';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 
 type NavTab = 'receive' | 'checklists' | 'tasks' | 'waste' | 'insights';
 
@@ -20,6 +21,7 @@ const BOTTOM_NAV_HEIGHT = 64;
 
 export default function MobileShell() {
   const router = useRouter();
+  const { activeSite } = useActiveSite();
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
@@ -70,7 +72,7 @@ export default function MobileShell() {
       }}
     >
       <MobileTopBar
-        siteName="Pret Victoria Hub"
+        siteName={activeSite.name}
         onHamburgerOpen={() => setHamburgerOpen(true)}
         role={briefingRole}
         onRoleChange={setBriefingRole}
@@ -104,7 +106,7 @@ export default function MobileShell() {
       <MobileHamburgerDrawer
         open={hamburgerOpen}
         onClose={() => setHamburgerOpen(false)}
-        siteName="Pret Victoria Hub"
+        siteName={activeSite.name}
       />
 
       <MobileTasksDrawer
