@@ -19,6 +19,7 @@
  *    actual, so the card is the same dense comparison surface.
  */
 
+import { daypartHours } from '@/components/Pret/dayparts';
 import { useMemo } from 'react';
 import { Coins, ShoppingBag, Users, Info, Clock } from 'lucide-react';
 import {
@@ -713,9 +714,7 @@ function PendingLine({ label, value }: { label: string; value: string }) {
 }
 
 function phaseHours(p: Phase): string {
-  if (p === 'morning') return '06–11';
-  if (p === 'midday') return '11–15';
-  return '15–19';
+  return daypartHours(p);
 }
 
 function DeltaPill({ pct }: { pct: number }) {

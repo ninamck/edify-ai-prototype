@@ -25,6 +25,7 @@ import {
   type ActingUserId,
   type DemoVersion,
 } from './demoStore';
+import { resetPretWalkthrough, useWalkthroughMode } from '@/components/Pret/pretStore';
 
 const USER_ORDER: ActingUserId[] = ['u-manager', 'u-sam', 'u-jordan', 'u-reese'];
 
@@ -428,6 +429,8 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         </div>
       </div>
 
+      <PretWalkthroughSection />
+
       {extraSection}
 
       <div
@@ -439,6 +442,38 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         }}
       >
         Demo-only controls — not part of the product.
+      </div>
+    </div>
+  );
+}
+
+function PretWalkthroughSection() {
+  const [walkthrough, setWalkthrough] = useWalkthroughMode();
+  const [cleared, setCleared] = useState(false);
+  return (
+    <div>
+      <div style={sectionLabelStyle}>Pret walkthrough</div>
+      <div style={{ display: 'flex', gap: 4 }}>
+        <button type="button" aria-pressed={walkthrough} onClick={() => setWalkthrough(true)} style={pillOptionStyle(walkthrough)}>
+          Walkthrough
+        </button>
+        <button type="button" aria-pressed={!walkthrough} onClick={() => setWalkthrough(false)} style={pillOptionStyle(!walkthrough)}>
+          Demo shortcuts
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          resetPretWalkthrough();
+          setCleared(true);
+        }}
+        style={{ ...pillOptionStyle(false), width: '100%', marginTop: 6 }}
+      >
+        {cleared ? 'Walkthrough reset' : 'Reset walkthrough'}
+      </button>
+      <div style={{ fontSize: 10, lineHeight: 1.4, color: 'var(--color-text-muted)', marginTop: 6 }}>
+        Walkthrough hides demo-only buttons such as &quot;skip to cutoff&quot;. Reset clears forecast changes, events, routes and
+        counts made during a session.
       </div>
     </div>
   );

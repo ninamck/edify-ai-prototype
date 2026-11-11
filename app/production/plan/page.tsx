@@ -14,6 +14,7 @@ import {
 import { useProductionSite } from '@/components/Production/ProductionSiteContext';
 import { usePlanConfirm } from '@/components/Production/planConfirmStore';
 import PlanConfirmBar from '@/components/Production/PlanConfirmBar';
+import HubPlanSources from '@/components/Pret/HubPlanSources';
 // Polymorphic Plan view — when a hub-linked site (spoke / hybrid /
 // linked-standalone) is selected in the layout site picker, the Plan
 // tab swaps over to the spoke-order workflow that used to live behind
@@ -115,6 +116,8 @@ export default function ProductionPlanPage() {
       {/* Confirm-and-flow-through bar — the manager locks the day's plan
           here and it becomes the committed bake target for Run production. */}
       <PlanConfirmBar siteId={site.id} date={selectedDate} variant="plan" />
+
+      {PRET_SITES.some(s => s.hubId === site.id) && <HubPlanSources hubId={site.id} date={selectedDate} />}
 
       {/* When locked we don't dim the whole surface — the page stays fully
           readable and the filters / drill-in still work. Only the editable

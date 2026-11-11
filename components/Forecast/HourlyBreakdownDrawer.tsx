@@ -29,6 +29,7 @@
  * the forecast page stays internally consistent.
  */
 
+import { DAYPARTS } from '@/components/Pret/dayparts';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -413,9 +414,9 @@ function SkuHourBody({
           tone="accent"
         />
         <Callout
-          label="Lunch share"
+          label="Midday share"
           value={`${lunchSharePct}%`}
-          sub={`${formatCount(Math.round(lunchUnits))} units · 11:00–14:00`}
+          sub={`${formatCount(Math.round(lunchUnits))} units · ${DAYPARTS.midday.hours}`}
           tone="warn"
         />
       </div>
@@ -476,7 +477,7 @@ function SkuHourBody({
         >
           <PhaseRecap
             label="Morning"
-            hours="06–10"
+            hours={DAYPARTS.morning.hours}
             value={phaseTotals.morning}
             share={
               forecastDayScaled > 0 ? phaseTotals.morning / forecastDayScaled : 0
@@ -485,7 +486,7 @@ function SkuHourBody({
           />
           <PhaseRecap
             label="Midday"
-            hours="11–14"
+            hours={DAYPARTS.midday.hours}
             value={phaseTotals.midday}
             share={
               forecastDayScaled > 0 ? phaseTotals.midday / forecastDayScaled : 0
@@ -494,7 +495,7 @@ function SkuHourBody({
           />
           <PhaseRecap
             label="Afternoon"
-            hours="15–19"
+            hours={DAYPARTS.afternoon.hours}
             value={phaseTotals.afternoon}
             share={
               forecastDayScaled > 0

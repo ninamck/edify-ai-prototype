@@ -13,6 +13,7 @@
  * `economics.ts`.
  */
 
+import { daypartHours } from '@/components/Pret/dayparts';
 import { useMemo } from 'react';
 import { Cloud, ShoppingBag, Coins, Users, Info, Clock, Bike, CalendarDays, TrendingUp, SlidersHorizontal } from 'lucide-react';
 import type { SiteId } from '@/components/Production/fixtures';
@@ -611,9 +612,7 @@ function EdifyMark({ size, color }: { size: number; color: string }) {
 }
 
 function phaseHours(p: Phase): string {
-  if (p === 'morning') return '06\u201311';
-  if (p === 'midday') return '11\u201315';
-  return '15\u201319';
+  return daypartHours(p);
 }
 
 const subheading: React.CSSProperties = {

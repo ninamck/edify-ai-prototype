@@ -1,5 +1,8 @@
 'use client';
 
+import { DAYPARTS } from '@/components/Pret/dayparts';
+import { useWalkthroughMode } from '@/components/Pret/pretStore';
+import { useForecastAdjustments } from '@/components/Pret/forecastAdjustments';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -237,11 +240,22 @@ export default function SpokeSubmissionsPage() {
   }, [hubId]);
 
   const key = dayKey(spokeId, date);
+  const adjustments = useForecastAdjustments();
+  const forecastChanges = useMemo(
+    () => adjustments.list.filter(a => a.siteId === spokeId && a.date === date),
+    [adjustments, spokeId, date],
+  );
   useEffect(() => {
     setDayStates(prev => {
       if (prev[key]) return prev;
       const lines: Record<SkuId, number[]> = {};
+      const editable = order.status === 'draft' || order.status === 'derived';
       for (const ln of order.lines) {
+        const change = editable ? forecastChanges.find(a => a.skuId === ln.skuId) : undefined;
+        if (change) {
+          lines[ln.skuId] = splitAcrossSlots(change.value, ln.forecast?.byPhase, pColumnCount);
+          continue;
+        }
         // Hydrate each line's per-slot vector from the spoke's
         // confirmed total. We split using the forecast's AM/MID/PM
         // weights so the seeded breakdown reads as Quinn's "best
@@ -254,7 +268,7 @@ export default function SpokeSubmissionsPage() {
       }
       return { ...prev, [key]: { lines, status: order.status } };
     });
-  }, [key, order, pColumnCount]);
+  }, [key, order, pColumnCount, forecastChanges]);
 
   const dayState = dayStates[key];
 
@@ -440,6 +454,8 @@ export default function SpokeSubmissionsPage() {
     setDayStates(prev => ({ ...prev, [key]: { ...prev[key], status: 'submitted' } }));
   }
 
+  const [walkthrough] = useWalkthroughMode();
+
   function skipToCutoff() {
     setNowISO(new Date(cutoff.getTime() + 60_000).toISOString());
   }
@@ -547,6 +563,23 @@ export default function SpokeSubmissionsPage() {
               flow (SpokeDeliveryConfirmCard). The order page stays
               focused on the order itself. */}
           <StaffLockBanner reason="Spoke orders are confirmed by the Manager before cutoff." />
+
+          {forecastChanges.length > 0 && (
+            <div role="status" style={forecastChangeBanner}>
+              <strong>
+                {forecastChanges.length === 1
+                  ? 'Your forecast change is in this order'
+                  : `Your ${forecastChanges.length} forecast changes are in this order`}
+              </strong>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {forecastChanges.map(a => (
+                  <li key={a.skuId}>
+                    {a.recipeName}: Edify {a.edify}, {a.by} set {a.value} ({a.reason.toLowerCase()})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Day header — day caption + cutoff marker + submit action all
               in one bar so the "what am I doing / when is it due / send it"
@@ -656,7 +689,7 @@ export default function SpokeSubmissionsPage() {
               </button>
             ) : (status === 'draft' || status === 'derived') ? (
               <>
-                {!past && (
+                {!past && !walkthrough && (
                   <button
                     type="button"
                     onClick={skipToCutoff}
@@ -756,14 +789,16 @@ export default function SpokeSubmissionsPage() {
                   acknowledged on the hub side.
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={rewindToOpen}
-                style={demoBtn()}
-                title="Demo: jump back to before the cutoff to see the editable state again"
-              >
-                Demo: rewind
-              </button>
+              {!walkthrough && (
+                <button
+                  type="button"
+                  onClick={rewindToOpen}
+                  style={demoBtn()}
+                  title="Demo: jump back to before the cutoff to see the editable state again"
+                >
+                  Demo: rewind
+                </button>
+              )}
             </div>
           )}
 
@@ -1572,9 +1607,9 @@ function SpokeOrderRow({
                 ))}
                 {forecast.byPhase && (
                   <div style={{ marginTop: 6, display: 'flex', gap: 8, fontSize: 10 }}>
-                    <PhaseChip label="AM" value={forecast.byPhase.morning} />
-                    <PhaseChip label="MID" value={forecast.byPhase.midday} />
-                    <PhaseChip label="PM" value={forecast.byPhase.afternoon} />
+                    <PhaseChip label={`Morning ${DAYPARTS.morning.hours}`} value={forecast.byPhase.morning} />
+                    <PhaseChip label={`Midday ${DAYPARTS.midday.hours}`} value={forecast.byPhase.midday} />
+                    <PhaseChip label={`Afternoon ${DAYPARTS.afternoon.hours}`} value={forecast.byPhase.afternoon} />
                   </div>
                 )}
               </div>
@@ -1778,6 +1813,16 @@ function spokeOrderGridStyle(
     ...base,
   };
 }
+
+const forecastChangeBanner: React.CSSProperties = {
+  padding: '10px 14px',
+  borderRadius: 'var(--radius-card)',
+  border: '1px solid var(--color-border-subtle)',
+  background: '#ffffff',
+  fontSize: 12.5,
+  color: 'var(--color-text-primary)',
+  lineHeight: 1.5,
+};
 
 function demoBtn(variant: 'solid' | 'dashed' = 'solid'): React.CSSProperties {
   return {

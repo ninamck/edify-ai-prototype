@@ -1,5 +1,6 @@
 'use client';
 
+import { useWalkthroughMode } from '@/components/Pret/pretStore';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
@@ -272,6 +273,8 @@ export default function SpokeSubmissionsPage() {
     setDayStates(prev => ({ ...prev, [key]: { ...prev[key], status: 'submitted' } }));
   }
 
+  const [walkthrough] = useWalkthroughMode();
+
   function skipToCutoff() {
     setNowISO(new Date(cutoff.getTime() + 60_000).toISOString());
   }
@@ -488,7 +491,7 @@ export default function SpokeSubmissionsPage() {
               </button>
             ) : (status === 'draft' || status === 'derived') ? (
               <>
-                {!past && (
+                {!past && !walkthrough && (
                   <button
                     type="button"
                     onClick={skipToCutoff}
@@ -588,14 +591,16 @@ export default function SpokeSubmissionsPage() {
                   acknowledged on the hub side.
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={rewindToOpen}
-                style={demoBtn()}
-                title="Demo: jump back to before the cutoff to see the editable state again"
-              >
-                Demo: rewind
-              </button>
+              {!walkthrough && (
+                <button
+                  type="button"
+                  onClick={rewindToOpen}
+                  style={demoBtn()}
+                  title="Demo: jump back to before the cutoff to see the editable state again"
+                >
+                  Demo: rewind
+                </button>
+              )}
             </div>
           )}
 

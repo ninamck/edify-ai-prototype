@@ -29,6 +29,7 @@ import {
   type SiteId,
 } from '@/components/Production/fixtures';
 import AdjustmentRow from './AdjustmentRow';
+import { soldOutYesterday } from '@/components/Pret/forecastFacts';
 import type { ForecastRow } from './accuracy';
 
 const CATEGORY_ORDER: ProductionRecipe['category'][] = [
@@ -400,6 +401,7 @@ function RowGroup({
             >
               {row.recipe.name}
             </span>
+            <SoldOutBadge siteId={siteId} skuId={row.skuId} />
             <span
               style={{
                 fontSize: 11,
@@ -488,6 +490,29 @@ function RowGroup({
         </tr>
       )}
     </>
+  );
+}
+
+function SoldOutBadge({ siteId, skuId }: { siteId: SiteId; skuId: string }) {
+  const soldOut = soldOutYesterday(siteId, skuId);
+  if (!soldOut) return null;
+  return (
+    <span
+      title={`Sold out at ${soldOut.at} yesterday: made ${soldOut.made}, sold ${soldOut.sold}. Edify added ${soldOut.uplift} for real demand.`}
+      style={{
+        flexShrink: 0,
+        padding: '2px 7px',
+        borderRadius: 999,
+        background: 'var(--color-warning-light)',
+        color: 'var(--color-warning)',
+        border: '1px solid var(--color-warning-border)',
+        fontSize: 11,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      Sold out {soldOut.at} · +{soldOut.uplift}
+    </span>
   );
 }
 

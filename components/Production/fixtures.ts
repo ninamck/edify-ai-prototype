@@ -5906,12 +5906,6 @@ export function forecastFor(
     if (!hubProjected) return undefined;
     const factor = site.salesFactor ?? 0.4;
     const scale = (n: number) => Math.max(0, Math.round(n * factor));
-    const linkLabel =
-      site.type === 'STANDALONE'
-        ? 'Linked standalone'
-        : site.type === 'HYBRID' || site.type === 'HYBRID_HUB'
-          ? 'Hybrid'
-          : 'Spoke';
     return {
       ...hubProjected,
       siteId,
@@ -5923,14 +5917,7 @@ export function forecastFor(
             afternoon: scale(hubProjected.byPhase.afternoon),
           }
         : undefined,
-      signals: [
-        ...hubProjected.signals,
-        {
-          signal: 'sales-history',
-          weight: 1,
-          note: `${linkLabel} factor ${factor.toFixed(2)} × ${getSite(site.hubId!)?.name ?? 'hub'} forecast`,
-        },
-      ],
+      signals: hubProjected.signals,
       status: 'draft',
     };
   }

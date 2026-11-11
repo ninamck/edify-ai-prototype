@@ -24,6 +24,7 @@ import {
   Boxes,
   Sparkles,
   Users,
+  Building2,
 } from 'lucide-react';
 
 import NavGroup from './NavGroup';
@@ -377,6 +378,18 @@ export default function Sidebar() {
             onClick={() => router.push('/activity')}
           />
         </NavGroup>
+
+        {!isSpoke && (
+          <NavGroup title="Support Centre" compact={compact}>
+            <NavItem
+              label="Support Centre"
+              icon={Building2}
+              compact={compact}
+              active={is('/support-centre')}
+              onClick={() => router.push('/support-centre/routes')}
+            />
+          </NavGroup>
+        )}
 
         {/* SETUP — full set for both personas (per the demo brief). */}
         <NavGroup title="SETUP" compact={compact}>

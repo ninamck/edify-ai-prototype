@@ -18,16 +18,21 @@
  *                      the narrative compresses too far. Ingredients
  *                      first, then per-spoke allocations.
  *
- * Mutation policy follows the plan's recommendation: this is a pending
- * change only — committing to /prod-2/production/amounts is deferred
- * to v2. Today the surface narrates the effect so the demo can
- * communicate "Quinn would do this" without requiring cross-page
- * plumbing.
+ * A change only counts once the manager picks a reason and saves it.
+ * Saving keeps Edify's figure beside theirs and sends the change to the
+ * Spoke's order for the Hub and to the Hub's plan.
  */
 
-import { useMemo } from 'react';
-import { Minus, Plus, RotateCcw, ArrowRight, HelpCircle } from 'lucide-react';
-import { dayOfWeek, type SiteId } from '@/components/Production/fixtures';
+import { useMemo, useState } from 'react';
+import { Minus, Plus, RotateCcw, ArrowRight, HelpCircle, Check } from 'lucide-react';
+import { DEMO_TODAY, dayOfWeek, type SiteId } from '@/components/Production/fixtures';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { personFor } from '@/components/Pret/people';
+import {
+  FORECAST_REASONS,
+  formatAdjustedAt,
+  useForecastAdjustments,
+} from '@/components/Pret/forecastAdjustments';
 import { computeDownstreamImpact } from './downstream';
 import type { ForecastRow } from './accuracy';
 
@@ -55,6 +60,37 @@ export default function AdjustmentRow({
 }: Props) {
   const delta = currentValue - baseValue;
   const hasDelta = delta !== 0;
+  const adjustments = useForecastAdjustments();
+  const saved = adjustments.find(siteId, row.skuId, date);
+  const savedHere = !!saved && saved.value === currentValue;
+  const { activeSiteId } = useActiveSite();
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+
+  function save() {
+    if (!reason) return;
+    const person = personFor(activeSiteId);
+    adjustments.save({
+      siteId,
+      skuId: row.skuId,
+      recipeName: row.recipe.name,
+      date,
+      edify: baseValue,
+      value: currentValue,
+      reason,
+      note: note.trim() || undefined,
+      by: person.name,
+      role: person.role,
+      at: `${DEMO_TODAY}T${new Date().toISOString().slice(11, 19)}Z`,
+    });
+    setReason(null);
+    setNote('');
+  }
+
+  function undo() {
+    adjustments.remove(siteId, row.skuId, date);
+    onOverride(null);
+  }
 
   const impact = useMemo(
     () => computeDownstreamImpact(siteId, row.skuId, delta),
@@ -122,12 +158,12 @@ export default function AdjustmentRow({
         {hasDelta && (
           <button
             type="button"
-            onClick={() => onOverride(null)}
+            onClick={undo}
             style={resetBtn}
             title="Reset this day's forecast to the baseline."
           >
             <RotateCcw size={12} />
-            Reset to {baseValue}
+            Back to Edify&apos;s {baseValue}
           </button>
         )}
         <button
@@ -196,20 +232,52 @@ export default function AdjustmentRow({
         </div>
       )}
 
-      {/* Pending-change footer — explicit "not yet committed" framing. */}
-      {hasDelta && (
-        <p
-          style={{
-            margin: 0,
-            fontSize: 11,
-            color: 'var(--color-text-muted)',
-            lineHeight: 1.5,
-          }}
-        >
-          Pending — sits on this page only. To commit, the manager confirms on{' '}
-          <span style={{ fontWeight: 600 }}>Plan production</span>; this preview is the cascade
-          that would flow downstream.
+      {savedHere && saved && (
+        <p style={savedLine} role="status">
+          <Check size={13} aria-hidden />
+          <span>
+            Edify {saved.edify} · {saved.by} changed it to {saved.value} ·{' '}
+            <strong>{saved.reason}</strong>
+            {saved.note ? ` (${saved.note})` : ''} · {formatAdjustedAt(saved.at)}. Sent to the order for the Hub and the
+            Hub&apos;s plan.
+          </span>
         </p>
+      )}
+
+      {hasDelta && !savedHere && (
+        <fieldset style={reasonBox}>
+          <legend style={reasonLegend}>Why are you changing Edify&apos;s {baseValue} to {currentValue}?</legend>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {FORECAST_REASONS.map(r => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={reason === r}
+                onClick={() => setReason(r)}
+                style={reasonChip(reason === r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 220 }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Note</span>
+              <input
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder="Optional, e.g. which event"
+                style={noteInput}
+              />
+            </label>
+            <button type="button" onClick={save} disabled={!reason} style={saveBtn(!!reason)}>
+              Save change
+            </button>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
+            Edify keeps its {baseValue} beside yours, so the Result tab can show whether the change helped.
+          </p>
+        </fieldset>
       )}
     </div>
   );
@@ -345,6 +413,71 @@ const resetBtn: React.CSSProperties = {
   cursor: 'pointer',
   fontFamily: 'var(--font-primary)',
 };
+
+const savedLine: React.CSSProperties = {
+  margin: 0,
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 6,
+  fontSize: 12.5,
+  lineHeight: 1.5,
+  color: 'var(--color-success)',
+};
+
+const reasonBox: React.CSSProperties = {
+  margin: 0,
+  padding: '12px 14px',
+  border: '1px solid var(--color-border)',
+  borderRadius: 10,
+  background: '#ffffff',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+};
+
+const reasonLegend: React.CSSProperties = {
+  padding: '0 4px',
+  fontSize: 13,
+  fontWeight: 700,
+  color: 'var(--color-text-primary)',
+};
+
+function reasonChip(active: boolean): React.CSSProperties {
+  return {
+    padding: '6px 12px',
+    borderRadius: 999,
+    border: `1px solid ${active ? 'var(--color-accent-active)' : 'var(--color-border)'}`,
+    background: active ? 'var(--color-accent-active)' : '#ffffff',
+    color: active ? '#ffffff' : 'var(--color-text-primary)',
+    fontSize: 12.5,
+    fontWeight: 600,
+    cursor: 'pointer',
+    fontFamily: 'var(--font-primary)',
+  };
+}
+
+const noteInput: React.CSSProperties = {
+  flex: 1,
+  padding: '7px 10px',
+  border: '1px solid var(--color-border)',
+  borderRadius: 8,
+  fontSize: 13,
+  fontFamily: 'var(--font-primary)',
+};
+
+function saveBtn(enabled: boolean): React.CSSProperties {
+  return {
+    padding: '8px 16px',
+    borderRadius: 8,
+    border: 'none',
+    background: enabled ? 'var(--color-accent-active)' : 'var(--color-bg-hover)',
+    color: enabled ? '#ffffff' : 'var(--color-text-muted)',
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: enabled ? 'pointer' : 'not-allowed',
+    fontFamily: 'var(--font-primary)',
+  };
+}
 
 const whyBtn: React.CSSProperties = {
   display: 'inline-flex',

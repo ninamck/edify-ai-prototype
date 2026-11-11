@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductRoutes } from '@/components/Pret/productRoutes';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Filter, Inbox, Clock, AlertCircle, AlertTriangle, Package, PackagePlus, Sparkles, UtensilsCrossed } from 'lucide-react';
 import {
@@ -385,11 +386,18 @@ export default function RecipeFirstGrid({ siteId, date, surface = 'today', locke
     itemVariableProduction: boolean;
   };
 
+  const { madeButDirect } = useProductRoutes();
+  const directRecipeIds = useMemo(
+    () => new Set(madeButDirect(siteId, date).map(p => p.id)),
+    [madeButDirect, siteId, date],
+  );
+
   const rows: Row[] = useMemo(() => {
     const out: Row[] = [];
     const seenSku = new Set<SkuId>();
 
     for (const line of lines) {
+      if (directRecipeIds.has(line.item.recipeId)) continue;
       // Hubs only do scheduled run + variable production for their spokes —
       // they don't bake hot-prod / increment items (those are floor-side
       // refresh recipes that only make sense at a site that serves
@@ -430,7 +438,7 @@ export default function RecipeFirstGrid({ siteId, date, surface = 'today', locke
     }
 
     return out;
-  }, [lines, isHub, receivesFromHub, site.hubId]);
+  }, [lines, isHub, receivesFromHub, site.hubId, directRecipeIds]);
 
   const [focusedItemId, setFocusedItemId] = useState<ProductionItemId | null>(null);
   const [expandedHotProdId, setExpandedHotProdId] = useState<ProductionItemId | null>(null);

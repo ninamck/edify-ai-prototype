@@ -38,12 +38,15 @@ import ForecastTrendChart from '@/components/Forecast/ForecastTrendChart';
 import HourlyBreakdownDrawer from '@/components/Forecast/HourlyBreakdownDrawer';
 import { multiplierFor, type TotalMultipliers } from '@/components/Forecast/TotalEditor';
 import { buildForecastRows, type ForecastRow } from '@/components/Forecast/accuracy';
+import { adjustmentKey, useForecastAdjustments } from '@/components/Pret/forecastAdjustments';
+import ResultByProduct from '@/components/Pret/ResultByProduct';
+import WeeksView from '@/components/Pret/WeeksView';
 
 const HORIZON_DAYS = 5;
 const BACKTEST_WINDOW_DAYS = 7;
 
 type Selection = { skuId: string; date: string };
-type Scope = 'forecast' | 'result';
+type Scope = 'forecast' | 'result' | 'weeks';
 
 // Quick-pill offsets for each scope. Anything outside this set opens
 // through the date picker pill and is rendered with the date itself
@@ -106,7 +109,15 @@ export default function ForecastPage() {
     [siteId, horizonDates, drillOpen],
   );
 
-  const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const [pendingOverrides, setOverrides] = useState<Record<string, number>>({});
+  // Saved changes come back as overrides so the grid shows them on return;
+  // anything still being typed sits on top until it's saved.
+  const adjustments = useForecastAdjustments();
+  const overrides = useMemo(() => {
+    const saved: Record<string, number> = {};
+    for (const a of adjustments.forSite(siteId)) saved[adjustmentKey(a.skuId, a.date)] = a.value;
+    return { ...saved, ...pendingOverrides };
+  }, [adjustments, siteId, pendingOverrides]);
   // Per-date total multipliers. The KPI tiles on either hero card let
   // the operator nudge the whole-day forecast at the headline level;
   // the same multiplier cascades into HorizonGrid so SKU rows reflect
@@ -193,17 +204,24 @@ export default function ForecastPage() {
           options={[
             { id: 'forecast', label: 'Forecast' },
             { id: 'result', label: 'Result' },
+            { id: 'weeks', label: '13 weeks' },
           ]}
           value={scope}
           onChange={v => setScope(v as Scope)}
         />
-        <DayPickerRow
-          scope={scope}
-          offset={activeOffset}
-          activeDate={activeDate}
-          onSelectOffset={setActiveOffset}
-        />
+        {scope !== 'weeks' && (
+          <DayPickerRow
+            scope={scope}
+            offset={activeOffset}
+            activeDate={activeDate}
+            onSelectOffset={setActiveOffset}
+          />
+        )}
       </div>
+
+      {scope === 'weeks' && <WeeksView siteId={siteId} />}
+      {scope !== 'weeks' && (
+      <>
 
       {/* Hero card */}
       {scope === 'forecast' ? (
@@ -234,6 +252,8 @@ export default function ForecastPage() {
         pastDays={7}
         futureDays={scope === 'forecast' ? 3 : 0}
       />
+
+      {scope === 'result' && <ResultByProduct siteId={siteId} date={activeDate} />}
 
       {/* Item drill-down — collapsed by default */}
       <section
@@ -318,6 +338,8 @@ export default function ForecastPage() {
           </div>
         )}
       </section>
+      </>
+      )}
 
       <WhyPanel
         siteId={siteId}
@@ -332,7 +354,7 @@ export default function ForecastPage() {
         date={activeDate}
         dateLabel={activeDateLabel}
         multiplier={activeMultiplier}
-        mode={scope}
+        mode={scope === 'weeks' ? 'forecast' : scope}
         onClose={handleCloseHourly}
       />
     </div>
