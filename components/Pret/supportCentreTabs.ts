@@ -6,4 +6,6 @@ export const SUPPORT_CENTRE_TABS: AreaRouteTab[] = [
   { id: 'count-plan', label: 'Count plan', href: '/support-centre/count-plan' },
   { id: 'counts', label: 'Count tracker', href: '/support-centre/counts' },
   { id: 'units', label: 'Units', href: '/support-centre/units' },
+  { id: 'cash', label: 'Cash', href: '/support-centre/cash' },
+  { id: 'cash-rules', label: 'Cash rules', href: '/support-centre/cash-rules' },
 ];

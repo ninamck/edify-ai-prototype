@@ -243,3 +243,18 @@ input[type='number'] {
 .vm-scrolled .vm .vm-pin::after {
   opacity: 1;
 }
+
+/* Cash history print: drop the app chrome and let the page run past one screen. */
+@media print {
+  body:has(.cash-print-root) aside,
+  body:has(.cash-print-root) header,
+  body:has(.cash-print-root) nav,
+  .no-print {
+    display: none !important;
+  }
+  body:has(.cash-print-root) div {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

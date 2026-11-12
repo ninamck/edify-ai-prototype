@@ -473,7 +473,7 @@ function PretWalkthroughSection() {
       </button>
       <div style={{ fontSize: 10, lineHeight: 1.4, color: 'var(--color-text-muted)', marginTop: 6 }}>
         Walkthrough hides demo-only buttons such as &quot;skip to cutoff&quot;. Reset clears forecast changes, events, routes,
-        orders, counts and unit edits made during a session.
+        orders, counts, unit edits and cash (counts, closes, collections, rules) made during a session.
       </div>
     </div>
   );

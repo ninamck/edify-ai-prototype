@@ -15,6 +15,9 @@ const BY_PERSONA: Record<string, PretPerson> = {
 
 export const SUPPORT_CENTRE: PretPerson = BY_PERSONA['all-sites'];
 
+/** Support Centre cash office: sets cash rules and follows up on cash across the estate. */
+export const CASH_OFFICE: PretPerson = { name: 'Ruth Adeyemi', role: 'Support Centre cash office' };
+
 /** Team member who counts on a phone at the Spoke. */
 export const TEAM_MEMBER: PretPerson = { name: 'Ade Okoro', role: 'Team member' };
 
