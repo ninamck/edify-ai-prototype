@@ -7,9 +7,10 @@
   --color-bg-surface:      #FFFFFF;
   --color-bg-hover:        #F5F4F2;
 
-  /* BORDERS */
-  --color-border:          #D9D7D4;
-  --color-border-subtle:   #E8E6E3;
+  /* BORDERS — --color-border outlines fields, dropdowns and outline buttons,
+     so it must stay at 3:1 on white (WCAG 1.4.11). */
+  --color-border:          #948A80;
+  --color-border-subtle:   #D4CFC9;
 
   /* TEXT */
   --color-text-primary:    #001C35;
