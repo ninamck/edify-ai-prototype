@@ -85,11 +85,11 @@ function UnitsTable() {
           <h2 id="pack-changes" style={{ ...ui.h2, color: 'var(--color-warning)' }}>
             {pending.length} BFL pack {pending.length === 1 ? 'change needs' : 'changes need'} checking
           </h2>
-          <ul style={ui.list}>
+          <ul className="row-list" style={ui.rowList}>
             {pending.map((c) => {
               const p = PRET_CATALOGUE.find((x) => x.id === c.productId);
               return (
-                <li key={c.productId} style={{ ...ui.listRow, background: '#fff', alignItems: 'flex-start' }}>
+                <li key={c.productId} style={{ ...ui.listRow, alignItems: 'flex-start', borderColor: 'var(--color-warning-border)' }}>
                   <div>
                     <div style={{ fontWeight: 700 }}>{p?.name ?? c.newCode}</div>
                     <div style={{ fontSize: 13, marginTop: 2 }}>

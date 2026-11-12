@@ -34,14 +34,14 @@ export const card: CSSProperties = {
 };
 
 export const list: CSSProperties = { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 };
+/** Pair with className="row-list" so rows get dividers between them, not boxes. */
+export const rowList: CSSProperties = { ...list, gap: 0 };
 export const listRow: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 12,
   justifyContent: 'space-between',
-  padding: '8px 10px',
-  border: '1px solid var(--color-border-subtle)',
-  borderRadius: 8,
+  padding: '10px 0',
   fontSize: 13,
   color: 'var(--color-text-primary)',
 };

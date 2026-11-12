@@ -203,7 +203,7 @@ function CashOverview() {
           Each alert comes from a fixed rule, listed with it. Edify flags the pattern; it doesn&apos;t judge intent. Pret&apos;s cash office decides whether to investigate.
         </p>
         {allAlerts.length === 0 ? <p style={ui.muted}>No alerts this week.</p> : (
-          <ul style={ui.list}>
+          <ul className="row-list" style={ui.rowList}>
             {allAlerts.map(a => (
               <li key={a.id} style={{ ...ui.listRow, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 360px' }}>
@@ -273,7 +273,7 @@ function ShopDay({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h3 style={{ ...ui.h2, fontSize: 14 }}>Cash tasks</h3>
-          <ul style={ui.list}>
+          <ul className="row-list" style={ui.rowList}>
             {tasks.map(t => (
               <li key={t.id} style={ui.listRow}>
                 <span>
@@ -320,7 +320,7 @@ function ShopDay({
           )}
           <h3 style={{ ...ui.h2, fontSize: 14, marginTop: 8 }}>Bags in the safe</h3>
           {exposure.bags.length === 0 ? <p style={ui.muted}>None.</p> : (
-            <ul style={ui.list}>
+            <ul className="row-list" style={ui.rowList}>
               {exposure.bags.map(b => (
                 <li key={b.bagNo} style={ui.listRow}>
                   <span>{b.shownBagNo} {b.kind === 'charity' ? '(charity)' : ''} <span style={ui.muted}>banked {dayPhrase(b.day, now)}</span></span>

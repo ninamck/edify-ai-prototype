@@ -115,7 +115,7 @@ export default function CountTrackerPage() {
           {selected.tasks.length === 0 ? (
             <p style={ui.muted}>Nothing asked of this shop yet.</p>
           ) : (
-            <ul style={ui.list}>
+            <ul className="row-list" style={ui.rowList}>
               {selected.tasks.map((t) => {
                 const st = state(t);
                 return (

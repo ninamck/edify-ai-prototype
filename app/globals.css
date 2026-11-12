@@ -245,6 +245,11 @@ input[type='number'] {
   opacity: 1;
 }
 
+/* Rows inside a card: a divider between rows, never a box around each one. */
+.row-list > li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
 /* Cash history print: drop the app chrome and let the page run past one screen. */
 @media print {
   body:has(.cash-print-root) aside,

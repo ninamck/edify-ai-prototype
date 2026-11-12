@@ -121,7 +121,7 @@ export default function CashChangePage() {
         {orders.length === 0 ? (
           <p style={ui.muted}>No change ordered yet.</p>
         ) : (
-          <ul style={ui.list}>
+          <ul className="row-list" style={ui.rowList}>
             {orders.map(o => {
               const value = orderValue(o);
               const arrived = dayOf(o.deliverOn, now) < 0;

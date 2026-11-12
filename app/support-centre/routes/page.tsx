@@ -64,7 +64,7 @@ export default function ProductRoutesPage() {
           <h2 id="coming-up" style={ui.h2}>
             Coming up
           </h2>
-          <ul style={ui.list}>
+          <ul className="row-list" style={ui.rowList}>
             {scheduled.map(r => (
               <li key={`${r.productId}|${r.siteId}|${r.from}`} style={ui.listRow}>
                 <span>

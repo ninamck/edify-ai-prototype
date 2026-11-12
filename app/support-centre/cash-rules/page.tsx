@@ -138,7 +138,7 @@ export default function CashRulesPage() {
           {scheduled.length > 0 && (
             <div>
               <span style={ui.fieldLabel}>Coming up</span>
-              <ul style={{ ...ui.list, marginTop: 6 }}>
+              <ul className="row-list" style={{ ...ui.rowList, marginTop: 6 }}>
                 {scheduled.map(c => (
                   <li key={c.id} style={ui.listRow}>
                     <span>{scopeLabel(c.scope)}: {RULE_LABEL[c.field]} to {ruleValueLabel(c.field, c.value)}</span>

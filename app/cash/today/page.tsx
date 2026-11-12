@@ -121,7 +121,7 @@ function CashToday() {
             {open.length ? `${open.length} to do${overdue.length ? `, ${overdue.length} overdue` : ''}` : 'All done'}
           </span>
         </div>
-        <ul style={ui.list}>
+        <ul className="row-list" style={ui.rowList}>
           {tasks.map(t => (
             <li key={t.id} style={{ ...ui.listRow, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 320px' }}>
