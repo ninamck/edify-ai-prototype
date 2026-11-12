@@ -24,7 +24,7 @@ export default function SupportCentreLayout({ children }: { children: React.Reac
         {!isMobile && <Sidebar />}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
           <AreaTopBar title="Support Centre" tabs={SUPPORT_CENTRE_TABS} backTo="/" />
-          <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>{children}</div>
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto', position: 'relative' }}>{children}</div>
         </div>
       </div>
     </ProductionSiteProvider>
