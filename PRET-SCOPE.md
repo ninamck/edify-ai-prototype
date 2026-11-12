@@ -76,7 +76,7 @@ Notes:
 
 Switch to All sites and open **Support Centre**.
 
-1. **Product routes** (Settings → Product routes, `/support-centre/settings/routes`): for each product and shop, choose Hub makes it, Spoke makes it, Spoke orders direct, or Reporting only, from a date.
+1. **Product routes** (**Settings**, `/support-centre/settings`, under Products and supply): read which Hub supplies each shop and which products are set differently. **Look up a product** shows its route at every shop. To change one, ask Edify, for example "King's Cross orders spinach & feta rolls direct from Monday". The Command Centre shows which shops change and what happens to the Hub plan, and nothing changes until Leah confirms.
 2. **Events and closures** (`/forecast/events`, a tab beside the forecast): add an event or closure for a shop or postcode and dates. It appears by name in that shop's "Why this number?".
 
 Decisions on the walk:
@@ -164,12 +164,13 @@ Notes:
 
 ### Workflow 3.1: Leah sets the count plan and sends a one-off count
 
-As All sites, open **Support Centre → Settings → Count plan** (`/support-centre/settings/count-plan`). The one-off count in step 4 is on the **Count tracker** (`/support-centre/counts`), because it's an action, not a rule.
+As All sites, open **Support Centre → Settings** (`/support-centre/settings`). The Counting section is read-only.
 
-1. **Monthly full count**: last Sunday of the month, 36 hours to finish. The page states this month's start and sign-off times.
-2. **Key lines**: 9 products, counted every day or once a week on a set day. Add or remove lines here. Each shop on the plan gets "Today's key lines" on its To do every morning.
-3. **Shops**: which of the 4 shops follow the plan.
-4. **Send a one-off count**: choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's To do.
+1. **Full count**: last Sunday of the month, 36 hours to finish, with this month's date.
+2. **Key lines**: 9 products, counted every day or once a week on a set day. Each shop on the plan gets "Today's key lines" on its To do every morning.
+3. **Shops on the plan**: which of the 4 shops follow it.
+4. **Change the plan by asking Edify**, for example "Add coconut milk to the daily key lines" or "Move the full count to the last day of the month". The Command Centre shows each shop's before and after, and Leah confirms.
+5. **Send a one-off count** from the **Count tracker** (`/support-centre/counts`): choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's To do.
 
 Decisions on the walk:
 
@@ -336,11 +337,11 @@ Notes:
 
 ### Workflow 4.6: Ruth changes a cash rule
 
-As All sites, open **Settings → Cash rules** (`/support-centre/settings/cash-rules`).
+As All sites, open **Settings** (`/support-centre/settings`) and find the Cash section.
 
-1. Pick Airport, Station or High street shops, or one shop. The table shows today's rules: floats, safe limit, spot checks a day, flag and reason thresholds, second person on or off, closing with tasks missing, collection days, the outer bag limit and tenders. A shop's own rule shows "This shop only".
-2. Change a rule, choose the date it starts and say why. **Coming up** lists changes not yet live, such as the airport reason threshold moving to £25 in five days.
-3. **Change log** keeps every change: when, who, which shops, the new value, from when, and why.
+1. The table shows every rule for airport, station and high street shops side by side, any shop set differently, and what's coming up, such as the airport reason threshold moving to £25 in five days.
+2. Ask Edify, for example "Airport shops do 4 spot checks a day from Monday". The Command Centre shows each affected shop's before and after. If a shop has its own value for that rule, it keeps it unless Ruth ticks "Change it too".
+3. Ruth adds why (it goes in the log) and confirms. The change shows in Coming up straight away.
 
 Decisions on the walk:
 
