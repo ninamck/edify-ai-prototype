@@ -45,11 +45,45 @@ Sheet: Pret_Edify_Requirements_1_1_Edify_draft_response, Work Packages tab. The 
 | INV-018, CNT-008 | Units table: BFL pack, count unit, recipe unit for all 357 products | Add the owner once Natalia confirms |
 | ORD-012, ORD-022 | Pack change flagged with its effect; "Use the new pack" | Confirm on walk: Support Centre accepts, or applies on the date |
 
+### Cash management (CAS rows)
+
+All P0 Must for the UK trial, except CAS-020 (P1 Should, after the trial).
+
+| Req ID | Shown in prototype | Proposed change |
+| --- | --- | --- |
+| CAS-001 | Today's task list from the shop's rota; any number of extra handovers, spot checks and skims | None |
+| CAS-002 | Counts record counted by and checked by; till logins shown but never used for accountability | Note that shared tills are the default |
+| CAS-003 | Expected, counted and variance on every till and safe count, with how far behind the till data is | None |
+| CAS-004 | Second person required when the rule is on; the counter can't also check | Confirm on walk: every count, or safe and banking only |
+| CAS-005 | One count screen for cash-outs, skims and spot checks, by note and coin; skims and cash-outs change the till's expected cash | None |
+| CAS-006 | Sterling, Euro, US dollar and voucher tabs where the shop takes them, each with its own variance | Add the tenders once Natalia confirms per market |
+| CAS-007 | Safe float by note and coin with live variance against the agreed float and tolerance | None |
+| CAS-008 | One inner bag for all tills, prefilled; split into a second bag; bag number and value corrections kept | Add "one bag for all tills" from the 10 Nov call |
+| CAS-009 | Charity value, slip and bag on the close screen; corrections kept | Add the Finance report once its format is known |
+| CAS-010 | Tick inner bags, outer bag number, collector, handed over and witnessed by; past collections listed | None |
+| CAS-011 | Collection days, outer bag limit and instructions set by the Support Centre; over-limit collections blocked | Confirm the collection company and limits |
+| CAS-012 | Not built | Mark "Not required: Pret doesn't use petty cash (10 Nov call)" |
+| CAS-013 | Required and overdue tasks; closing blocked or allowed with a reason, set per shop type or shop | Confirm on walk which shops block |
+| CAS-014 | Till activity: drawer opens without a sale, voids, refunds, staff and customer discounts, Joy of Pret, skims, cash-outs; filter by till, type and time | Confirm how Joy of Pret shows on the till |
+| CAS-015 | Corrections keep original, new value, who, when, reason, and an approver for money; nothing deleted | None |
+| CAS-016 | Counts save while till data is late, marked "waiting for till data", and reconcile when it arrives | Add the real lag once the till feed is known |
+| CAS-017 | Bankings, collections, variances and safe counts by day or week, export and print; shops see their own | None |
+| CAS-018 | Estate view: safe against limit, bags and oldest, overdue counts, handovers, till data, large variances; filter, drill into a shop's day, ask for a recount, book an extra collection | None |
+| CAS-019 | Rules by shop type or shop, from a date, with a change log | Confirm the grouping (shop type, market or franchise) |
+| CAS-020 | Four alert rules, each shown with the rule that raised it; Pret investigates | Keep as P1; state "rule-based, not analytical" in the response |
+
+Proposed additions, from the 2024 RFI Musts the sheet doesn't cover:
+
+| RFI ref | What it is | Shown in prototype | Proposed change |
+| --- | --- | --- | --- |
+| CM035 | Order small change | Order change screen, arriving with the next collection | Add as a new CAS row, P0 Must |
+| CM053, CM054 | Live and past till transactions | Till activity, today live and the last 14 days | Fold into CAS-014 wording, or add as a new row |
+
 ## Part 2: Engineering handover outline
 
 An outline for Nina to approve before it's written in full. It carries the business logic. How to build it is for Gio, Dave and the engineers to decide.
 
-1. **Who uses it and when.** Priya at the Spoke, Tom at the Hub, Ade counting on a phone, Leah in Support Centre. What each does in a normal day.
+1. **Who uses it and when.** Priya at the Spoke, Tom at the Hub, Ade counting on a phone, Leah in Support Centre, Marta and Jo running cash at their shops, Ruth in the Support Centre cash office. What each does in a normal day.
 2. **Forecast adjustments.**
    - A change keeps Edify's figure, the manager's figure, the reason, who and when.
    - A saved change flows to the Spoke order and the Hub plan.
@@ -73,5 +107,16 @@ An outline for Nina to approve before it's written in full. It carries the busin
    - Uncounted lines are never recorded as zero.
 9. **What the shop and Support Centre see after a count.** Top variances by value, the tracker, and monthly full count sign-off.
 10. **Units table.** One record per product: supplier pack, count unit, recipe unit and cost. Counting, ordering and recipe costs read from it. A pack change under a new code flags every affected product.
-11. **Decisions from the walks.** Filled in after each segment.
-12. **Open questions with owners.** Carried over from `PRET-SCOPE.md`.
+11. **Cash.**
+   - Tills are shared. Every count records who counted and who checked; the till login is never used for accountability.
+   - Expected till cash = float + cash sales from the till data − skims − cash-outs. The safe float count compares against the agreed float.
+   - Till data can run late. A count always saves; until the data reaches the count's time, the variance is marked "waiting for till data", then reconciles.
+   - Tolerance: over the flag amount shows as flagged; over the reason amount needs a written reason before saving.
+   - The day's tasks come from rules: safe float count at open, N spot checks spread through the day, a handover count per shift change on the rota, a cash-out per till, close the day, and the collection on collection days. Closing with tasks open is blocked or allowed with a reason, per rule.
+   - Banking prefills one inner bag: cash-outs above the floats plus skims. Charity goes in its own bag with its own slip, on the same screen.
+   - Collections take ticked inner bags in one outer bag, never over the outer bag limit, with collector, handed over by and witness.
+   - Corrections keep the original, the new value, who, when and why; money corrections need an approver. Nothing is deleted.
+   - Rules (floats, safe limit, spot checks, tolerances, second person, closing rule, collection days, outer bag limit, tenders) are set by shop type or shop, from a date, and logged.
+   - Alerts come from fixed, named rules. Edify flags; Pret investigates.
+12. **Decisions from the walks.** Filled in after each segment.
+13. **Open questions with owners.** Carried over from `PRET-SCOPE.md`.

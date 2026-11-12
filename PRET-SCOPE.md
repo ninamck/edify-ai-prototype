@@ -1,6 +1,6 @@
 # Pret prep: walkthrough guide
 
-This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities: production forecast, suggested order, and counting with sensible units. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
+This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities (production forecast, suggested order, and counting with sensible units) plus cash management. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
 
 Each segment below is a set of workflows to walk as the person doing the job. The decision and note slots are empty on purpose. They get filled in when Nina walks each segment live, and those notes become the spreadsheet update and the engineering handover (see `PRET-CONSOLIDATE.md`).
 
@@ -18,11 +18,11 @@ Switch person with the shop switcher at the top left. Everything you change (for
 | Pret Islington | Jo Evans | Shop manager |
 | All sites | Leah Morgan | Support Centre supply chain |
 
-Ade Okoro is the team member counting on a phone at King's Cross.
+Ade Okoro is the team member counting on a phone at King's Cross. On the cash screens, All sites plays Ruth Adeyemi from the Support Centre cash office.
 
 Before each walk, open the demo controls panel (bottom of the left sidebar), check that **Walkthrough** is on (it hides demo shortcuts like "skip to cutoff") and press **Reset walkthrough**.
 
-Timing matters. Count tasks are due at 10:00 and 11:00 today, and order cut-offs count down from the real clock, so a morning walk shows "Due" and "Closes in 3h". After 11:00 the counts show as overdue, which is also worth seeing.
+Timing matters. Count tasks are due at 10:00 and 11:00 today, and order cut-offs count down from the real clock, so a morning walk shows "Due" and "Closes in 3h". After 11:00 the counts show as overdue, which is also worth seeing. Cash runs on the real clock too: walk it between about 10:45 and 12:00 to see King's Cross waiting on late till data, Islington's missed spot check and Heathrow's drawer-open alert all at once.
 
 ## Segment 1: Production forecast
 
@@ -232,6 +232,148 @@ Notes:
 | Which tasks beyond counts does Support Centre want to push? | Natalia | Working group |
 | Converted total before confirming in voice, or is review enough? | Nina, after the walk | Before handover |
 
+## Segment 4: Cash
+
+**What Pret wants:** Natalia's words: "I've got this many tills. This is my takings for the day. I need to count it with X, Y and Z people so I have visibility of who's actually opened the till, what my Joy of Pret was, what my wastage was, and I can just close the day and do my banking." Tills are shared, so accountability sits on who counted and who checked, not on a till login. Auditors like Fourth's controls and ops find them heavy; the job is a balance both accept.
+
+`PRET-CASH-PRIMER.md` explains the terms (float, skim, spot check, handover, inner and outer bags) in plain English. Read it first.
+
+The four shops tell different stories:
+
+| Shop | Tills | What's going on |
+| --- | --- | --- |
+| King's Cross (station) | 3 | Till data runs 47 minutes late, so counts save now and reconcile later |
+| Heathrow T5 (airport) | 5 | Euro, US dollar and vouchers; four handovers on the rota; a missed collection left bags in the safe for 3 days; 6 drawer opens without a sale at Till 3 this morning |
+| Pret Victoria Hub (high street) | 4 | A £27.40 short day last week, with the shop's reason |
+| Islington (high street) | 2 | Missed yesterday's second spot check and today's first; refunds spiked yesterday |
+
+### Workflow 4.1: Priya runs her cash day
+
+As Pret King's Cross, open **Cash** in the sidebar (`/cash/today`).
+
+1. The top strip shows cash in the safe against its £3,500 limit, the bags waiting and the next collection day, and how far behind the till data is (47 minutes).
+2. **Today's cash tasks** lists everything in order: safe float count (done 05:45 by Priya and Ade), spot checks 1 and 2, the 13:30 handover, a cash-out per till, and close the day. Each one is Done, Due now, Overdue or Later.
+3. Before about 11:05, the 10:30 spot check on Till 2 shows its variance "so far, waiting for till data". The variance settles once the data catches up.
+4. Press **Count now** on spot check 2. Pick a till, enter notes and coins, and watch counted, expected and variance update. Save without choosing who checked: it's blocked ("Station shops need a second person on every count"). The checker list never offers the person who counted.
+5. Try **Add a handover count** and **Skim a till**. Any number of handovers can be added on top of the rota.
+6. On **Counts so far today**, press **Correct** on a count. Enter a new value, a reason and an approver. The original stays, struck through, with who changed it and why.
+
+Decisions on the walk:
+
+- Should the count screen show the expected figure while counting, or only after the count is entered? Auditors often prefer a blind count; managers find it slower. It shows throughout now.
+- Is a second person on every count right, or only on safe counts and banking?
+- Spot checks are spread evenly through the day. Should Pret set the times, or leave them to the manager?
+
+Notes:
+
+### Workflow 4.2: Priya closes the day and banks
+
+Still as King's Cross. Open **Close the day** from the task list (`/cash/close`).
+
+1. Before the tills are cashed out, the page says what's still open and refuses to close: station shops are set to block. Each till shows "Not cashed out" with a link to its cash-out.
+2. **The day in numbers** comes from the till data: cash and card takings, Joy of Pret items and value, waste, voids and discounts.
+3. **Banking** prefills one inner bag for all tills: cash-outs above the floats, plus skims. Priya adds the bag number from the seal. **Split into a second bag** covers a second banking.
+4. **Charity** sits on the same screen: value, paying-in slip and its own bag number.
+5. After closing, the page shows the closed day with **Correct bag number**, **Correct value** and **Correct slip** on each bag.
+
+Decisions on the walk:
+
+- Is a variance over £20 needing a reason the right line, and £5 the right flag?
+- Is the prefilled banking figure what Pret's managers would trust, or should they count the bag separately?
+
+Notes:
+
+### Workflow 4.3: Marta counts currencies and hands bags to the collector
+
+As Pret Heathrow T5.
+
+1. **Today** shows four handover counts on the rota (08:30, 12:30, 16:30, 20:30) and three spot checks. The safe total shows against its £6,000 limit, swollen by the missed collection.
+2. Open a spot check or cash-out. Sterling, Euro, US dollar and Vouchers each have a tab with their own total and variance.
+3. Open **Collection** (`/cash/collection`). Every bag in the safe is ticked, with "3 days in the safe" on the oldest. When the ticked bags come to more than the £7,000 outer bag limit (they do on a Thursday walk), Edify blocks the collection and says to untick the newest bags.
+4. Untick the newest bags, add the outer bag number (OB-7731), the collector's name and who witnessed it, and **Record collection**. The collection shows under **Past collections**, and the bags drop out of the safe total.
+
+Decisions on the walk:
+
+- Do Pret's collectors take everything in one outer bag, or one per day?
+- Should foreign cash go in the same inner bag as sterling?
+
+Notes:
+
+### Workflow 4.4: Jo closes with a task missed and checks her history
+
+As Pret Islington.
+
+1. **Today** shows "Spot check 1 of 2" overdue.
+2. Cash out both tills, then **Close the day**. High street shops can close with tasks open, but Jo has to say why. The reason goes to the Support Centre.
+3. Open **History** (`/cash/history`). Bankings, collections, variances and safe counts by day or week. **Details** opens a closed day, with corrections. **Export CSV** and **Print** work on every view.
+4. Open **Till activity** (`/cash/activity`). Drawer opens without a sale, voids, refunds, discounts, Joy of Pret, skims and cash-outs, filtered by till, type and time, today live or any of the last 14 days. Yesterday shows the refund spike.
+
+Decisions on the walk:
+
+- Which shops should block closing with tasks open, and which should only flag it?
+- Is the till login worth showing at all, given tills are shared?
+
+Notes:
+
+### Workflow 4.5: Ruth checks the estate and follows up
+
+As All sites, open **Support Centre**, then **Cash** (`/support-centre/cash`).
+
+1. The top shows cash in safes across the estate, bags waiting, shops needing attention and alerts this week.
+2. Each shop row shows cash in the safe against its limit, bags waiting and the oldest, overdue counts, handovers done, till data freshness and large variances in the last 7 days. Filter by shop type or to shops needing attention. **Export CSV** takes the table.
+3. **Open day** on Heathrow shows its tasks, counts, bags in the safe and last close.
+4. **Ask for a safe recount** with a note. Switch to King's Cross: it's on Today as a Support Centre request and on the To do.
+5. **Book an extra collection for tomorrow** for Heathrow. Marta sees it on Today.
+6. **Alerts** lists each one with the rule that raised it: "Five or more drawer opens without a sale at one till within an hour", "Refunds over £40 at a shop in a day", "Day variance over the reason threshold at banking", "Bags in the safe for three days or more". Edify flags the pattern; Pret's cash office decides whether to investigate.
+
+Decisions on the walk:
+
+- Which of these does the cash office look at daily, and which weekly?
+- Are these the right alert rules for the first version, and the right thresholds?
+
+Notes:
+
+### Workflow 4.6: Ruth changes a cash rule
+
+As All sites, open **Cash rules** (`/support-centre/cash-rules`).
+
+1. Pick Airport, Station or High street shops, or one shop. The table shows today's rules: floats, safe limit, spot checks a day, flag and reason thresholds, second person on or off, closing with tasks missing, collection days, the outer bag limit and tenders. A shop's own rule shows "This shop only".
+2. Change a rule, choose the date it starts and say why. **Coming up** lists changes not yet live, such as the airport reason threshold moving to £25 in five days.
+3. **Change log** keeps every change: when, who, which shops, the new value, from when, and why.
+
+Decisions on the walk:
+
+- Is shop type (airport, station, high street) the right grouping, or does Pret group by market or franchise?
+
+Notes:
+
+### Workflow 4.7: Priya orders change
+
+As King's Cross, open **Order change** (`/cash/change`). This is RFI CM035, a Must in 2024 that isn't on the sheet, flagged on screen as a proposed addition.
+
+1. Enter bags of coins and bundles of £5 notes. The total updates.
+2. **Order** sends it to arrive with the next collection. Past orders show as arriving or arrived.
+
+Decisions on the walk:
+
+- Does change come with the cash collector at Pret, or from the bank?
+
+Notes:
+
+### Open questions for segment 4
+
+| Question | Who answers | By when |
+| --- | --- | --- |
+| Can we have the cash process maps Natalia mentioned on 10 Nov? | Natalia (Nina to ask) | Before the cash walk |
+| Which audit controls are mandatory, and which are inherited from Fourth? | Natalia, with Pret's auditors | Working group |
+| What tolerances does Pret use, and which events need a second person? | Natalia | Working group |
+| Who collects the cash, on which days, and what's the maximum per outer bag? | Natalia | Working group |
+| How is charity cash gathered in the shop, and how does Finance want it reported? | Natalia | Working group |
+| Do till floats stay in the till overnight or go back to the safe? | Natalia | Working group |
+| Which till system feeds the data, and how late does it run on a bad day? | Natalia, with Michael on the data | Working group |
+| How does Joy of Pret show on the till: a button, a discount or a void? | Natalia | Working group |
+| Blind count or show the expected figure while counting? | Nina, after the walk | Before handover |
+
 ## Known limitations
 
 These are prototype shortcuts. None of them is a product decision.
@@ -247,3 +389,8 @@ These are prototype shortcuts. None of them is a product decision.
 - Monthly sign-off only appears for full counts submitted during the walkthrough.
 - The stock history is stamped when the page loads, so the browser console can show a timing warning on Stock. It doesn't affect what you see.
 - Checklists still carry some older demo items (Richmond corrective actions, a temperature log) alongside the Pret count tasks.
+- Cash figures are generated demo data: till sales, till activity, 14 days of closes, bags and collections. Exchange rates are fixed.
+- Only due and overdue cash tasks go on the To do; later ones stay on Cash > Today.
+- A cash rule change from the Support Centre applies to Today, close and collection screens straight away once its date arrives, but past closes keep the figures they were closed with.
+- Rule changes don't notify shops yet.
+- Petty cash (CAS-012) is left out: Pret said on 10 Nov they don't use it.
