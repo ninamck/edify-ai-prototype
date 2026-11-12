@@ -189,16 +189,16 @@ export default function ForwardForecastCard({
                     alignItems: 'center',
                     gap: 4,
                     padding: '2px 8px',
-                    background: '#ffffff',
-                    border: '1px solid var(--color-border-subtle)',
+                    background: 'color-mix(in srgb, var(--color-accent-active) 7%, white)',
+                    border: '1px solid color-mix(in srgb, var(--color-accent-active) 22%, white)',
                     borderRadius: 999,
                     fontSize: 11.5,
-                    color: 'var(--color-text-secondary)',
+                    color: 'var(--color-text-primary)',
                   }}
                 >
                   {signalIcon(s.signal)}
                   <span>{SIGNAL_LABEL[s.signal]}</span>
-                  <span style={{ color: 'var(--color-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                     {Math.round(s.share * 100)}%
                   </span>
                 </span>
