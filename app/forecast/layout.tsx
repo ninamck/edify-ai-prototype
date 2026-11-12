@@ -11,7 +11,7 @@ import { ProductionSiteProvider } from '@/components/Production/ProductionSiteCo
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
 const FORECAST_TABS: AreaRouteTab[] = [
-  { id: 'forecast', label: 'Forecast', href: '/forecast', exact: true },
+  { id: 'forecast', label: 'Demand', href: '/forecast', exact: true },
   { id: 'events', label: 'Events and closures', href: '/forecast/events' },
 ];
 
