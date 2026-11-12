@@ -77,11 +77,12 @@ Notes:
 Switch to All sites and open **Support Centre**.
 
 1. **Product routes** (`/support-centre/routes`): for each product and shop, choose Hub makes it, Spoke makes it, Spoke orders direct, or Reporting only, from a date.
-2. **Events and closures** (`/support-centre/events`): add an event or closure for a shop or postcode and dates. It appears by name in that shop's "Why this number?".
+2. **Events and closures** (`/forecast/events`, a tab beside the forecast): add an event or closure for a shop or postcode and dates. It appears by name in that shop's "Why this number?".
 
 Decisions on the walk:
 
 - Should an event change the forecast number on its own, or only explain it? It only explains it now.
+- Can shop managers add events for their own shop, or only the Support Centre? The tab now sits in the forecast area, where shop managers work.
 - Who at Pret is allowed to change a route?
 
 Notes:

@@ -1,7 +1,7 @@
 'use client';
 
 import Sidebar from '@/components/Sidebar/Sidebar';
-import AreaTopBar from '@/components/TopBar/AreaTopBar';
+import AreaTopBar, { type AreaRouteTab } from '@/components/TopBar/AreaTopBar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ProductionSiteProvider } from '@/components/Production/ProductionSiteContext';
 
@@ -9,6 +9,11 @@ import { ProductionSiteProvider } from '@/components/Production/ProductionSiteCo
 // Production, etc.) — below 640px we hide the rail and let the page
 // own the full viewport.
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
+
+const FORECAST_TABS: AreaRouteTab[] = [
+  { id: 'forecast', label: 'Forecast', href: '/forecast', exact: true },
+  { id: 'events', label: 'Events and closures', href: '/forecast/events' },
+];
 
 /**
  * Forecast surface layout — mirrors the Stock layout (same shell, same
@@ -55,6 +60,7 @@ export default function ForecastLayout({ children }: { children: React.ReactNode
         >
           <AreaTopBar
             title="Forecast demand"
+            tabs={FORECAST_TABS}
             backTo="/"
           />
 

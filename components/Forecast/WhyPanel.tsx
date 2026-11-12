@@ -438,7 +438,7 @@ function FactsSection({ siteId, skuId, date }: { siteId: SiteId; skuId: string; 
           </div>
         )}
       </dl>
-      <a href="/support-centre/events" style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 600, color: 'var(--color-accent-active)' }}>
+      <a href="/forecast/events" style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 600, color: 'var(--color-accent-active)' }}>
         Add an event or closure
       </a>
     </section>
