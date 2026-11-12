@@ -161,7 +161,7 @@ export default function ForwardForecastCard({
           alignItems: 'flex-start',
           gap: 8,
           padding: '10px 12px',
-          background: 'var(--color-bg-hover)',
+          background: 'var(--color-bg-surface)',
           border: '1px solid var(--color-border-subtle)',
           borderRadius: 10,
         }}
@@ -228,7 +228,7 @@ export default function ForwardForecastCard({
                     alignItems: 'flex-start',
                     gap: 10,
                     padding: '10px 12px',
-                    background: 'var(--color-bg-hover)',
+                    background: 'var(--color-bg-surface)',
                     border: '1px solid var(--color-border-subtle)',
                     borderRadius: 10,
                   }}
@@ -281,7 +281,7 @@ export default function ForwardForecastCard({
                   flexDirection: 'column',
                   gap: 6,
                   padding: 12,
-                  background: 'var(--color-bg-hover)',
+                  background: 'var(--color-bg-surface)',
                   border: '1px solid var(--color-border-subtle)',
                   borderRadius: 10,
                 }}

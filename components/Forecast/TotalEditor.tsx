@@ -156,7 +156,7 @@ export default function EditableKpiTile({
         padding: '14px 14px 12px',
         background: isOverridden
           ? 'color-mix(in srgb, var(--color-accent-active) 5%, white)'
-          : 'var(--color-bg-hover)',
+          : 'var(--color-bg-surface)',
         border: `1px solid ${
           isOverridden
             ? 'color-mix(in srgb, var(--color-accent-active) 35%, white)'
