@@ -6,6 +6,7 @@ import {
   COUNT_TASK_LABEL, fullCountDate, useCountPlan, useCountTasks, useSubmittedCounts, whenDate, whenLabel,
   type CountTask,
 } from '@/components/Pret/countStore';
+import SendCountCard from '@/components/Pret/SendCountCard';
 import * as ui from '@/components/Pret/supportCentreUi';
 
 function money(n: number): string {
@@ -140,6 +141,8 @@ export default function CountTrackerPage() {
           )}
         </section>
       )}
+
+      <SendCountCard />
     </div>
   );
 }

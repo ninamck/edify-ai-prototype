@@ -76,7 +76,7 @@ Notes:
 
 Switch to All sites and open **Support Centre**.
 
-1. **Product routes** (`/support-centre/routes`): for each product and shop, choose Hub makes it, Spoke makes it, Spoke orders direct, or Reporting only, from a date.
+1. **Product routes** (Settings → Product routes, `/support-centre/settings/routes`): for each product and shop, choose Hub makes it, Spoke makes it, Spoke orders direct, or Reporting only, from a date.
 2. **Events and closures** (`/forecast/events`, a tab beside the forecast): add an event or closure for a shop or postcode and dates. It appears by name in that shop's "Why this number?".
 
 Decisions on the walk:
@@ -164,7 +164,7 @@ Notes:
 
 ### Workflow 3.1: Leah sets the count plan and sends a one-off count
 
-As All sites, open **Support Centre → Count plan** (`/support-centre/count-plan`).
+As All sites, open **Support Centre → Settings → Count plan** (`/support-centre/settings/count-plan`). The one-off count in step 4 is on the **Count tracker** (`/support-centre/counts`), because it's an action, not a rule.
 
 1. **Monthly full count**: last Sunday of the month, 36 hours to finish. The page states this month's start and sign-off times.
 2. **Key lines**: 9 products, counted every day or once a week on a set day. Add or remove lines here. Each shop on the plan gets "Today's key lines" on its To do every morning.
@@ -336,7 +336,7 @@ Notes:
 
 ### Workflow 4.6: Ruth changes a cash rule
 
-As All sites, open **Cash rules** (`/support-centre/cash-rules`).
+As All sites, open **Settings → Cash rules** (`/support-centre/settings/cash-rules`).
 
 1. Pick Airport, Station or High street shops, or one shop. The table shows today's rules: floats, safe limit, spot checks a day, flag and reason thresholds, second person on or off, closing with tasks missing, collection days, the outer bag limit and tenders. A shop's own rule shows "This shop only".
 2. Change a rule, choose the date it starts and say why. **Coming up** lists changes not yet live, such as the airport reason threshold moving to £25 in five days.

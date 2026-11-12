@@ -395,7 +395,7 @@ export default function Sidebar() {
               icon={Building2}
               compact={compact}
               active={is('/support-centre')}
-              onClick={() => router.push('/support-centre/routes')}
+              onClick={() => router.push('/support-centre/counts')}
             />
           </NavGroup>
         )}
