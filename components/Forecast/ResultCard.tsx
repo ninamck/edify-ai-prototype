@@ -263,7 +263,7 @@ export default function ResultCard({
           alignItems: 'flex-start',
           gap: 8,
           padding: '10px 12px',
-          background: 'var(--color-bg-hover)',
+          background: 'var(--color-bg-surface)',
           border: '1px solid var(--color-border-subtle)',
           borderRadius: 10,
         }}
@@ -310,7 +310,7 @@ export default function ResultCard({
                   flexDirection: 'column',
                   gap: 8,
                   padding: 12,
-                  background: 'var(--color-bg-hover)',
+                  background: 'var(--color-bg-surface)',
                   border: '1px solid var(--color-border-subtle)',
                   borderRadius: 10,
                   // Pending phases get a touch less weight so the eye
