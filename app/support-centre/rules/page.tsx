@@ -98,7 +98,7 @@ export default function RulesPage() {
   const inArea = scoped.filter(e => e.area === area);
 
   const renderList = (entries: CatalogueEntry[]) => (
-    <ul className="row-list" style={ui.rowList}>
+    <ul style={{ ...ui.rowList, gap: 2 }}>
       {entries.map(e => (
         <EntryRow key={e.id} entry={e} open={openId === e.id} highlighted={highlight === e.id} onToggle={() => setOpenId(o => (o === e.id ? null : e.id))} />
       ))}
