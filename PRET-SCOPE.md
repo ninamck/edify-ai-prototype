@@ -76,7 +76,7 @@ Notes:
 
 Switch to All sites and open **Support Centre**.
 
-1. **Product routes** (**Settings**, `/support-centre/settings`, under Products and supply): read which Hub supplies each shop and which products are set differently. **Look up a product** shows its route at every shop. To change one, ask Edify, for example "King's Cross orders spinach & feta rolls direct from Monday". The Command Centre shows which shops change and what happens to the Hub plan, and nothing changes until Leah confirms.
+1. **Product routes**: not on screen at the moment. Routes and Hub supply are reference data, so they belong on the product and site records (see `RULES-CATALOGUE.md`, section 1), and those screens aren't built yet. The routes still drive the Hub plan and the Spoke order.
 2. **Events and closures** (`/forecast/events`, a tab beside the forecast): add an event or closure for a shop or postcode and dates. It appears by name in that shop's "Why this number?".
 
 Decisions on the walk:
@@ -164,13 +164,11 @@ Notes:
 
 ### Workflow 3.1: Leah sets the count plan and sends a one-off count
 
-As All sites, open **Support Centre → Settings** (`/support-centre/settings`). The Counting section is read-only.
+As All sites, open **Support Centre → Rules** (`/support-centre/rules`) and the **Counting and stock** tab.
 
-1. **Full count**: last Sunday of the month, 36 hours to finish, with this month's date.
-2. **Key lines**: 9 products, counted every day or once a week on a set day. Each shop on the plan gets "Today's key lines" on its To do every morning.
-3. **Shops on the plan**: which of the 4 shops follow it.
-4. **Change the plan by asking Edify**, for example "Add coconut milk to the daily key lines" or "Move the full count to the last day of the month". The Command Centre shows each shop's before and after, and Leah confirms.
-5. **Send a one-off count** from the **Count tracker** (`/support-centre/counts`): choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's To do.
+1. **Schedules**: the full count on the last Sunday of the month with 36 hours to finish, and the key lines (six every day, three once a week). Each shop on the plan gets "Today's key lines" on its To do every morning.
+2. **Rules**: the £50 recount rule at station and airport shops, Edify asking for a count when stock looks wrong, corrections needing approval, the recall block and the month-end lock. **How it works** on any row shows the When, If, Then, Where and From Edify runs.
+3. **Send a one-off count** from the **Count tracker** (`/support-centre/counts`): choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's To do.
 
 Decisions on the walk:
 
@@ -337,11 +335,14 @@ Notes:
 
 ### Workflow 4.6: Ruth changes a cash rule
 
-As All sites, open **Settings** (`/support-centre/settings`) and find the Cash section.
+As All sites, open **Rules** (`/support-centre/rules`) and the **Cash** tab.
 
-1. The table shows every rule for airport, station and high street shops side by side, any shop set differently, and what's coming up, such as the airport reason threshold moving to £25 in five days.
-2. Ask Edify, for example "Airport shops do 4 spot checks a day from Monday". The Command Centre shows each affected shop's before and after. If a shop has its own value for that rule, it keeps it unless Ruth ticks "Change it too".
-3. Ruth adds why (it goes in the log) and confirms. The change shows in Coming up straight away.
+1. Rules, values and schedules for cash, each as a sentence with where it applies, since when, who set it and how often it fired last week. The airport reason threshold moving to £25 shows "Starts Tue 17 Nov".
+2. Set **Applies at** to Heathrow T5 to see only what applies there, or search for "safe" or "CAS-004".
+3. Ask Edify, for example "Notify the cash office if a safe holds over £5,000 at airport shops". The Command Centre shows the sentence, how Edify reads it, the similar safe-limit rule with **Replace it**, and how often it would have fired in the last four weeks (demo figures). Ruth adds why and confirms. **Show me** opens the new rule on the Cash tab.
+4. On a cash count screen, the line under **Checked by** says which rule asks for a second person and links to it.
+
+This is a design mock-up: the Rules page doesn't drive the cash screens yet. They still read the old cash rules, and asking only creates rules, not values or schedules.
 
 Decisions on the walk:
 

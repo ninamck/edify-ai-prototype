@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
 export default function CashRulesRedirect() {
-  redirect('/support-centre/settings');
+  redirect('/support-centre/rules?area=cash');
 }

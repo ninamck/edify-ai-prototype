@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import { NoShop, Notice, PersonSelect, VarianceText } from '@/components/Pret/cash/CashUi';
+import RuleNote from '@/components/Pret/rules/RuleNote';
 import {
   DENOMS, TENDER_LABEL, PROFILE_LABEL, money, round2, totalOf, type Coinage, type Tender,
 } from '@/components/Pret/cashFixtures';
@@ -264,6 +265,7 @@ function CashCountScreen() {
             people={team.filter(p => p !== countedBy)}
             allowNone
           />
+          {rules.dualConfirm && <RuleNote ruleId="cash-second-person" lead="Needs a second person" />}
           {(tol !== 'ok' || reason) && expected && !provisional && (
             <label style={ui.field}>
               <span style={ui.fieldLabel}>{tol === 'reason' ? 'Reason (required)' : 'Reason (optional)'}</span>
