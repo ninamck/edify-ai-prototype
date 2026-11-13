@@ -19,9 +19,7 @@ function EntryRow({ entry, open, onToggle, highlighted }: { entry: CatalogueEntr
     <li
       id={`rule-${entry.id}`}
       style={{
-        padding: '12px 10px',
-        margin: '0 -10px',
-        borderRadius: 8,
+        padding: '12px 0',
         background: highlighted ? 'color-mix(in srgb, var(--color-accent-active) 7%, white)' : undefined,
         transition: 'background 600ms ease',
       }}
@@ -98,7 +96,7 @@ export default function RulesPage() {
   const inArea = scoped.filter(e => e.area === area);
 
   const renderList = (entries: CatalogueEntry[]) => (
-    <ul style={{ ...ui.rowList, gap: 2 }}>
+    <ul className="row-list" style={ui.rowList}>
       {entries.map(e => (
         <EntryRow key={e.id} entry={e} open={openId === e.id} highlighted={highlight === e.id} onToggle={() => setOpenId(o => (o === e.id ? null : e.id))} />
       ))}
