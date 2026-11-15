@@ -2,17 +2,46 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { CloudOff, History } from 'lucide-react';
+import { Banknote, ClipboardCheck, CloudOff, History, ListChecks, Package, ShieldAlert, Wrench, type LucideIcon } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { personFor } from '@/components/Pret/people';
 import { isForMe, useShopTodo, type TodoItem } from './todo';
-import { firstName, memberNamed, shopName } from './teams';
+import { firstName, memberNamed, shopName, type TeamMember } from './teams';
 import { dueLabelOf } from './taskStore';
-import { ShopBriefing } from './TaskBriefing';
+import { greeting, ShopHeadsUp } from './TaskBriefing';
 import { usePendingSync } from './TaskSteps';
+
+const KIND_ICON: Record<TodoItem['kind'], LucideIcon> = {
+  Checklist: ClipboardCheck,
+  Task: ListChecks,
+  Count: Package,
+  'Stock check': Package,
+  'Recall check': ShieldAlert,
+  Cash: Banknote,
+  'Corrective action': Wrench,
+};
 
 function time(d: Date): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Fixtures say "7:40am", records say "07:40". Show one format. */
+function clock(t: string): string {
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i);
+  if (!m) return t;
+  const h = (Number(m[1]) % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Who or what asked, in a word or two. */
+function source(from: string): string {
+  if (/^Schedule/.test(from)) return 'Scheduled';
+  if (/^Rule/.test(from)) return 'Rule';
+  if (/count plan/i.test(from)) return 'Count plan';
+  const person = from.match(/^([A-Z][a-z]+) [A-Z][a-z'-]+(,|$)/);
+  return person ? person[1] : from.split(',')[0];
 }
 
 function forLabel(item: TodoItem, me: string): string | null {
@@ -22,72 +51,70 @@ function forLabel(item: TodoItem, me: string): string | null {
   return null;
 }
 
+function dueText(item: TodoItem): string {
+  if (!item.due) return '';
+  const today = item.due.toDateString() === new Date().toDateString();
+  if (item.status === 'overdue') return today ? time(item.due) : cap(dueLabelOf(item.due));
+  if (item.status === 'later') return cap(dueLabelOf(item.due));
+  return `By ${time(item.due)}`;
+}
+
 function TodoRow({ item, me }: { item: TodoItem; me: string }) {
   const done = item.status === 'done';
-  const who = forLabel(item, me);
-  const meta: string[] = [item.kind];
-  if (item.progress && item.progress.total > 1 && !done) meta.push(`${item.progress.done} of ${item.progress.total} steps`);
-  meta.push(`From ${item.from}`);
-  if (who) meta.push(who);
-
+  const Icon = KIND_ICON[item.kind];
+  const meta = done
+    ? [item.doneBy ? firstName(item.doneBy) : null]
+    : [source(item.from), item.progress && item.progress.total > 1 ? `${item.progress.done} of ${item.progress.total}` : null, forLabel(item, me)];
   return (
     <li>
-      <Link
-        href={item.href}
-        style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 0', textDecoration: 'none', color: 'inherit' }}
-      >
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.35, color: done ? 'var(--color-text-secondary)' : 'var(--color-text-primary)' }}>
+      <Link href={item.href} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', textDecoration: 'none', color: 'inherit' }}>
+        <span aria-hidden style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--color-bg-hover)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+          <Icon size={16} color={done ? 'var(--color-text-secondary)' : 'var(--color-text-primary)'} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="sr-only">{item.kind}: </span>
+          <span style={{ display: 'block', fontSize: 14, fontWeight: done ? 500 : 700, lineHeight: 1.3, color: done ? 'var(--color-text-secondary)' : 'var(--color-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {item.title}
-          </p>
-          {item.why && !done && (
-            <p style={{ ...ui.muted, margin: '3px 0 0', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-              {item.why}
-            </p>
-          )}
-          <p style={{ ...ui.muted, margin: '4px 0 0', lineHeight: 1.45 }}>{meta.join(' · ')}</p>
-          {(item.nudgedAt || item.pendingSync) && (
-            <p style={{ ...ui.muted, margin: '6px 0 0', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {item.nudgedAt && !done && <span style={ui.pill('warn')}>Support Centre sent a reminder at {time(new Date(item.nudgedAt))}</span>}
-              {item.pendingSync && (
-                <span style={{ ...ui.pill('neutral'), display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <CloudOff size={12} aria-hidden /> Saved on this device, sends when back online
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        <div style={{ flexShrink: 0, textAlign: 'right' }}>
-          {done ? (
-            <span style={ui.pill('good')}>Done{item.doneAt ? ` ${item.doneAt}` : ''}</span>
-          ) : item.due ? (
-            <span style={ui.pill(item.status === 'overdue' ? 'bad' : 'neutral')}>
-              {item.status === 'overdue' ? `Overdue, ${item.due.toDateString() === new Date().toDateString() ? time(item.due) : dueLabelOf(item.due)}` : item.status === 'later' ? dueLabelOf(item.due).replace(/^./, c => c.toUpperCase()) : `By ${time(item.due)}`}
-            </span>
-          ) : null}
-          {done && item.doneBy && <p style={{ ...ui.muted, marginTop: 4 }}>{firstName(item.doneBy)}</p>}
-        </div>
+          </span>
+          <span style={{ ...ui.muted, display: 'flex', gap: 6, alignItems: 'center', marginTop: 2, flexWrap: 'wrap' }}>
+            {meta.filter(Boolean).join(' · ')}
+            {item.nudgedAt && !done && <span style={{ color: 'var(--color-warning)', fontWeight: 600 }}>Reminder {time(new Date(item.nudgedAt))}</span>}
+            {item.pendingSync && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><CloudOff size={12} aria-hidden /> Not sent yet</span>}
+          </span>
+        </span>
+        <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: done ? 'var(--color-success)' : item.status === 'overdue' ? 'var(--color-error)' : 'var(--color-text-secondary)' }}>
+          {done ? (item.doneAt ? `Done ${clock(item.doneAt)}` : 'Done') : dueText(item)}
+        </span>
       </Link>
     </li>
   );
 }
 
-function Section({ title, items, me, empty }: { title: string; items: TodoItem[]; me: string; empty?: string }) {
+function Section({ title, items, me, empty, tone }: { title: string; items: TodoItem[]; me: string; empty?: string; tone?: 'bad' }) {
   if (!items.length && !empty) return null;
   return (
-    <section aria-label={title} style={{ ...ui.card, gap: 0, padding: '12px 16px 4px' }}>
-      <h2 style={{ ...ui.h2, fontSize: 13, color: 'var(--color-text-secondary)' }}>
-        {title} <span style={{ fontWeight: 600 }}>{items.length}</span>
+    <section aria-label={title}>
+      <h2 style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: tone === 'bad' ? 'var(--color-error)' : 'var(--color-text-secondary)' }}>
+        {title} {items.length > 0 && <span>{items.length}</span>}
       </h2>
       {items.length ? (
         <ul className="row-list" style={ui.rowList}>
           {items.map(i => <TodoRow key={i.id} item={i} me={me} />)}
         </ul>
       ) : (
-        <p style={{ ...ui.muted, padding: '10px 0 12px' }}>{empty}</p>
+        <p style={{ ...ui.muted, padding: '8px 0' }}>{empty}</p>
       )}
     </section>
   );
+}
+
+function shiftLabel(me: TeamMember | undefined, now: Date): string | null {
+  if (!me?.shift) return me ? 'not on shift today' : null;
+  const [from, to] = me.shift.split('-');
+  const hhmm = time(now);
+  if (hhmm < from) return `on shift from ${from}`;
+  if (hhmm >= to) return `off shift since ${to}`;
+  return `on shift until ${to}`;
 }
 
 /** A shop's day: everything due today, whoever or whatever asked for it. */
@@ -96,25 +123,34 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
   const me = memberNamed(person.name);
   const items = useShopTodo(siteId);
   usePendingSync(siteId);
+  const [now] = useState(() => new Date());
   const [view, setView] = useState<'me' | 'everyone'>('me');
   const mine = items.filter(i => isForMe(i, me));
   const shown = view === 'me' ? mine : items;
-  const open = (list: TodoItem[]) => list.filter(i => i.status === 'overdue' || i.status === 'due').length;
+  const count = (status: TodoItem['status']) => shown.filter(i => i.status === status).length;
+  const late = count('overdue');
+  const shift = shiftLabel(me, now);
 
   return (
-    <div style={{ maxWidth: 620, margin: '0 auto', padding: '20px 16px 48px', display: 'flex', flexDirection: 'column', gap: 14, fontFamily: 'var(--font-primary)' }}>
-      <div>
-        <h1 style={ui.h1}>To do at {shopName(siteId)}</h1>
-        <p style={{ ...ui.muted, marginTop: 4 }}>
-          {person.name}, {person.role.toLowerCase()}
-          {me?.shift ? `, on ${me.shift.replace('-', ' to ')} today` : ''}
-        </p>
-      </div>
+    <div style={{ maxWidth: 620, margin: '0 auto', padding: '20px 16px 48px', display: 'flex', flexDirection: 'column', gap: 18, fontFamily: 'var(--font-primary)' }}>
+      <header style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ ...ui.h1, fontSize: 22 }}>{greeting(now)}, {firstName(person.name)}</h1>
+          <p style={{ ...ui.muted, marginTop: 2, fontSize: 13 }}>{shopName(siteId)}{shift ? ` · ${shift}` : ''}</p>
+          <p style={{ margin: '10px 0 0', fontSize: 15, color: 'var(--color-text-primary)' }}>
+            {late > 0 && <strong style={{ color: 'var(--color-error)' }}>{late} overdue · </strong>}
+            <strong>{count('due')}</strong> {late ? 'more ' : ''}due today · <span style={{ color: 'var(--color-text-secondary)' }}>{count('done')} done</span>
+          </p>
+        </div>
+        <Link href="/checklists/history" aria-label="History" style={{ ...ui.ghostBtn, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
+          <History size={14} aria-hidden /> History
+        </Link>
+      </header>
 
-      <ShopBriefing siteId={siteId} me={person.name} items={items} mine={mine} />
+      <ShopHeadsUp siteId={siteId} />
 
-      <div role="group" aria-label="Whose tasks" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        {([['me', `For me (${open(mine)})`], ['everyone', `Everyone at the shop (${open(items)})`]] as const).map(([id, label]) => (
+      <div role="group" aria-label="Whose tasks" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 3, borderRadius: 10, background: 'var(--color-bg-hover)' }}>
+        {([['me', 'For me'], ['everyone', 'Everyone at the shop']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -122,25 +158,24 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
             onClick={() => setView(id)}
             style={{
               ...ui.ghostBtn,
-              background: view === id ? 'var(--color-accent-active)' : '#fff',
-              color: view === id ? 'var(--color-text-on-active)' : 'var(--color-text-primary)',
-              borderColor: view === id ? 'var(--color-accent-active)' : 'var(--color-border)',
+              border: 'none',
+              background: view === id ? '#fff' : 'transparent',
+              boxShadow: view === id ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
+              color: 'var(--color-text-primary)',
+              fontWeight: view === id ? 700 : 500,
             }}
           >
             {label}
           </button>
         ))}
-        <Link href="/checklists/history" style={{ ...ui.ghostBtn, marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
-          <History size={14} aria-hidden /> History
-        </Link>
       </div>
 
-      <Section title="Overdue" items={shown.filter(i => i.status === 'overdue')} me={person.name} />
+      <Section title="Overdue" tone="bad" items={shown.filter(i => i.status === 'overdue')} me={person.name} />
       <Section
         title="Due today"
         items={shown.filter(i => i.status === 'due')}
         me={person.name}
-        empty={view === 'me' ? 'Nothing else for you today. Switch to Everyone at the shop to help the team.' : 'Nothing else due today.'}
+        empty={view === 'me' ? 'Nothing else for you today.' : 'Nothing else due today.'}
       />
       <Section title="Coming up" items={shown.filter(i => i.status === 'later')} me={person.name} />
       <Section title="Done today" items={shown.filter(i => i.status === 'done')} me={person.name} />

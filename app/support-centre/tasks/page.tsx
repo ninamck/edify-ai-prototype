@@ -15,7 +15,6 @@ import {
 import { firstName, shopName, TASK_SHOPS } from '@/components/Pret/tasks/teams';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
 import { EstateBriefing } from '@/components/Pret/tasks/TaskBriefing';
-import { SUPPORT_CENTRE } from '@/components/Pret/people';
 
 type RecordState = { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean };
 
@@ -59,7 +58,7 @@ function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; reco
             {task.title} {cancelled && <span style={ui.pill('neutral')}>Cancelled</span>}
           </p>
           <p style={{ ...ui.muted, marginTop: 3 }}>
-            {kind} · sent by {task.sentBy} at {time(task.sentAt)} · due {dueLabelOf(whenDate(task.dueAt))}
+            {kind} · due {dueLabelOf(whenDate(task.dueAt))} · sent {time(task.sentAt)} by {firstName(task.sentBy)}
             {task.needsManager ? ' · needs a manager' : ''}
           </p>
           {task.why && <p style={{ ...ui.muted, marginTop: 3, color: 'var(--color-text-primary)' }}>{task.why}</p>}
@@ -181,14 +180,13 @@ export default function SupportCentreTasksPage() {
         <div>
           <h1 style={ui.h1}>Tasks</h1>
           <p style={ui.lede}>
-            Tasks and checklists sent to shops, and how each shop is getting on. Shops see them on their To do list.
-            Repeating checklists are set on the <Link href="/support-centre/rules?area=tasks">Rules page</Link> under Schedules.
+            What you&rsquo;ve sent to shops and how each one is getting on. Repeating checklists live on <Link href="/support-centre/rules?area=tasks">Rules</Link>.
           </p>
         </div>
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>Send a task</button>
       </header>
 
-      <EstateBriefing me={SUPPORT_CENTRE.name} />
+      <EstateBriefing />
 
       <section style={ui.card} aria-label="Sent tasks">
         <h2 style={ui.h2}>Sent</h2>
@@ -203,7 +201,7 @@ export default function SupportCentreTasksPage() {
         )}
       </section>
 
-      <section style={ui.card} aria-label="Today's scheduled checklists">
+      <section id="today" style={ui.card} aria-label="Today's scheduled checklists">
         <h2 style={ui.h2}>Today&rsquo;s scheduled checklists</h2>
         <table style={ui.table}>
           <thead>

@@ -390,12 +390,13 @@ The demo day is built when you first open it. Anything already due is marked don
 
 As Pret King's Cross, open **Checklists**, then **To do** (`/checklists/complete`).
 
-1. The briefing at the top reads the list in four parts: what needs you, what went wrong, what starts soon (the Coronation Mayo pack change tomorrow) and one forecast line. Every line opens its task.
-2. **For me** shows Priya's tasks and the shop's. **Everyone at the shop** adds tasks for other people, so she can help. Overdue, Due today, Coming up and Done today, each with who asked and why.
-3. Open **Allergen card change**, from Leah. The top shows who sent it, when it's due and why. One step is "Read and confirm": Priya reads the new card text and presses **I've read this**.
-4. Open **Pret closing checks**. "Log today's waste" and "Close the day" are "Do it in Edify" steps: each links to the screen where the work happens, and ticks itself once the work is done there. **Mark as done** covers work done outside Edify.
-5. **Save progress**, leave, and come back: the answers are still there.
-6. Switch **Offline** on and submit. The record says it's saved on this phone and sends when the phone is back online. Each step keeps the time it was answered, not the time it synced.
+1. The top says where Priya stands in one line: 7 overdue, 5 more due today, 4 done.
+2. **Heads up** holds only what isn't on the list: the Coronation Mayo pack change tomorrow and today's forecast. Each line opens the detail.
+3. **For me** shows Priya's tasks and the shop's. **Everyone at the shop** adds tasks for other people, so she can help. Each row shows the title, who asked and the time. The why is inside the task.
+4. Open **Allergen card change**, from Leah. The top shows who sent it, when it's due and why. One step is "Read and confirm": Priya reads the new card text and presses **I've read this**.
+5. Open **Pret closing checks**. "Log today's waste" and "Close the day" are "Do it in Edify" steps: each links to the screen where the work happens, and ticks itself once the work is done there. **Mark as done** covers work done outside Edify.
+6. **Save progress**, leave, and come back: the answers are still there.
+7. Switch **Offline** on and submit. The record says it's saved on this phone and sends when the phone is back online. Each step keeps the time it was answered, not the time it synced.
 
 Decisions on the walk:
 
@@ -442,7 +443,7 @@ Notes:
 
 As All sites, open **Support Centre**, then **Tasks** (`/support-centre/tasks`).
 
-1. The briefing shows the estate with only the exceptions: the allergen card change that 3 of 4 shops haven't finished, and the 15:00 fridge temperatures overdue at King's Cross.
+1. **Needs you** shows only the exceptions: the allergen card change, late at 3 shops, and the 15:00 fridge temperatures, late at King's Cross. **Heads up** shows what starts soon and the forecast.
 2. Under **Sent**, each task shows how many shops have done it. Open one for each shop's progress, who it went to and why, corrective actions raised, and **See answers** for finished shops.
 3. **Send a reminder** to one shop, or **Remind the 3 shops not done**. The shop sees the reminder on its list and on the task.
 4. **Change when it's due**, or **Cancel the task**. Cancelling takes it off every shop's list. Finished ones stay in history.
@@ -461,8 +462,8 @@ Notes:
 As Pret Heathrow T5, open **To do**.
 
 1. Leah's allergen card change went to the shop because Marta wasn't on until 13:00. It's on the shop's list and Marta's, and anyone on shift could have done it.
-2. The briefing leads with what's overdue, including "Count alt milks" from yesterday.
-3. Tuesday's airport cash threshold change shows under what starts soon.
+2. Overdue leads the list, including "Count alt milks" from yesterday.
+3. Tuesday's airport cash threshold change shows under Heads up.
 
 Notes:
 
