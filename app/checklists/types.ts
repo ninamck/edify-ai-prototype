@@ -215,6 +215,8 @@ export interface ChecklistTemplate {
 export interface ChecklistAnswer {
   questionId: string;
   value: string | number | boolean | null;
+  /** When it was answered on the device, which stays true when the record syncs later. */
+  answeredAt?: string;
   /** Free-text note attached to the answer (used by rating questions). */
   note?: string;
   photoDataUrl?: string;

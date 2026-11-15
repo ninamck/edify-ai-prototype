@@ -1303,6 +1303,7 @@ function CompletionFlow({ instanceId }: { instanceId: string }) {
       const updated: ChecklistAnswer = {
         questionId,
         value,
+        answeredAt: new Date().toISOString(),
         note: prev[existing]?.note,
         photoDataUrl: prev[existing]?.photoDataUrl,
       };

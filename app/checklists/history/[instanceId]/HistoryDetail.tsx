@@ -255,6 +255,11 @@ function AnswerRow({
             <span style={{ fontSize: '12px', fontWeight: 700, color: colors.text }}>
               {formatAnswer(answer!, question.responseType)}
             </span>
+            {answer?.answeredAt && (
+              <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                {new Date(answer.answeredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
           </div>
         )}
 
