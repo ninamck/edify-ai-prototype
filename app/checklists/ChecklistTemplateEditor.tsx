@@ -19,7 +19,10 @@ import {
   GitBranch,
   Table,
   UserCheck,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
+import { EDIFY_ACTION } from '@/components/Pret/tasks/TaskSteps';
 import { MOCK_TEMPLATES, MOCK_SITES, MOCK_USERS, getSiteTeam } from './mockData';
 import { saveTemplate, findTemplateById } from './templatesStore';
 import {
@@ -43,6 +46,7 @@ import type {
   UserRole,
   FollowUpRule,
   FollowUpConditionType,
+  EdifyActionKind,
 } from './types';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -67,6 +71,8 @@ const RESPONSE_OPTIONS: { value: ResponseType; label: string; icon: React.Elemen
   { value: 'number', label: 'Number', icon: Hash },
   { value: 'text', label: 'Text', icon: AlignLeft },
   { value: 'repeating_group', label: 'Repeated entries', icon: Table },
+  { value: 'read_confirm', label: 'Read and confirm', icon: FileText },
+  { value: 'edify_action', label: 'Do it in Edify', icon: ExternalLink },
 ];
 
 const GROUP_FIELD_TYPE_OPTIONS: { value: GroupFieldType; label: string }[] = [
@@ -861,6 +867,8 @@ function QuestionCard({
                         // Config is type-specific — drop what no longer applies.
                         correctiveActionConfig: opt.value === 'checkbox' ? question.correctiveActionConfig : undefined,
                         groupFields: opt.value === 'repeating_group' ? question.groupFields ?? [] : undefined,
+                        readBody: opt.value === 'read_confirm' ? question.readBody ?? '' : undefined,
+                        edifyAction: opt.value === 'edify_action' ? question.edifyAction ?? 'cash-safe-float' : undefined,
                       })
                     }
                     style={{
@@ -918,8 +926,38 @@ function QuestionCard({
             />
           )}
 
+          {question.responseType === 'read_confirm' && (
+            <div>
+              <label style={labelStyle} htmlFor={`read-${question.id}`}>What they read</label>
+              <textarea
+                id={`read-${question.id}`}
+                value={question.readBody ?? ''}
+                onChange={(e) => onChange({ ...question, readBody: e.target.value })}
+                rows={4}
+                placeholder="e.g. From today the Chicken Caesar & Bacon Wrap contains mustard."
+                style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', resize: 'vertical' }}
+              />
+            </div>
+          )}
+
+          {question.responseType === 'edify_action' && (
+            <div>
+              <label style={labelStyle} htmlFor={`edify-${question.id}`}>Where in Edify</label>
+              <select
+                id={`edify-${question.id}`}
+                value={question.edifyAction ?? 'cash-safe-float'}
+                onChange={(e) => onChange({ ...question, edifyAction: e.target.value as EdifyActionKind })}
+                style={{ ...inputStyle, width: '100%', boxSizing: 'border-box' }}
+              >
+                {(Object.keys(EDIFY_ACTION) as EdifyActionKind[]).map((k) => (
+                  <option key={k} value={k}>{EDIFY_ACTION[k].label}{EDIFY_ACTION[k].manual ? '' : ' (ticks itself when done)'}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Follow-up rules */}
-          {!isFollowUp && question.responseType !== 'repeating_group' && (
+          {!isFollowUp && question.responseType !== 'repeating_group' && question.responseType !== 'read_confirm' && question.responseType !== 'edify_action' && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', gap: '6px', flexWrap: 'wrap' }}>
                 <label style={{ ...labelStyle, margin: 0 }}>Follow-up rules</label>

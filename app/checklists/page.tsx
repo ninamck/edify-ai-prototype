@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, ClipboardList, Edit2, Clock, MapPin, Users, History, AlertTriangle, Bell } from 'lucide-react';
+import { Plus, ClipboardList, Edit2, Clock, MapPin, Users, History, AlertTriangle, Bell, Send } from 'lucide-react';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
+import { scheduleLabel, useTaskSchedules } from '@/components/Pret/tasks/taskStore';
 import { MOCK_USERS } from './mockData';
 import { useChecklistStore, mergeTemplates, mergeHistoryInstances } from './templatesStore';
 import type { ChecklistTemplate, Frequency, UserRole } from './types';
@@ -49,7 +52,7 @@ function Pill({ label, color }: { label: string; color?: { bg: string; text: str
   );
 }
 
-function TemplateCard({ template, onEdit }: { template: ChecklistTemplate; onEdit: () => void }) {
+function TemplateCard({ template, onEdit, onSend, schedules }: { template: ChecklistTemplate; onEdit: () => void; onSend?: () => void; schedules?: string[] }) {
   const notifyNames = template.notifyUserIds
     .map((id) => MOCK_USERS.find((u) => u.id === id)?.name)
     .filter(Boolean)
@@ -95,14 +98,40 @@ function TemplateCard({ template, onEdit }: { template: ChecklistTemplate; onEdi
             {template.assignedRoles.map((r) => (
               <Pill key={r} label={ROLE_LABELS[r]} color={ROLE_COLORS[r]} />
             ))}
-            <Pill label={FREQUENCY_LABELS[template.frequency]} />
-            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Clock size={11} />
-              {template.timeOfDay}
-            </span>
+            {schedules?.length ? (
+              schedules.map((label) => <Pill key={label} label={label} />)
+            ) : (
+              <>
+                <Pill label={schedules ? 'Sent when needed' : FREQUENCY_LABELS[template.frequency]} />
+                {template.timeOfDay && (
+                  <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <Clock size={11} />
+                    {template.timeOfDay}
+                  </span>
+                )}
+              </>
+            )}
+            {template.version && template.version > 1 && (
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>Version {template.version}</span>
+            )}
           </div>
         </div>
 
+        <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+        {onSend && (
+          <button
+            type="button"
+            onClick={onSend}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '5px', padding: '7px 12px', borderRadius: '8px', border: 'none',
+              background: 'var(--color-accent-active)', fontSize: '12px', fontWeight: 600, color: 'var(--color-text-on-active)',
+              cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'var(--font-primary)',
+            }}
+          >
+            <Send size={12} aria-hidden />
+            Send
+          </button>
+        )}
         <button
           onClick={onEdit}
           style={{
@@ -125,6 +154,7 @@ function TemplateCard({ template, onEdit }: { template: ChecklistTemplate; onEdi
           <Edit2 size={12} />
           Edit
         </button>
+        </div>
       </div>
 
       {/* Meta row */}
@@ -170,14 +200,20 @@ function TemplateCard({ template, onEdit }: { template: ChecklistTemplate; onEdi
 export default function ManageChecklistsPage() {
   const router = useRouter();
   const store = useChecklistStore();
-  const templates = mergeTemplates(store.templates);
+  // Hidden templates are frozen copies made when a task is sent; they live with the task, not here.
+  const templates = mergeTemplates(store.templates).filter((t) => !t.hidden);
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const { activeSiteId, brand } = useActiveSite();
+  const [schedules] = useTaskSchedules();
+  const [sending, setSending] = useState<ChecklistTemplate | null>(null);
+  const pret = brand === 'pret';
+
 
   const filtered = templates.filter((t) => {
     if (activeFilter === 'active') return t.active;
     if (activeFilter === 'inactive') return !t.active;
     return true;
-  });
+  }).sort((a, b) => (pret ? Number(!a.id.startsWith('pret-')) - Number(!b.id.startsWith('pret-')) : 0));
 
   const history = mergeHistoryInstances(store.instances);
   const recentFlagged = history.filter((inst) => {
@@ -356,10 +392,13 @@ export default function ManageChecklistsPage() {
               key={tpl.id}
               template={tpl}
               onEdit={() => router.push(`/checklists/${tpl.id}`)}
+              onSend={pret ? () => setSending(tpl) : undefined}
+              schedules={pret && (tpl.id.startsWith('pret-') || tpl.id.startsWith('tpl-task-')) ? schedules.filter((x) => x.templateId === tpl.id).map(scheduleLabel) : undefined}
             />
           ))
         )}
       </div>
+      {sending && <SendChecklistDialog template={sending} senderSite={activeSiteId} onClose={() => setSending(null)} />}
     </div>
   );
 }
