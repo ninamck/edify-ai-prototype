@@ -10,6 +10,7 @@ import { firstName, memberNamed, shopName, type TeamMember } from './teams';
 import { dueLabelOf } from './taskStore';
 import { greeting, ShopHeadsUp } from './TaskBriefing';
 import { usePendingSync } from './TaskSteps';
+import { AreaTabButton } from '@/components/TopBar/AreaTopBar';
 
 const KIND_ICON: Record<TodoItem['kind'], LucideIcon> = {
   Checklist: ClipboardCheck,
@@ -149,24 +150,9 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
 
       <ShopHeadsUp siteId={siteId} />
 
-      <div role="group" aria-label="Whose tasks" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 3, borderRadius: 10, background: 'var(--color-bg-hover)' }}>
+      <div role="tablist" aria-label="Whose tasks" style={{ display: 'flex', gap: 4 }}>
         {([['me', 'For me'], ['everyone', 'Everyone at the shop']] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={view === id}
-            onClick={() => setView(id)}
-            style={{
-              ...ui.ghostBtn,
-              border: 'none',
-              background: view === id ? '#fff' : 'transparent',
-              boxShadow: view === id ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-              color: 'var(--color-text-primary)',
-              fontWeight: view === id ? 700 : 500,
-            }}
-          >
-            {label}
-          </button>
+          <AreaTabButton key={id} label={label} active={view === id} onClick={() => setView(id)} />
         ))}
       </div>
 
