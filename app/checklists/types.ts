@@ -1,4 +1,17 @@
-export type ResponseType = 'temperature' | 'number' | 'text' | 'checkbox' | 'rating' | 'repeating_group';
+export type ResponseType =
+  | 'temperature'
+  | 'number'
+  | 'text'
+  | 'checkbox'
+  | 'rating'
+  | 'repeating_group'
+  /** Read something (an allergen card, a recipe change) and confirm. */
+  | 'read_confirm'
+  /** Do a job on a screen Edify already has; saving that screen completes the step. */
+  | 'edify_action';
+
+/** The Edify screens a step can send someone to. */
+export type EdifyActionKind = 'cash-safe-float' | 'cash-close' | 'stock-count' | 'receive' | 'log-waste';
 
 /** Three-level quality rating used by store-check style questions. */
 export type RatingValue = 'great' | 'average' | 'urgent';
@@ -158,6 +171,10 @@ export interface ChecklistQuestion {
   severity?: Severity;
   /** Audit templates only — section this question belongs to. */
   sectionId?: string;
+  /** read_confirm only: what to read. */
+  readBody?: string;
+  /** edify_action only: which screen does the job. */
+  edifyAction?: EdifyActionKind;
 }
 
 /** How completion notifications are scoped for a template. */
@@ -187,6 +204,12 @@ export interface ChecklistTemplate {
   passThresholdPct?: number;
   /** Question groupings shown with subtotal scores. */
   sections?: AuditSection[];
+  /** Bumped on every saved edit. Tasks keep the version they were sent with. */
+  version?: number;
+  /** A frozen copy made when a task was sent. Not listed in Manage checklists. */
+  hidden?: boolean;
+  /** For frozen copies: the template it came from. */
+  sourceTemplateId?: string;
 }
 
 export interface ChecklistAnswer {
@@ -225,4 +248,23 @@ export interface ChecklistInstance {
   completedBy?: string;
   /** Audit instances only — result computed and locked at submit. */
   scoreResult?: AuditScoreResult;
+  /** Task fields below are set when the record is a task on a site's day.
+   *  Active-site id of the shop, e.g. "fitzroy-kings-cross". */
+  siteId?: string;
+  /** ISO time, or "d0@11:00" relative to today. */
+  dueAt?: string;
+  /** The sent task or schedule this record belongs to. */
+  taskId?: string;
+  /** A named person it was sent to. Absent means anyone at the site. */
+  assignee?: string;
+  /** A role at the site it was sent to. */
+  assigneeRole?: string;
+  needsManager?: boolean;
+  /** Who asked, in the site's words: "Leah Morgan, Support Centre", "Schedule", "Rule: …". */
+  fromLabel?: string;
+  why?: string;
+  /** Saved on the device while offline, not yet sent. */
+  pendingSync?: boolean;
+  cancelled?: boolean;
+  nudgedAt?: string;
 }

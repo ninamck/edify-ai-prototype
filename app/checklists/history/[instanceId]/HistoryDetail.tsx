@@ -34,6 +34,7 @@ function formatAnswer(answer: ChecklistAnswer, responseType: ResponseType): stri
   }
   if (answer.value === null || answer.value === '') return '—';
   if (responseType === 'checkbox') return answer.value ? 'Yes' : 'No';
+  if (responseType === 'read_confirm') return answer.value ? 'Read and confirmed' : 'Not confirmed';
   if (responseType === 'temperature') return `${answer.value}°C`;
   if (responseType === 'rating') {
     const v = String(answer.value);
@@ -82,6 +83,8 @@ const RESPONSE_ICON: Record<ResponseType, React.ElementType> = {
   text: AlignLeft,
   rating: Gauge,
   repeating_group: Table,
+  read_confirm: FileText,
+  edify_action: ChevronRight,
 };
 
 // ─── Repeating rows table ─────────────────────────────────────────────────────

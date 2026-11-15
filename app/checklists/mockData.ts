@@ -8,6 +8,7 @@ import type {
   ResponseType,
   Severity,
 } from './types';
+import { PRET_INSTANCES, PRET_TEMPLATES } from './pretFixtures';
 
 export const MOCK_SITES = ['Pret Victoria Hub', 'South Yarra', 'Richmond', 'Carlton', 'Platō Tokai'];
 
@@ -28,6 +29,10 @@ export const SITE_TEAM: Record<string, SiteTeam> = {
   Richmond: { outletManager: 'Jordan Beck', storeAccount: 'Richmond (store account)' },
   Carlton: { outletManager: 'Priya Nair', storeAccount: 'Carlton (store account)' },
   'Platō Tokai': { outletManager: 'Marco Silva', storeAccount: 'Platō Tokai (store account)' },
+  "Pret King's Cross": { outletManager: 'Priya Shah', storeAccount: "Pret King's Cross (shop)" },
+  'Pret Heathrow T5': { outletManager: 'Marta Silva', storeAccount: 'Pret Heathrow T5 (shop)' },
+  'Pret Islington': { outletManager: 'Jo Evans', storeAccount: 'Pret Islington (shop)' },
+  'Pret Gatwick Hub': { outletManager: 'Dan Kerr', storeAccount: 'Pret Gatwick Hub (shop)' },
 };
 
 export function getSiteTeam(site: string): SiteTeam {
@@ -676,6 +681,7 @@ export const MOCK_TEMPLATES: ChecklistTemplate[] = [
       },
     ],
   },
+  ...PRET_TEMPLATES,
 ];
 
 export const MOCK_INSTANCES: ChecklistInstance[] = [
@@ -875,6 +881,7 @@ export const MOCK_INSTANCES: ChecklistInstance[] = [
     questionCount: 72,
     answers: [],
   },
+  ...PRET_INSTANCES,
 ];
 
 export const MOCK_HISTORY: ChecklistInstance[] = [

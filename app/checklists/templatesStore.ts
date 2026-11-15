@@ -174,6 +174,8 @@ export function saveTemplate(template: ChecklistTemplate): { scheduledCount: num
   hydrate();
 
   const existingIdx = STATE.templates.findIndex((t) => t.id === template.id);
+  const previous = existingIdx >= 0 ? STATE.templates[existingIdx] : getFixtureTemplateById(template.id);
+  if (previous) template = { ...template, version: (previous.version ?? 1) + 1 };
   const templates = existingIdx >= 0
     ? STATE.templates.map((t, i) => (i === existingIdx ? template : t))
     : [...STATE.templates, template];
@@ -224,6 +226,7 @@ export function completeStoreInstance(
   answers: ChecklistAnswer[],
   completedBy: string,
   scoreResult?: AuditScoreResult,
+  opts: { pendingSync?: boolean } = {},
 ): boolean {
   hydrate();
 
@@ -232,14 +235,17 @@ export function completeStoreInstance(
     .replace(/\s/g, '')
     .toLowerCase();
 
+  const existing = STATE.instances.find((i) => i.id === instanceId) ?? getFixtureInstanceById(instanceId);
   const completedFields = {
     status: 'complete' as const,
     dueLabel: `Completed today · ${time}`,
     answers,
     completedAt: time,
-    completedDate: DEMO_TODAY,
+    // Task records run on the real calendar; the generic demo stays on its fixture day.
+    completedDate: existing?.siteId ? new Date().toISOString().slice(0, 10) : DEMO_TODAY,
     completedBy,
     ...(scoreResult ? { scoreResult } : {}),
+    ...(opts.pendingSync ? { pendingSync: true } : {}),
   };
 
   const idx = STATE.instances.findIndex((i) => i.id === instanceId);
@@ -257,4 +263,48 @@ export function completeStoreInstance(
   persist();
   notify();
   return true;
+}
+
+// ── Tasks ───────────────────────────────────────────────────────────
+
+/** Save a template without scheduling it: tasks and schedules decide when it's done. */
+export function saveTemplateOnly(template: ChecklistTemplate): void {
+  hydrate();
+  const exists = STATE.templates.some((t) => t.id === template.id);
+  STATE = {
+    ...STATE,
+    templates: exists ? STATE.templates.map((t) => (t.id === template.id ? template : t)) : [...STATE.templates, template],
+  };
+  persist();
+  notify();
+}
+
+/** Add the frozen template copies and per-site records a sent task creates. Ids already present are skipped. */
+export function addTaskRecords(templates: ChecklistTemplate[], instances: ChecklistInstance[]): void {
+  hydrate();
+  const newTemplates = templates.filter((t) => !STATE.templates.some((s) => s.id === t.id));
+  const newInstances = instances.filter((i) => !STATE.instances.some((s) => s.id === i.id) && !getFixtureInstanceById(i.id));
+  if (newTemplates.length === 0 && newInstances.length === 0) return;
+  STATE = { templates: [...STATE.templates, ...newTemplates], instances: [...STATE.instances, ...newInstances] };
+  persist();
+  notify();
+}
+
+/** Patch records in place. Fixture records get a stored copy, which lookups prefer. */
+export function updateStoreInstances(ids: string[], patch: (i: ChecklistInstance) => Partial<ChecklistInstance>): void {
+  hydrate();
+  let instances = STATE.instances.map((i) => (ids.includes(i.id) ? { ...i, ...patch(i) } : i));
+  for (const id of ids) {
+    if (instances.some((i) => i.id === id)) continue;
+    const fixture = getFixtureInstanceById(id);
+    if (fixture) instances = [...instances, { ...fixture, ...patch(fixture) }];
+  }
+  STATE = { ...STATE, instances };
+  persist();
+  notify();
+}
+
+/** Keep answers given so far, so leaving for another screen doesn't lose them. */
+export function saveInstanceProgress(instanceId: string, answers: ChecklistAnswer[]): void {
+  updateStoreInstances([instanceId], (i) => ({ answers, status: i.status === 'complete' ? i.status : answers.length ? 'in_progress' : i.status }));
 }

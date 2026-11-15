@@ -1,0 +1,90 @@
+import { SUPPORT_CENTRE } from '@/components/Pret/people';
+
+/**
+ * Who works at each shop and today's shifts, so a task sent to a named person
+ * can fall back to the shop when they're not on. Names match the cash team
+ * lists and the walkthrough personas. Shifts are the same every day in the demo.
+ */
+
+export type TeamMember = {
+  name: string;
+  role: 'Shop manager' | 'Hub kitchen leader' | 'Shift lead' | 'Team member';
+  siteId: string;
+  /** "06:00-14:30", or null when they're not on today. */
+  shift: string | null;
+};
+
+export type TaskShop = { siteId: string; name: string; short: string; type: 'station' | 'airport' | 'high-street'; hub?: boolean; open: string; close: string };
+
+export const TASK_SHOPS: TaskShop[] = [
+  { siteId: 'fitzroy-espresso', name: 'Pret Victoria Hub', short: 'Victoria Hub', type: 'high-street', hub: true, open: '06:30', close: '19:00' },
+  { siteId: 'fitzroy-kings-cross', name: "Pret King's Cross", short: "King's Cross", type: 'station', open: '05:30', close: '21:00' },
+  { siteId: 'fitzroy-heathrow', name: 'Pret Heathrow T5', short: 'Heathrow T5', type: 'airport', open: '04:30', close: '22:00' },
+  { siteId: 'fitzroy-islington', name: 'Pret Islington', short: 'Islington', type: 'high-street', open: '07:00', close: '18:00' },
+];
+
+export const TEAM: TeamMember[] = [
+  { name: 'Tom Bailey', role: 'Hub kitchen leader', siteId: 'fitzroy-espresso', shift: '05:00-13:30' },
+  { name: 'Grace Lin', role: 'Shift lead', siteId: 'fitzroy-espresso', shift: '06:30-15:00' },
+  { name: 'Femi Adebayo', role: 'Team member', siteId: 'fitzroy-espresso', shift: '11:00-19:00' },
+  { name: 'Priya Shah', role: 'Shop manager', siteId: 'fitzroy-kings-cross', shift: '06:00-14:30' },
+  { name: 'Ade Okoro', role: 'Team member', siteId: 'fitzroy-kings-cross', shift: '05:30-13:30' },
+  { name: 'Lena Novak', role: 'Shift lead', siteId: 'fitzroy-kings-cross', shift: '13:00-21:00' },
+  { name: 'Marta Silva', role: 'Shop manager', siteId: 'fitzroy-heathrow', shift: null },
+  { name: 'Raj Patel', role: 'Shift lead', siteId: 'fitzroy-heathrow', shift: '04:30-13:00' },
+  { name: 'Chloe Dunn', role: 'Team member', siteId: 'fitzroy-heathrow', shift: '12:00-22:00' },
+  { name: 'Kofi Mensah', role: 'Team member', siteId: 'fitzroy-heathrow', shift: '04:30-12:30' },
+  { name: 'Jo Evans', role: 'Shop manager', siteId: 'fitzroy-islington', shift: '07:00-15:30' },
+  { name: 'Casey Park', role: 'Team member', siteId: 'fitzroy-islington', shift: '07:00-13:00' },
+  { name: 'Sam Hill', role: 'Team member', siteId: 'fitzroy-islington', shift: '12:00-18:00' },
+];
+
+export const MANAGER_ROLES: TeamMember['role'][] = ['Shop manager', 'Hub kitchen leader'];
+
+export function shopOf(siteId: string): TaskShop | undefined {
+  return TASK_SHOPS.find(s => s.siteId === siteId);
+}
+
+export function shopName(siteId: string): string {
+  return shopOf(siteId)?.short ?? siteId;
+}
+
+export function teamAt(siteId: string): TeamMember[] {
+  return TEAM.filter(m => m.siteId === siteId);
+}
+
+export function memberNamed(name: string): TeamMember | undefined {
+  return TEAM.find(m => m.name === name);
+}
+
+export function firstName(name: string): string {
+  return name.split(' ')[0];
+}
+
+function minutes(hm: string): number {
+  const [h, m] = hm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/** Is the person on shift at that time today? */
+export function onShiftAt(member: TeamMember, at: Date): boolean {
+  if (!member.shift) return false;
+  const [start, end] = member.shift.split('-').map(minutes);
+  const m = at.getHours() * 60 + at.getMinutes();
+  return m >= start && m <= end;
+}
+
+/** Why a named task can't go to the person, or null if it can. */
+export function fallbackReason(member: TeamMember, due: Date): string | null {
+  const today = new Date().toDateString() === due.toDateString();
+  if (!member.shift) return `${firstName(member.name)} isn't on shift${today ? ' today' : ' that day'}`;
+  if (!onShiftAt(member, due)) return `${firstName(member.name)} isn't on shift at ${due.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  return null;
+}
+
+/** The senders the demo plays: the shop manager for a shop, Leah for the Support Centre. */
+export function senderFor(activeSiteId: string): { name: string; label: string } {
+  if (activeSiteId === 'all-sites') return { name: SUPPORT_CENTRE.name, label: `${SUPPORT_CENTRE.name}, Support Centre` };
+  const manager = teamAt(activeSiteId).find(m => MANAGER_ROLES.includes(m.role));
+  return manager ? { name: manager.name, label: `${manager.name}, ${shopName(activeSiteId)}` } : { name: 'Shop manager', label: 'Shop manager' };
+}
