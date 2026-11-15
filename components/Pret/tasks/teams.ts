@@ -67,6 +67,11 @@ export function teamAt(siteId: string): TeamMember[] {
   return TEAM.filter(m => m.siteId === siteId);
 }
 
+/** A task for two people at one shop names both: "Grace Lin and Femi Adebayo". */
+export function namesIn(assignee: string): string[] {
+  return assignee.split(' and ');
+}
+
 export function memberNamed(name: string): TeamMember | undefined {
   return TEAM.find(m => m.name === name);
 }

@@ -6,7 +6,7 @@ import { Banknote, ClipboardCheck, CloudOff, History, ListChecks, Package, Shiel
 import * as ui from '@/components/Pret/supportCentreUi';
 import { personFor } from '@/components/Pret/people';
 import { isForMe, useShopTodo, type TodoItem } from './todo';
-import { firstName, memberNamed, shopName, type TeamMember } from './teams';
+import { firstName, memberNamed, namesIn, shopName, type TeamMember } from './teams';
 import { dueLabelOf } from './taskStore';
 import { greeting, ShopHeadsUp } from './TaskBriefing';
 import { usePendingSync } from './TaskSteps';
@@ -45,7 +45,10 @@ function source(from: string): string {
 }
 
 function forLabel(item: TodoItem, me: string): string | null {
-  if (item.forName) return item.forName === me ? 'For you' : `For ${firstName(item.forName)}`;
+  if (item.forName) {
+    const names = namesIn(item.forName);
+    return names.includes(me) ? 'For you' : `For ${names.map(firstName).join(' and ')}`;
+  }
   if (item.forRole) return `For the ${item.forRole.toLowerCase()}`;
   if (item.needsManager) return 'Needs a manager';
   return null;

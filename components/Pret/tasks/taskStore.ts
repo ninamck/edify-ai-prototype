@@ -359,7 +359,8 @@ export function resolveDeliveries(recipients: Recipient[], due: Date): Omit<Deli
   const bySite = new Map<string, Omit<Delivery, 'instanceId'>>();
   for (const d of out) {
     const prev = bySite.get(d.siteId);
-    if (!prev || rank(d) < rank(prev)) bySite.set(d.siteId, { ...d, note: d.note ?? prev?.note });
+    if (prev?.assignee && d.assignee) bySite.set(d.siteId, { ...prev, assignee: `${prev.assignee} and ${d.assignee}` });
+    else if (!prev || rank(d) < rank(prev)) bySite.set(d.siteId, { ...d, note: d.note ?? prev?.note });
   }
   return [...bySite.values()];
 }

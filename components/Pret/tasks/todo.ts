@@ -9,7 +9,7 @@ import {
   cashTasksFor, rulesFor, useCashCloses, useCashCollections, useCashCounts, useCashRequests, useRuleChanges, type CashTask,
 } from '@/components/Pret/cashStore';
 import { materialiseSchedules, progressOf, recordDue, useTaskSchedules } from './taskStore';
-import { MANAGER_ROLES, teamAt, type TeamMember } from './teams';
+import { MANAGER_ROLES, namesIn, teamAt, type TeamMember } from './teams';
 
 /** One thing on a shop's day, whatever made it. */
 export type TodoItem = {
@@ -172,7 +172,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
 /** Is the item for this person: named, their role, a manager task, or anyone at the shop. */
 export function isForMe(item: TodoItem, me: TeamMember | undefined): boolean {
   if (!me) return true;
-  if (item.forName) return item.forName === me.name;
+  if (item.forName) return namesIn(item.forName).includes(me.name);
   if (item.forRole) return item.forRole === me.role || (MANAGER_ROLES.includes(me.role) && !teamAt(me.siteId).some(m => m.role === item.forRole && m.shift));
   if (item.needsManager) return MANAGER_ROLES.includes(me.role);
   return true;
