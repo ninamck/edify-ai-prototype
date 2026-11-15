@@ -24,7 +24,11 @@ export type TaskAsk = {
   dueText?: string;
   repeat?: { every: TaskSchedule['every']; time: TaskTime };
   needsManager: boolean;
+  /** From "because …": the team sees it on the task. */
+  why?: string;
 };
+
+const MANAGER_ONLY = /,?\s*\b(?:a manager (?:needs to|should|must|has to) do (?:it|this)|needs a manager|managers? only)\b/i;
 
 const norm = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim();
 
@@ -136,7 +140,7 @@ function stepType(text: string): { responseType: ResponseType; edifyAction?: Edi
   if (/\bhow many\b|\bnumber of\b/.test(t)) return { responseType: 'number' };
   if (/\bread\b|\bbriefing\b|\bnew card\b/.test(t)) return { responseType: 'read_confirm' };
   if (/\bnote\b|\bwrite\b|\bdescribe\b|\bwhy\b|\btell me\b/.test(t)) return { responseType: 'text' };
-  if (/\bphoto\b|\bpicture\b|\bpic\b/.test(t)) return { responseType: 'checkbox', allowPhoto: true };
+  if (/\bphoto(graph)?s?\b|\bpicture\b|\bpic\b/.test(t)) return { responseType: 'checkbox', allowPhoto: true };
   return { responseType: 'checkbox' };
 }
 
@@ -277,7 +281,9 @@ export function parseWhen(text: string, siteIds: string[], now = new Date()): Pi
 
 // ── All together ────────────────────────────────────────────────────
 
-export function parseTaskAsk(text: string, senderSite = currentSiteId(), now = new Date()): TaskAsk {
+export function parseTaskAsk(full: string, senderSite = currentSiteId(), now = new Date()): TaskAsk {
+  const because = /,?\s*\bbecause\b\s+([^.;]+)/i.exec(full);
+  const text = full.replace(/,?\s*\bbecause\b.*$/i, '').replace(MANAGER_ONLY, '').trim();
   const colon = text.indexOf(':');
   const head = colon > 0 ? text.slice(0, colon) : text.replace(/\b(to|that they|asking them to)\b\s+(?=(check|clean|count|make|put|take|log|read|tell|photo|wipe|restock|move|change|fix|replace|probe|record|remove)\b).*$/i, '');
   const who = findRecipients(head.replace(/^\/task\b/i, ''), senderSite);
@@ -295,7 +301,8 @@ export function parseTaskAsk(text: string, senderSite = currentSiteId(), now = n
     partLabel: what?.partLabel,
     dueAt: when?.dueAt,
     repeat: when?.repeat,
-    needsManager: who.needsManager || /\bneeds? a manager\b|\bmanager to\b/.test(norm(text)),
+    needsManager: who.needsManager || MANAGER_ONLY.test(full) || /\bmanager to\b/.test(norm(text)),
+    why: because ? `${because[1].trim().charAt(0).toUpperCase()}${because[1].trim().slice(1)}.` : undefined,
   };
 }
 

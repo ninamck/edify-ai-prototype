@@ -409,7 +409,9 @@ Notes:
 
 As All sites, on the home screen.
 
-1. Type "Send a task to Priya, Jo and Marta". Edify asks what needs doing: "check the allergen cards and photograph the wrap shelf". Then when: "by 3pm tomorrow".
+The one-sentence version, which fills the whole card with no questions: "Ask Priya, Jo and Marta to check the allergen cards, photograph the wrap shelf and bin any old labels by 3pm tomorrow, a manager needs to do it, because the wrap recipe now contains mustard". It shows three people at three shops, Priya's fallback to the shop, three steps with a photo step, the due time, "Needs a manager", the why, and a warning that no manager is on at King's Cross at 15:00.
+
+1. Or build it up: type "Send a task to Priya, Jo and Marta". Edify asks what needs doing: "check the allergen cards and photograph the wrap shelf". Then when: "by 3pm tomorrow".
 2. The card shows the task, who gets it and, for each shop, what happens. Priya isn't on shift at 15:00, so it goes to King's Cross for whoever is on. Each shop shows how many other things are open that day, and flags a busy day.
 3. Change the steps, the step types, the due time, the repeat, "Needs a manager" or the why. Nothing goes out until **Send to 3 shops**.
 4. Try "ask the shift leads at every shop to check the fridge door seals by 3pm tomorrow". Heathrow and Islington have no shift lead on at 15:00, so Marta and Jo cover it.

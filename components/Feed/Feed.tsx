@@ -9480,6 +9480,16 @@ export default function Feed({
     // A task being asked for in the chat is waiting on who, what or when.
     if (explicitChart === undefined && !tableOpts && commandRunner.answerPending(text)) return;
 
+    // Sending a task is always an explicit ask, so it wins over keyword
+    // detectors that fire on words inside it ("the wrap recipe changed").
+    if (explicitChart === undefined && !tableOpts && !awaitingRecipeName) {
+      const taskIntent = parseCommand(text);
+      if (taskIntent?.commandId === 'send-task') {
+        commandRunner.runCommand(taskIntent, { userText: text });
+        return;
+      }
+    }
+
     // Recipe-name answer — the "Update recipe" suggestion asks "what kind
     // of recipe?" first (startRecipeAsk), then routes the operator's reply
     // into the recipe builder seeded with whatever they named. `append`

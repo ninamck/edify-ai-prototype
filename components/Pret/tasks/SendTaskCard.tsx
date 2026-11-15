@@ -13,7 +13,7 @@ import {
 } from './taskStore';
 import { stepFrom, type TaskAsk } from './parseTask';
 import { EDIFY_ACTION } from './TaskSteps';
-import { TASK_SHOPS, TEAM, senderFor, shopName } from './teams';
+import { MANAGER_ROLES, TASK_SHOPS, TEAM, onShiftAt, senderFor, shopName, teamAt } from './teams';
 
 const STEP_TYPES: { id: string; label: string; responseType: ResponseType; photo?: boolean; edify?: EdifyActionKind }[] = [
   { id: 'tick', label: 'Tick', responseType: 'checkbox' },
@@ -78,7 +78,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   const [due, setDue] = useState(() => localInput(ask.dueAt ?? new Date(Date.now() + 2 * 3600000).toISOString()));
   const [repeat, setRepeat] = useState<TaskDraft['repeat'] | undefined>(ask.repeat);
   const [needsManager, setNeedsManager] = useState(ask.needsManager);
-  const [why, setWhy] = useState('');
+  const [why, setWhy] = useState(ask.why ?? '');
   const [merge, setMerge] = useState<Record<string, string>>({});
   const [newStep, setNewStep] = useState('');
   const [receipt, setReceipt] = useState<(SendReceipt & { draft: TaskDraft }) | null>(null);
@@ -112,7 +112,8 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
     const sameCount = isCount
       ? countTasks.find(c => c.siteId === d.siteId && c.status === 'open' && c.title.toLowerCase().split(/\W+/).some(w => countWords.has(stem(w))))
       : undefined;
-    return { ...d, open, similar, has, sameCount };
+    const noManager = !teamAt(d.siteId).some(m => MANAGER_ROLES.includes(m.role) && onShiftAt(m, dueDate));
+    return { ...d, open, similar, has, sameCount, noManager };
   });
 
   if (state === 'cancelled') return <p style={ui.muted}>Not sent.</p>;
@@ -281,6 +282,11 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
                       ? `${d.similar.templateName} is already on their list and has this step. Add a note to it instead of sending it twice.`
                       : `${d.similar.templateName} is already on their list. Add this to it instead of sending another.`}
                   </label>
+                )}
+                {needsManager && d.noManager && (
+                  <span style={{ ...ui.muted, color: 'var(--color-warning)', fontWeight: 600 }}>
+                    No manager is on at {dueDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Make it earlier, or untick &ldquo;Needs a manager&rdquo;.
+                  </span>
                 )}
                 {d.sameCount && (
                   <span style={{ ...ui.muted, color: 'var(--color-text-primary)' }}>
