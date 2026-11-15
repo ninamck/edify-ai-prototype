@@ -4,6 +4,7 @@ import Sidebar from '@/components/Sidebar/Sidebar';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter, usePathname } from 'next/navigation';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
@@ -13,7 +14,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.endsWith('/settings/alerts')) return 'Alert settings';
   if (pathname.includes('/report/')) return 'Audit report';
   if (pathname.includes('/complete/') && pathname.split('/').length > 4) return 'Complete checklist';
-  if (pathname.endsWith('/complete')) return 'Complete tasks';
+  if (pathname.endsWith('/complete')) return 'To do';
   if (pathname.includes('/history/')) return 'Checklist record';
   if (pathname.endsWith('/history')) return 'History';
   if (pathname.endsWith('/new')) return 'Create checklist';
@@ -26,6 +27,7 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const title = getPageTitle(pathname);
+  const { activeSite } = useActiveSite();
 
   const isComplete = pathname.includes('/complete');
   const isHistory = pathname.includes('/history');
@@ -81,7 +83,7 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
       >
       <AreaTopBar
         title={title}
-        siteName="Pret Victoria Hub"
+        siteName={activeSite.name}
         onBack={handleBack}
       />
 

@@ -4,10 +4,10 @@ import { usePretState, readPretState, writePretState } from '@/components/Pret/p
 import { whenDate } from '@/components/Pret/countStore';
 import { addTaskRecords, getChecklistStore, findTemplateById, mergeInstances, saveTemplateOnly, updateStoreInstances } from '@/app/checklists/templatesStore';
 import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
-import type { ChecklistInstance, ChecklistQuestion, ChecklistTemplate } from '@/app/checklists/types';
+import type { ChecklistAnswer, ChecklistInstance, ChecklistQuestion, ChecklistTemplate } from '@/app/checklists/types';
 import { appliesTo, type Where, whereLabel } from '@/components/Pret/rules/catalogue';
 import { eventsOn, type ShopEvent } from '@/components/Pret/shopEvents';
-import { TASK_SHOPS, fallbackReason, memberNamed, shopName, shopOf } from './teams';
+import { MANAGER_ROLES, TASK_SHOPS, fallbackReason, memberNamed, onShiftAt, shopName, shopOf, teamAt } from './teams';
 
 /**
  * Tasks: anything a shop has to do by a time. A task is a checklist with one
@@ -94,7 +94,7 @@ const SEED_SENT: SentTask[] = [
     deliveries: [
       { siteId: 'fitzroy-kings-cross', instanceId: 'pi-allergen-kx', assignee: 'Priya Shah' },
       { siteId: 'fitzroy-islington', instanceId: 'pi-allergen-is', assignee: 'Jo Evans' },
-      { siteId: 'fitzroy-heathrow', instanceId: 'pi-allergen-hr', note: "Marta isn't on shift today, so it went to the shop" },
+      { siteId: 'fitzroy-heathrow', instanceId: 'pi-allergen-hr', note: "Marta isn't on shift until 13:00, so it went to the shop" },
       { siteId: 'fitzroy-espresso', instanceId: 'pi-allergen-vh', assignee: 'Tom Bailey' },
     ],
     why: 'The wrap recipe changed overnight: it now contains mustard.',
@@ -186,6 +186,7 @@ const PRODUCTION_SITE: Record<string, string> = {
   'fitzroy-kings-cross': 'site-spoke-south',
   'fitzroy-heathrow': 'site-hybrid-airport',
   'fitzroy-islington': 'site-standalone-north',
+  'fitzroy-gatwick': 'site-hybrid-hub-gatwick',
 };
 
 /** A full closure (from Events and closures) stops a shop's scheduled tasks that day. */
@@ -206,7 +207,7 @@ export function scheduledRecords(schedules: TaskSchedule[], day: Date): Checklis
     const template = findTemplateById(s.templateId);
     if (!template) continue;
     for (const shop of TASK_SHOPS) {
-      if (!appliesTo(s.where, shop.siteId) || closedOn(shop.siteId, day)) continue;
+      if ((s.where.kind !== 'all' && !appliesTo(s.where, shop.siteId)) || closedOn(shop.siteId, day)) continue;
       const due = dueFor(s.time, shop.siteId, day);
       out.push({
         id: `sch-${s.id}-${shop.siteId}-${isoDay(day)}`,
@@ -229,9 +230,63 @@ export function scheduledRecords(schedules: TaskSchedule[], day: Date): Checklis
   return out;
 }
 
+const FIELD_ANSWER: Record<string, string | number | boolean> = { temperature: 3.4, checkbox: true, text: 'OK' };
+
+function plainAnswers(template: ChecklistTemplate): ChecklistAnswer[] {
+  return template.questions.filter(q => !q.parentQuestionId).map(q => {
+    switch (q.responseType) {
+      case 'temperature': return { questionId: q.id, value: 3.4 };
+      case 'number': return { questionId: q.id, value: 1 };
+      case 'text': return { questionId: q.id, value: 'All fine' };
+      case 'rating': return { questionId: q.id, value: 'great' };
+      case 'read_confirm': return { questionId: q.id, value: true };
+      case 'edify_action': return { questionId: q.id, value: 'Done in Edify' };
+      case 'repeating_group':
+        return {
+          questionId: q.id,
+          value: null,
+          rows: ['Front chiller', 'Back fridge', 'Drinks fridge'].map((name, n) => ({
+            id: `${q.id}-r${n}`,
+            values: Object.fromEntries((q.groupFields ?? []).map((f, k) => [f.id, k === 0 ? name : FIELD_ANSWER[f.type] ?? 'OK'])),
+          })),
+        };
+      default: return { questionId: q.id, value: true };
+    }
+  });
+}
+
+function amPm(d: Date): string {
+  return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+}
+
+/**
+ * The shop's day so far: when today's records are first made, anything due
+ * more than 90 minutes ago is already done by someone who was on shift, so the
+ * demo looks like a working shop at any time of day.
+ */
+function asSoFar(records: ChecklistInstance[], now: Date): ChecklistInstance[] {
+  return records.map(r => {
+    const due = r.dueAt ? new Date(r.dueAt) : null;
+    if (!due || due.getTime() > now.getTime() - 90 * 60000 || due.toDateString() !== now.toDateString()) return r;
+    const template = findTemplateById(r.templateId);
+    const doneAt = new Date(due.getTime() - 12 * 60000);
+    const team = teamAt(r.siteId ?? '').filter(m => onShiftAt(m, doneAt));
+    const by = (r.needsManager ? team.find(m => MANAGER_ROLES.includes(m.role)) : team.find(m => !MANAGER_ROLES.includes(m.role))) ?? team[0];
+    return {
+      ...r,
+      status: 'complete' as const,
+      answers: template ? plainAnswers(template) : [],
+      completedAt: amPm(doneAt),
+      completedDate: isoDay(now),
+      completedBy: by?.name ?? 'Shop team',
+      dueLabel: `Completed today · ${amPm(doneAt)}`,
+    };
+  });
+}
+
 export function materialiseSchedules(day = new Date()) {
   const schedules = readPretState<TaskSchedule[]>('task-schedules', SEED_SCHEDULES);
-  addTaskRecords([], scheduledRecords(schedules, day));
+  addTaskRecords([], asSoFar(scheduledRecords(schedules, day), new Date()));
 }
 
 // ── Sending ─────────────────────────────────────────────────────────

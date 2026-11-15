@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useChecklistStore, mergeInstances } from '@/app/checklists/templatesStore';
+import { useChecklistStore, mergeInstances, mergeTemplates } from '@/app/checklists/templatesStore';
 import { useCorrectiveActions } from '@/app/checklists/correctiveActionsStore';
 import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
 import { COUNT_TASK_LABEL, useCountTasks, whenDate } from '@/components/Pret/countStore';
@@ -79,6 +79,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
 
   return useMemo(() => {
     const items: TodoItem[] = [];
+    const templates = mergeTemplates(store.templates);
     for (const i of mergeInstances(store.instances)) {
       if (i.siteId !== siteId || i.cancelled) continue;
       const due = recordDue(i);
@@ -87,7 +88,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
       if (done && i.completedDate !== new Date().toISOString().slice(0, 10)) continue;
       items.push({
         id: i.id,
-        kind: i.questionCount > 1 ? 'Checklist' : 'Task',
+        kind: templates.find(t => t.id === i.templateId)?.hidden ? 'Task' : 'Checklist',
         title: i.templateName,
         why: i.why,
         from: i.fromLabel ?? 'Schedule',
@@ -163,7 +164,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
       if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
       return (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0);
     });
-  }, [store.instances, countTasks, cashTasks, actions, siteId, now]);
+  }, [store.instances, store.templates, countTasks, cashTasks, actions, siteId, now]);
 }
 
 /** Is the item for this person: named, their role, a manager task, or anyone at the shop. */

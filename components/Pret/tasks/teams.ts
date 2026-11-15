@@ -21,6 +21,7 @@ export const TASK_SHOPS: TaskShop[] = [
   { siteId: 'fitzroy-kings-cross', name: "Pret King's Cross", short: "King's Cross", type: 'station', open: '05:30', close: '21:00' },
   { siteId: 'fitzroy-heathrow', name: 'Pret Heathrow T5', short: 'Heathrow T5', type: 'airport', open: '04:30', close: '22:00' },
   { siteId: 'fitzroy-islington', name: 'Pret Islington', short: 'Islington', type: 'high-street', open: '07:00', close: '18:00' },
+  { siteId: 'fitzroy-gatwick', name: 'Pret Gatwick Hub', short: 'Gatwick Hub', type: 'airport', hub: true, open: '04:00', close: '22:00' },
 ];
 
 export const TEAM: TeamMember[] = [
@@ -30,13 +31,16 @@ export const TEAM: TeamMember[] = [
   { name: 'Priya Shah', role: 'Shop manager', siteId: 'fitzroy-kings-cross', shift: '06:00-14:30' },
   { name: 'Ade Okoro', role: 'Team member', siteId: 'fitzroy-kings-cross', shift: '05:30-13:30' },
   { name: 'Lena Novak', role: 'Shift lead', siteId: 'fitzroy-kings-cross', shift: '13:00-21:00' },
-  { name: 'Marta Silva', role: 'Shop manager', siteId: 'fitzroy-heathrow', shift: null },
+  { name: 'Marta Silva', role: 'Shop manager', siteId: 'fitzroy-heathrow', shift: '13:00-22:00' },
   { name: 'Raj Patel', role: 'Shift lead', siteId: 'fitzroy-heathrow', shift: '04:30-13:00' },
   { name: 'Chloe Dunn', role: 'Team member', siteId: 'fitzroy-heathrow', shift: '12:00-22:00' },
   { name: 'Kofi Mensah', role: 'Team member', siteId: 'fitzroy-heathrow', shift: '04:30-12:30' },
   { name: 'Jo Evans', role: 'Shop manager', siteId: 'fitzroy-islington', shift: '07:00-15:30' },
   { name: 'Casey Park', role: 'Team member', siteId: 'fitzroy-islington', shift: '07:00-13:00' },
   { name: 'Sam Hill', role: 'Team member', siteId: 'fitzroy-islington', shift: '12:00-18:00' },
+  { name: 'Dan Kerr', role: 'Hub kitchen leader', siteId: 'fitzroy-gatwick', shift: '04:00-12:30' },
+  { name: 'Aisha Rahman', role: 'Shift lead', siteId: 'fitzroy-gatwick', shift: '12:00-22:00' },
+  { name: 'Ben Ward', role: 'Team member', siteId: 'fitzroy-gatwick', shift: '04:00-12:00' },
 ];
 
 export const MANAGER_ROLES: TeamMember['role'][] = ['Shop manager', 'Hub kitchen leader'];

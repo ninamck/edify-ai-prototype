@@ -187,7 +187,7 @@ export const PRET_INSTANCES: ChecklistInstance[] = [
     id: 'pi-allergen-hr',
     site: PRET_SHOP_NAMES['fitzroy-heathrow'],
     siteId: 'fitzroy-heathrow',
-    why: `${ALLERGEN.why} Sent to Marta Silva, who isn't on shift today, so it went to the shop.`,
+    why: `${ALLERGEN.why} Sent to Marta Silva, who isn't on shift until 13:00, so it went to the shop.`,
     status: 'pending',
     answers: [],
   },

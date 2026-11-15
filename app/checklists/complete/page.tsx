@@ -20,6 +20,8 @@ import { hmLabel } from '@/components/Pret/cashFixtures';
 import type { CashTask } from '@/components/Pret/cashStore';
 import { useChecklistStore, mergeInstances } from '../templatesStore';
 import type { ChecklistInstance, CorrectiveAction, InstanceStatus, UserRole } from '../types';
+import ShopTodo, { SupportCentreTodo } from '@/components/Pret/tasks/ShopTodo';
+import { shopOf } from '@/components/Pret/tasks/teams';
 
 const STATUS_CONFIG: Record<InstanceStatus, { label: string; bg: string; text: string }> = {
   pending: { label: 'Pending', bg: '#FEF6DA', text: '#001C35' },
@@ -342,6 +344,13 @@ function CashTaskCard({ task, onClick }: { task: CashTask; onClick: () => void }
 }
 
 export default function CompleteTasksPage() {
+  const { activeSiteId, brand } = useActiveSite();
+  if (brand === 'pret' && activeSiteId === 'all-sites') return <SupportCentreTodo />;
+  if (brand === 'pret' && shopOf(activeSiteId)) return <ShopTodo siteId={activeSiteId} />;
+  return <GenericTodo />;
+}
+
+function GenericTodo() {
   const router = useRouter();
   const { activeSiteId } = useActiveSite();
   const [countTasks] = useCountTasks();
