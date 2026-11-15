@@ -91,7 +91,7 @@ A task goes to one of three kinds of recipient.
 
 "Needs a manager" is optional on any task: anyone can do the steps, but only a manager can sign it off.
 
-**A named person's task falls back to the site** if they aren't on shift when it's due, or haven't started it by the due time. The sender is told: "Sam isn't on shift today, so the fridge seal check went to Shoreditch." Shifts change, and a task waiting for someone who has gone home is a task nobody does. The record always names whoever did it.
+**A named person's task falls back to the site** if they aren't on shift when it's due, or haven't started it by the due time. Where the customer doesn't run rotas in Edify, the task is visible to the whole site from the start. The sender is told: "Sam isn't on shift today, so the fridge seal check went to Shoreditch." Shifts change, and a task waiting for someone who has gone home is a task nobody does. The record always names whoever did it.
 
 ## 7. How a task arrives
 
@@ -215,7 +215,7 @@ Too many tasks is the same problem as too many toggles: every team adds one more
 
 1. **Every new task or schedule shows the recipient's day before and after.** It's the impact preview from the rules catalogue, applied to time.
 2. **Duplicates merge** (section 7).
-3. **Who can send to whom** follows the same "where it applies" ladder as rules. A GM sends to their own team. An area manager sends to their sites. Head office sends to every site. A franchisor's reach into franchise sites is an open question.
+3. **Who can send to whom** follows the same "where it applies" ladder as rules. A GM sends to their own team. An area manager sends to their sites. Head office sends to every site, including franchise sites.
 4. **Schedule health.** Tasks skipped or done late at most sites show in head office's briefing, because a schedule nobody can meet is a bad schedule, not a bad site.
 
 ## 15. What changes on the Rules page
@@ -245,20 +245,23 @@ Priya's briefing from the PDF, line by line:
 | Order cut-off is 14:00 | The order schedule |
 | Two cash spot checks today | The spot-check schedule |
 
-## 17. Open questions
+## 17. Decided
+
+- **Franchisors can send operational tasks to franchise sites,** not only "read and confirm". The same "where it applies" ladder sets which sites each person can reach.
+- **Without a rota in Edify, a named person's task is visible to the whole site** and anyone there can do it. The named person still sees it first on their own list.
+- **Site tasks work offline.** Steps, photos and answers save on the device and send when the connection returns. The record keeps the time each step was done, not the time it synced.
+
+## 18. Open questions
 
 | Question | Who resolves it | By when |
 |---|---|---|
-| Can a franchisor send operational tasks to franchise sites, or only "read and confirm"? | Nina and Beth | Before the first franchise customer |
 | Does a named person's task fall back at the due time, or when they haven't started a set time before it? | Nina | Next design pass |
-| The fallback needs to know who's on shift. What happens for customers who don't run rotas in Edify? The proposal is to fall back at the due time if not started | Gio and Dave | Before build |
 | How do today's checklist customers move across without anything changing for their staff on day one? | Gio and Dave | Before any build estimate |
-| Do checklist tasks need to work offline on site tablets with patchy wifi? | Gio and Dave | Before build |
 | Will Pret's auditors accept checklist tasks in place of standalone checklists? | Nina with Pret's working group | Walkthroughs |
 | Does the briefing need a fifth part for Edify's own actions overnight? | Nina | Next design pass |
 | Which events, besides opening, delivery, cut-off and close, do relative times need? | Nina, against two customers' days | Before the model is fixed |
 
-## 18. Build order
+## 19. Build order
 
 1. **The task model with steps, and one To do list** covering today's checklist instances, count tasks and cash tasks, sorted by due time.
 2. **Templates as saved tasks,** with sending the whole checklist, a section or one step, and versioning. Today's templates move across here: each template's frequency, time, sites and roles become a schedule automatically, so nothing changes for staff.
