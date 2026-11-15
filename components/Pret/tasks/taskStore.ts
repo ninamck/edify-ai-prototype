@@ -260,14 +260,18 @@ function amPm(d: Date): string {
 }
 
 /**
- * The shop's day so far: when today's records are first made, anything due
- * more than 90 minutes ago is already done by someone who was on shift, so the
- * demo looks like a working shop at any time of day.
+ * The shop's day so far: when today's records are first made, anything already
+ * due is done by someone who was on shift, so the demo looks like a working
+ * shop at any time of day. King's Cross is the shop running behind: whatever
+ * fell due there in the last three hours is still open.
  */
+const BEHIND_SITE = 'fitzroy-kings-cross';
+
 function asSoFar(records: ChecklistInstance[], now: Date): ChecklistInstance[] {
   return records.map(r => {
     const due = r.dueAt ? new Date(r.dueAt) : null;
-    if (!due || due.getTime() > now.getTime() - 90 * 60000 || due.toDateString() !== now.toDateString()) return r;
+    if (!due || due.getTime() > now.getTime() || due.toDateString() !== now.toDateString()) return r;
+    if (r.siteId === BEHIND_SITE && due.getTime() > now.getTime() - 3 * 3600000) return r;
     const template = findTemplateById(r.templateId);
     const doneAt = new Date(due.getTime() - 12 * 60000);
     const team = teamAt(r.siteId ?? '').filter(m => onShiftAt(m, doneAt));
