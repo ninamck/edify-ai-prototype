@@ -1,11 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { AREAS, SHOPS, appliesTo, dayLabel, todayIso, useCatalogue, whereLabel, type Area, type CatalogueEntry, type Kind } from '@/components/Pret/rules/catalogue';
 import { RULE_EXAMPLES } from '@/components/Pret/rules/ask';
 import RulesCommandPanel, { RuleStructure } from '@/components/Pret/rules/RulesCommandPanel';
+import Link from 'next/link';
+import { mergeTemplates, useChecklistStore } from '@/app/checklists/templatesStore';
+import { scheduleLabel, useTaskSchedules, type TaskSchedule } from '@/components/Pret/tasks/taskStore';
+
+/** A task schedule read as a catalogue entry, so it sits with the other schedules. */
+function scheduleEntry(s: TaskSchedule, name: string): CatalogueEntry {
+  return {
+    id: `task-${s.id}`, area: 'tasks', kind: 'schedule',
+    sentence: `${name}, ${scheduleLabel(s).replace(/^E/, 'e')}${s.needsManager ? '. A manager does it' : ''}.`,
+    where: s.where, from: s.from, setBy: s.setBy, why: s.why, reqs: [],
+  };
+}
 
 const KIND_SECTION: { kind: Kind; title: string; blurb: string }[] = [
   { kind: 'rule', title: 'Rules', blurb: 'When something happens, Edify checks it or acts.' },
@@ -58,7 +70,17 @@ function EntryRow({ entry, open, onToggle, highlighted }: { entry: CatalogueEntr
 
 /** Pret's rules, values and schedules by area. Changes go through the Command Centre, which previews them first. */
 export default function RulesPage() {
-  const [catalogue] = useCatalogue();
+  const [rules] = useCatalogue();
+  const [schedules] = useTaskSchedules();
+  const store = useChecklistStore();
+  const templates = mergeTemplates(store.templates);
+  const catalogue = [
+    ...rules,
+    ...schedules.flatMap(s => {
+      const t = templates.find(x => x.id === s.templateId);
+      return t ? [scheduleEntry(s, t.name)] : [];
+    }),
+  ];
   const [area, setArea] = useState<Area>('ordering');
   const [shop, setShop] = useState('all');
   const [search, setSearch] = useState('');
@@ -90,7 +112,7 @@ export default function RulesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const scoped = useMemo(() => catalogue.filter(e => shop === 'all' || appliesTo(e.where, shop)), [catalogue, shop]);
+  const scoped = catalogue.filter(e => shop === 'all' || appliesTo(e.where, shop));
   const q = search.trim().toLowerCase();
   const searched = q ? scoped.filter(e => e.sentence.toLowerCase().includes(q) || e.reqs.some(r => r.toLowerCase().includes(q))) : [];
   const inArea = scoped.filter(e => e.area === area);
@@ -197,6 +219,13 @@ export default function RulesPage() {
               );
             })}
             {inArea.length === 0 && <p style={ui.muted}>Nothing in this area applies at that shop.</p>}
+            {area === 'tasks' && (
+              <p style={ui.muted}>
+                Each schedule puts a checklist on every shop&rsquo;s To do list at the time shown, unless the shop is closed that day.
+                Today&rsquo;s progress is on the <Link href="/support-centre/tasks">Tasks page</Link>. To add one, ask on the home screen,
+                like &ldquo;send the fridge temperatures to every shop every day at 15:00&rdquo;.
+              </p>
+            )}
           </div>
         </>
       )}

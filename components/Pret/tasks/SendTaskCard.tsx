@@ -93,6 +93,11 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   // Days ahead don't have their scheduled checklists yet, so count what the schedules will add.
   const records = [...stored, ...scheduledRecords(schedules, new Date(today)).filter(r => !stored.some(x => x.id === r.id))];
 
+  const stepText = [title, ...roots.map(r => r.name)].join(' ');
+  const isCount = /\bcount/i.test(stepText);
+  const stem = (w: string) => w.replace(/s$/, '');
+  const countWords = new Set(stepText.toLowerCase().split(/\W+/).filter(w => w.length > 3 && !/^count/.test(w)).map(stem));
+
   /** How full each shop's day already is, and anything like this already on it. */
   const perShop = deliveries.map(d => {
     const onDay = records.filter(r => r.siteId === d.siteId && r.dueAt && whenDate(r.dueAt).toDateString() === today);
@@ -104,7 +109,10 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
       r.templateName.toLowerCase().split(/\W+/).filter(w => words.has(w)).length >= 2
     ));
     const has = similar ? findTemplateById(similar.templateId)?.questions.some(q => roots.some(r => r.name === q.name)) : false;
-    return { ...d, open, similar, has };
+    const sameCount = isCount
+      ? countTasks.find(c => c.siteId === d.siteId && c.status === 'open' && c.title.toLowerCase().split(/\W+/).some(w => countWords.has(stem(w))))
+      : undefined;
+    return { ...d, open, similar, has, sameCount };
   });
 
   if (state === 'cancelled') return <p style={ui.muted}>Not sent.</p>;
@@ -273,6 +281,11 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
                       ? `${d.similar.templateName} is already on their list and has this step. Add a note to it instead of sending it twice.`
                       : `${d.similar.templateName} is already on their list. Add this to it instead of sending another.`}
                   </label>
+                )}
+                {d.sameCount && (
+                  <span style={{ ...ui.muted, color: 'var(--color-text-primary)' }}>
+                    &ldquo;{d.sameCount.title}&rdquo; is already open there, from {d.sameCount.raisedBy}. If it&rsquo;s the same count, you don&rsquo;t need to send this.
+                  </span>
                 )}
               </li>
             ))}

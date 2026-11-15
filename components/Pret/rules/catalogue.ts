@@ -6,7 +6,7 @@ import { usePretState } from '@/components/Pret/pretStore';
  * with its own values. See RULES-CATALOGUE.md.
  */
 
-export type Area = 'forecast' | 'ordering' | 'counting' | 'deliveries' | 'transfers' | 'cash';
+export type Area = 'forecast' | 'ordering' | 'counting' | 'deliveries' | 'transfers' | 'cash' | 'tasks';
 export type Kind = 'rule' | 'value' | 'schedule';
 
 export const AREAS: { id: Area; label: string }[] = [
@@ -16,6 +16,7 @@ export const AREAS: { id: Area; label: string }[] = [
   { id: 'deliveries', label: 'Deliveries and credits' },
   { id: 'transfers', label: 'Transfers' },
   { id: 'cash', label: 'Cash' },
+  { id: 'tasks', label: 'Tasks and checklists' },
 ];
 
 /** The points in Edify's workflows a rule can attach to. */

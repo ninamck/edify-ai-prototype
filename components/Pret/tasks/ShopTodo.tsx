@@ -9,6 +9,7 @@ import { isForMe, useShopTodo, type TodoItem } from './todo';
 import { firstName, memberNamed, shopName } from './teams';
 import { dueLabelOf } from './taskStore';
 import { ShopBriefing } from './TaskBriefing';
+import { usePendingSync } from './TaskSteps';
 
 function time(d: Date): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -94,6 +95,7 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
   const person = personFor(siteId);
   const me = memberNamed(person.name);
   const items = useShopTodo(siteId);
+  usePendingSync(siteId);
   const [view, setView] = useState<'me' | 'everyone'>('me');
   const mine = items.filter(i => isForMe(i, me));
   const shown = view === 'me' ? mine : items;
