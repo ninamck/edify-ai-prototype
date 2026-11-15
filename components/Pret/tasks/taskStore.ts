@@ -28,6 +28,8 @@ export type Delivery = {
   assigneeRole?: string;
   /** Why it went somewhere other than asked, or that it merged. */
   note?: string;
+  /** It went somewhere other than asked. */
+  fellBack?: boolean;
 };
 
 export type SentTask = {
@@ -330,15 +332,26 @@ export function recipientLabel(r: Recipient): string {
 }
 
 /** Where each recipient's task actually lands, with fallbacks for people who aren't on shift. */
+/** A role goes to whoever holds it on shift then. A manager covers a missing shift lead; otherwise the shop gets it. */
+function roleDelivery(siteId: string, role: string, due: Date): Omit<Delivery, 'instanceId'> {
+  const on = teamAt(siteId).filter(m => onShiftAt(m, due));
+  const at = due.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const holders = on.filter(m => m.role === role);
+  if (holders.length) return { siteId, assigneeRole: role, note: `${holders.map(m => m.name.split(' ')[0]).join(' or ')} is on then` };
+  const manager = on.find(m => MANAGER_ROLES.includes(m.role));
+  if (role === 'Shift lead' && manager) return { siteId, assigneeRole: role, note: `No shift lead on at ${at}, so ${manager.name.split(' ')[0]} covers it`, fellBack: true };
+  return { siteId, note: `No ${role.toLowerCase()} on at ${at}, so it goes to the shop`, fellBack: true };
+}
+
 export function resolveDeliveries(recipients: Recipient[], due: Date): Omit<Delivery, 'instanceId'>[] {
   const out: Omit<Delivery, 'instanceId'>[] = [];
   for (const r of recipients) {
     if (r.kind === 'shop') out.push({ siteId: r.siteId });
-    else if (r.kind === 'role') r.siteIds.forEach(siteId => out.push({ siteId, assigneeRole: r.role }));
+    else if (r.kind === 'role') r.siteIds.forEach(siteId => out.push(roleDelivery(siteId, r.role, due)));
     else {
       const member = memberNamed(r.name);
       const reason = member ? fallbackReason(member, due) : null;
-      out.push(reason ? { siteId: r.siteId, note: `${reason}, so it goes to the shop` } : { siteId: r.siteId, assignee: r.name });
+      out.push(reason ? { siteId: r.siteId, note: `${reason}, so it goes to the shop`, fellBack: true } : { siteId: r.siteId, assignee: r.name });
     }
   }
   // One record per shop. The widest recipient wins: the whole shop, then a role, then a person.

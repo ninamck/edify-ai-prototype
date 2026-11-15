@@ -20,7 +20,8 @@ export type TodoItem = {
   /** Who or what asked. */
   from: string;
   due: Date | null;
-  status: 'overdue' | 'due' | 'done';
+  /** 'later' is a sent task due after today, shown so the shop can plan. */
+  status: 'overdue' | 'due' | 'done' | 'later';
   progress?: { done: number; total: number };
   href: string;
   /** Who it's for: a person's name, a role, or null for anyone at the shop. */
@@ -84,7 +85,8 @@ export function useShopTodo(siteId: string): TodoItem[] {
       if (i.siteId !== siteId || i.cancelled) continue;
       const due = recordDue(i);
       const done = i.status === 'complete';
-      if (!done && due && !isToday(due) && due.getTime() > now) continue;
+      const later = !done && !!due && !isToday(due) && due.getTime() > now;
+      if (later && (!i.fromLabel || due.getTime() > now + 7 * 86400000)) continue;
       if (done && i.completedDate !== new Date().toISOString().slice(0, 10)) continue;
       items.push({
         id: i.id,
@@ -93,7 +95,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
         why: i.why,
         from: i.fromLabel ?? 'Schedule',
         due,
-        status: statusFor(done, due, now),
+        status: later ? 'later' : statusFor(done, due, now),
         progress: progressOf(i),
         href: done ? `/checklists/history/${i.id}` : `/checklists/complete/${i.id}`,
         forName: i.assignee ?? null,
@@ -160,7 +162,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
       });
     }
     return items.sort((a, b) => {
-      const order = { overdue: 0, due: 1, done: 2 };
+      const order = { overdue: 0, due: 1, later: 2, done: 3 };
       if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
       return (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0);
     });
@@ -171,7 +173,7 @@ export function useShopTodo(siteId: string): TodoItem[] {
 export function isForMe(item: TodoItem, me: TeamMember | undefined): boolean {
   if (!me) return true;
   if (item.forName) return item.forName === me.name;
-  if (item.forRole) return item.forRole === me.role;
+  if (item.forRole) return item.forRole === me.role || (MANAGER_ROLES.includes(me.role) && !teamAt(me.siteId).some(m => m.role === item.forRole && m.shift));
   if (item.needsManager) return MANAGER_ROLES.includes(me.role);
   return true;
 }

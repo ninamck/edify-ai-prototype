@@ -312,7 +312,7 @@ export function whoPhrase(recipients: Recipient[]): string {
 /** What Edify says above the confirm card. */
 export function introFor(ask: TaskAsk): string {
   const due = ask.dueAt ? new Date(ask.dueAt) : new Date();
-  const fallbacks = resolveDeliveries(ask.recipients, due).filter(d => d.note).map(d => `${shopName(d.siteId)}: ${d.note}.`);
+  const fallbacks = resolveDeliveries(ask.recipients, due).filter(d => d.fellBack).map(d => `${shopName(d.siteId)}: ${d.note}.`);
   const what = ask.part === 'whole' && ask.title ? ask.title : ask.part === 'step' ? `one step from ${findTemplateById(ask.templateId ?? '')?.name ?? 'the checklist'}` : 'the task';
   const when = ask.repeat ? `${everyLabel(ask.repeat.every).replace(/^Every/, 'every')}, ${timeLabel(ask.repeat.time)}` : `due ${dueLabelOf(due)}`;
   return [`Here's ${what} for ${whoPhrase(ask.recipients)}, ${when}.`, ...fallbacks, ...ask.notes, 'Check it and send. Nothing goes out until you do.'].join(' ');

@@ -60,7 +60,7 @@ function TodoRow({ item, me }: { item: TodoItem; me: string }) {
             <span style={ui.pill('good')}>Done{item.doneAt ? ` ${item.doneAt}` : ''}</span>
           ) : item.due ? (
             <span style={ui.pill(item.status === 'overdue' ? 'bad' : 'neutral')}>
-              {item.status === 'overdue' ? `Overdue, ${item.due.toDateString() === new Date().toDateString() ? time(item.due) : dueLabelOf(item.due)}` : `By ${time(item.due)}`}
+              {item.status === 'overdue' ? `Overdue, ${item.due.toDateString() === new Date().toDateString() ? time(item.due) : dueLabelOf(item.due)}` : item.status === 'later' ? dueLabelOf(item.due).replace(/^./, c => c.toUpperCase()) : `By ${time(item.due)}`}
             </span>
           ) : null}
           {done && item.doneBy && <p style={{ ...ui.muted, marginTop: 4 }}>{firstName(item.doneBy)}</p>}
@@ -96,7 +96,7 @@ export default function ShopTodo({ siteId, briefing }: { siteId: string; briefin
   const [view, setView] = useState<'me' | 'everyone'>('me');
   const mine = items.filter(i => isForMe(i, me));
   const shown = view === 'me' ? mine : items;
-  const open = (list: TodoItem[]) => list.filter(i => i.status !== 'done').length;
+  const open = (list: TodoItem[]) => list.filter(i => i.status === 'overdue' || i.status === 'due').length;
 
   return (
     <div style={{ maxWidth: 620, margin: '0 auto', padding: '20px 16px 48px', display: 'flex', flexDirection: 'column', gap: 14, fontFamily: 'var(--font-primary)' }}>
@@ -139,6 +139,7 @@ export default function ShopTodo({ siteId, briefing }: { siteId: string; briefin
         me={person.name}
         empty={view === 'me' ? 'Nothing else for you today. Switch to Everyone at the shop to help the team.' : 'Nothing else due today.'}
       />
+      <Section title="Coming up" items={shown.filter(i => i.status === 'later')} me={person.name} />
       <Section title="Done today" items={shown.filter(i => i.status === 'done')} me={person.name} />
     </div>
   );
