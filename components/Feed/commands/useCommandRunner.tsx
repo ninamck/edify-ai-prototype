@@ -56,7 +56,7 @@ import { saveCount, removeCount } from '@/components/Stock/countStore';
 import type { CommandIntent, CommandReceipt, AmbiguityChoice } from './types';
 import { getCommand } from './registry';
 import {
-  allowedFor, currentSiteId, findRecipients, introFor, parseTaskAsk, parseWhat, parseWhen, stepFrom, type TaskAsk,
+  allowedFor, currentSiteId, findRecipients, introFor, isSendTask, parseTaskAsk, parseWhat, parseWhen, stepFrom, type TaskAsk,
 } from '@/components/Pret/tasks/parseTask';
 import { recipientSites } from '@/components/Pret/tasks/taskStore';
 import type {
@@ -218,7 +218,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
   //     pushReceipt and cleared so it only fires once per replay.
   const activeTaskIdRef = useRef<string | null>(null);
   /** A task being asked for in the chat, waiting on who, what or when. */
-  const pendingTaskRef = useRef<{ stage: 'who' | 'what' | 'when'; ask: TaskAsk } | null>(null);
+  const pendingTaskRef = useRef<{ stage: 'who' | 'what' | 'when'; ask: TaskAsk; told: boolean } | null>(null);
   const receiptToTaskRef = useRef<Record<string, string>>({});
   const cmdStatesRef = useRef<Record<string, CardState>>({});
   const pendingLinkRef = useRef<
@@ -1928,20 +1928,21 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
   // say is asked for in the chat; the reply comes back through
   // answerPending before the composer's normal routing.
   const continueSendTask = useCallback(
-    (ask: TaskAsk) => {
+    (ask: TaskAsk, told = false) => {
+      const ask_ = (stage: 'who' | 'what' | 'when', question: string) => {
+        pendingTaskRef.current = { stage, ask, told: true };
+        pushQuinn([...(told ? [] : ask.notes), question].join(' '));
+      };
       if (!ask.recipients.length) {
-        pendingTaskRef.current = { stage: 'who', ask };
-        pushQuinn([...ask.notes, 'Who is it for? Name people or shops, or say "every shop".'].join(' '));
+        ask_('who', 'Who is it for? Name people or shops, or say "every shop".');
         return;
       }
       if (!ask.steps.length) {
-        pendingTaskRef.current = { stage: 'what', ask };
-        pushQuinn('What do they need to do? Type the steps one after another, or name a checklist like "the opening checks".');
+        ask_('what', 'What do they need to do? Type the steps one after another, or name a checklist like "the opening checks".');
         return;
       }
       if (!ask.dueAt) {
-        pendingTaskRef.current = { stage: 'when', ask };
-        pushQuinn('When does it need doing by? For example "by 3pm", "tomorrow before opening" or "every Monday at 10".');
+        ask_('when', 'When does it need doing by? For example "by 3pm", "tomorrow before opening" or "every Monday at 10".');
         return;
       }
       pendingTaskRef.current = null;
@@ -1966,7 +1967,8 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
     (text: string): boolean => {
       const pending = pendingTaskRef.current;
       if (!pending) return false;
-      if (text.startsWith('/')) {
+      // A slash command, or a whole new request, isn't an answer: start again.
+      if (text.startsWith('/') || isSendTask(text)) {
         pendingTaskRef.current = null;
         return false;
       }
@@ -1998,7 +2000,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
         pushQuinn('I didn\'t catch a time. Try "by 3pm", "tomorrow at 10" or "before close".');
         return true;
       }
-      continueSendTask(ask);
+      continueSendTask(ask, pending.told);
       return true;
     },
     [continueSendTask, pushQuinn, pushUserEcho],

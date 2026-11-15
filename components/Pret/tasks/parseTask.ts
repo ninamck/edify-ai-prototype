@@ -102,19 +102,23 @@ export function findRecipients(phrase: string, senderSite: string): { recipients
 /** Shop managers send to their own shop; the Support Centre sends anywhere. */
 export function allowedFor(senderSite: string, recipients: Recipient[]): { recipients: Recipient[]; notes: string[] } {
   if (senderSite === 'all-sites') return { recipients, notes: [] };
-  const notes: string[] = [];
+  const left: string[] = [];
+  let otherShops = false;
   const kept = recipients.flatMap((r): Recipient[] => {
     if (r.kind === 'role') {
       const own = r.siteIds.filter(id => id === senderSite);
-      if (own.length < r.siteIds.length) notes.push('You can send tasks to your own shop. The Support Centre sends to other shops.');
+      if (own.length < r.siteIds.length) otherShops = true;
       return own.length ? [{ ...r, siteIds: own }] : [];
     }
     if (r.siteId === senderSite) return [r];
-    const who = r.kind === 'person' ? firstName(r.name) : shopName(r.siteId);
-    notes.push(`${r.kind === 'person' ? `${who} isn't at your shop` : `${who} isn't your shop`}, so I've left ${who} off. The Support Centre sends to other shops.`);
+    left.push(r.kind === 'person' ? firstName(r.name) : shopName(r.siteId));
     return [];
   });
-  return { recipients: kept, notes: [...new Set(notes)] };
+  if (!left.length && !otherShops) return { recipients: kept, notes: [] };
+  const lead = left.length
+    ? `${list(left)} ${left.length === 1 ? 'isn’t' : 'aren’t'} at your shop, so I’ve left ${left.length === 1 ? left[0] : 'them'} off.`
+    : 'You can only send to your own shop.';
+  return { recipients: kept, notes: [`${lead} The Support Centre sends to other shops.`] };
 }
 
 // ── What ────────────────────────────────────────────────────────────
