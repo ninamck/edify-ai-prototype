@@ -1,163 +1,271 @@
-# Shop day
+# Tasks and checklists
 
-A shop's day is one list of tasks. Schedules, rules, people and Edify put tasks on it, the shop works through it, and the briefing reads it out. Checklists stop being a separate module and become the form a task carries when Edify has no screen for the job. This document sets out that model, using Pret as the worked example, so it works for any customer.
+Everything a site has to do is a task, and every task is a checklist, even if it only has one step. A task can come from a template or from a sentence typed on the home screen, and it lands on a site's, a role's or a person's day with a due time. Schedules, rules, people and Edify all create tasks the same way, the To do list shows them in one place, and the briefing reads them out. Templates and plain-language tasks aren't two systems: a task typed in a sentence can be saved as a template, and one step from a template can be sent on its own.
 
-It builds on `RULES-CATALOGUE.md`, which defines the rules, values and schedules this model draws on.
+This document sets out that model for any multi-site food and beverage operator. Pret is the worked example in section 16. It builds on `RULES-CATALOGUE.md`, which defines the rules, values and schedules this model uses.
 
-## 1. What we have today
+## 1. Who it's for
+
+| Operator | What their day needs |
+|---|---|
+| A café group with 30 sites | Opening and closing checks, fridge temperatures, a weekly deep clean, the area manager's visit |
+| A quick-service chain with franchisees | Food safety logs every few hours, menu launches sent to every site on the same day, allergen changes every franchisee must confirm they've read |
+| A restaurant group with a central kitchen | Production runs at the central kitchen, deliveries checked at each restaurant, the head chef's prep lists, monthly audits |
+| Any of them | Stock counts, cash, maintenance, training sign-offs, incidents and recalls |
+
+The people sending tasks: the ops team at head office, an area manager covering 12 sites, a GM running one site, a head chef. The people doing them: whoever is on shift, the GM on the floor at 7am, a named team member, a kitchen porter closing down.
+
+## 2. What we have today
 
 Edify schedules work in four places, and none of them knows about the others.
 
 | Where | How it schedules | What it produces |
 |---|---|---|
-| Checklists (`/checklists`) | Each template has its own frequency (daily, weekly, monthly or once), one time of day, its shops and the roles assigned | Checklist instances |
-| Count plan (Support Centre) | Full count day and window, key lines daily or weekly, shops on the plan | Count tasks, plus one-off counts Leah sends |
-| Cash day | Worked out from the cash rules: safe float 30 minutes after opening, spot checks spread evenly through the day, each handover due 30 minutes after its time | Cash tasks |
+| Checklists (`/checklists`) | Each template has its own frequency (daily, weekly, monthly or once), one time of day, its sites and the roles assigned | Checklist instances |
+| Count plan (Pret prototype) | Full count day and window, key lines daily or weekly | Count tasks, plus one-off counts head office sends |
+| Cash day (Pret prototype) | Worked out from the cash rules: safe float 30 minutes after opening, spot checks spread through the day, handovers | Cash tasks |
 | Orders and deliveries | Cut-offs and delivery times live in the order schedule | Deadlines, not tasks |
 
-The shop's To do list (`/checklists/complete`) shows three different kinds of card side by side: checklist instances, count tasks and cash tasks. The morning briefing in the Feed is written copy for each role and time of day, and nothing in it comes from any of the above.
+The To do list (`/checklists/complete`) shows three different kinds of card side by side. The morning briefing in the Feed is written copy for each role and time of day, and nothing in it comes from any of the above. Sending a one-off task means building a checklist template first.
 
-The result for Priya at 06:30: her briefing can't tell her what's due because it doesn't know, her To do list has three kinds of card that behave differently, and the order cut-off isn't on it at all.
+## 3. One model: template, task, steps
 
-## 2. The task
+| Thing | What it is |
+|---|---|
+| **Template** | A saved checklist: a title, its steps, and optional sections. Built in the checklist editor, saved from a task someone typed, copied from another site, or from Edify's starter packs |
+| **Task** | A template, or a typed request, landing on someone's day: who, due when, where it came from, and its steps |
+| **Step** | One thing to do or check, with its type (section 4), whether it's required, whether it needs a photo, and its follow-ups (section 5) |
 
-Every piece of work on a shop's day is a task, with the same parts.
+A single task is a checklist with one step. A checklist is a task with many. Both behave identically everywhere: on the To do list, in the briefing, in reporting and in the record.
 
-| Part | Meaning | Example |
+**Send all of it, or part of it.** From any template you can send:
+
+- the **whole checklist**, such as Opening checks, 18 steps
+- **one section**, such as the Fridges section of the monthly audit
+- **one step**, such as "Calibrate the probe" from Opening checks
+
+A step keeps its follow-ups, photo rules and corrective action wherever it goes. A repeating group, such as one row per fridge, goes as a whole.
+
+**Templates are versioned.** Changing a template changes future tasks. A task already sent keeps the version it was sent with, so the record shows exactly what the site was asked to do.
+
+## 4. Step types
+
+Today's checklist types carry over, and two are new.
+
+| Type | Example |
+|---|---|
+| Yes or no | Are all fridge door seals intact? |
+| Number, with an expected range | How many portions of soup are left? |
+| Temperature, with limits | Walk-in fridge temperature, 0 to 5°C |
+| Text | Anything to hand over to the next shift? |
+| Photo | Photo of the display at opening |
+| Rating | Overall cleanliness: great, average, urgent |
+| Choose from a list | Which supplier delivered? |
+| Repeating group | One row per fridge: name, temperature, door seal |
+| **Read and confirm** (new) | Read the new allergen card for the chicken wrap and confirm |
+| **Do it in Edify** (new) | Do the stock count. Receive the delivery. Count the till. Log waste. Run the production batch |
+
+**"Do it in Edify" is what lets checklists run across the whole product.** The step opens a screen Edify already has, and saving that screen completes the step. An opening checklist can include "Receive the delivery" and "Count the safe" alongside the fridge checks, and a site's day becomes one list rather than a checklist module beside a stock module beside a cash module.
+
+## 5. Follow-ups are rules inside a checklist
+
+A follow-up uses the same when, if and then as the rules catalogue, scoped to one step.
+
+| Part | Inside a checklist |
+|---|---|
+| When | A step is answered |
+| If | The answer equals, is more than, is less than, contains, is ticked or isn't ticked |
+| Then | Show another step; ask for a photo or a note; raise a corrective task; notify someone; fail the audit if the step is critical |
+
+**A corrective action is a task.** "Door seal split" raises a task to the GM, due in 48 hours, linked to the step that failed, with a photo required to close it. It appears on the GM's To do list and in the briefing like any other task, and the original checklist shows it as open until it's done.
+
+## 6. Who does it
+
+A task goes to one of three kinds of recipient.
+
+| Recipient | Who sees it | Typical source |
 |---|---|---|
-| What | A short title in the shop's words | Count Brioche and Lettuce |
-| Shop | The shop it belongs to | Pret Victoria Hub |
-| Due | When it's due (section 5) | By 11:00 |
-| How it's done | A screen Edify has, or a checklist (section 4) | The count screen |
-| Done when | What shows it's done | The count is saved |
-| If missed | What happens when it's overdue (section 7) | Notify the Support Centre after an hour |
-| Source | What put it there (section 3) | Leah, Support Centre |
-| Why | One line the shop can read | Sold after zero yesterday |
-| Needs a manager | Optional. Only a manager can complete it | Closing the day |
+| A site | Whoever is on shift at that site | Schedules and rules, by default |
+| A role at one or more sites | Anyone in that role at those sites, such as every GM in the North area | Head office, area managers |
+| Named people | Those people only | Anyone sending a one-off |
 
-A task moves through five states: **coming up**, **due**, **overdue**, **done**, or **skipped** with a reason. Skipping is allowed only where the task says so. A recall check can't be skipped; a weekly key-line count during a refit can.
+"Needs a manager" is optional on any task: anyone can do the steps, but only a manager can sign it off.
 
-## 3. Four sources
+**A named person's task falls back to the site** if they aren't on shift when it's due, or haven't started it by the due time. The sender is told: "Sam isn't on shift today, so the fridge seal check went to Shoreditch." Shifts change, and a task waiting for someone who has gone home is a task nobody does. The record always names whoever did it.
 
-| Source | Pret example | What it sets |
+## 7. How a task arrives
+
+| Source | Example | What sets it |
 |---|---|---|
-| A schedule | Key lines every morning; three spot checks a day at airport shops | Everything, centrally, for every shop the schedule applies to |
-| A rule | "If milk, bread or bananas have no quantity an hour before cut-off, remind the shop" | A task as the rule's effect, with the rule's reason as the why |
-| A person | Leah sends a one-off count of Brioche to four shops | What, which shops, due, and the why in her words |
-| Edify | Stock looks wrong on Lettuce, so Edify asks the shop to count it | A task, at the level the rule allows (acts and reports, in Pret's case) |
+| A schedule | Weekly deep clean, every site, every Monday by 10:00 | Head office or the GM, once |
+| A rule | Fridge over 8°C at two checks in a row raises a task to the GM | The rule's effect, with the rule's reason as the why |
+| Asking, in plain language | "Send a task to Sam, Jo and the Islington team" | Anyone, from the home screen (section 8) |
+| From a template | The area manager opens Store visit and taps Assign | Anyone, from the checklist screen (section 9) |
+| Edify | Stock looks wrong on lettuce, so Edify asks the site to count it | Edify, at the level the rules allow |
 
-The source always shows on the task, so the shop knows who's asking. Tapping it explains: the schedule and who set it, the rule that fired, the person who sent it, or what Edify noticed.
+The source always shows on the task, so the site knows who's asking and why. **Duplicates merge:** if a rule and the area manager both ask the same site to count lettuce by 11:00, the site sees one task with both reasons, and the earlier due time wins.
 
-**Duplicates merge.** If a rule and Leah both ask for a Brioche count before 11:00, the shop sees one task with both reasons. The earlier due time wins.
+## 8. Creating a task by asking
 
-## 4. How a task is done
+Anyone can create a task from the home screen by saying what they want. Edify drafts it, asks only for what's missing, and nothing is sent until the sender confirms.
 
-Most of Pret's day already has a screen: the count, the cash count, receiving the delivery, reviewing the order, closing the day. A task points at that screen, and saving the screen completes the task.
+The confirm card always shows:
 
-Everything else is done with a **checklist**: opening checks, fridge temperatures, a recall check, an area manager's visit, a refit handover. The checklist is the form the task carries, built in the existing checklist editor.
+- **Who:** the people, roles and sites Edify resolved. If a name matches two people, it asks which.
+- **What:** the title and the steps Edify drafted. The sender can add, remove or reword steps, and switch photos, follow-ups and "needs a manager" on or off.
+- **When:** the due day and time, or the repeat if it's a schedule.
+- **A template match:** if a template already covers it, Edify offers to use it instead.
+- **Similar open tasks:** if the same recipients already have something like this due, Edify offers to merge.
+- **Their day:** what this adds to each recipient's day, such as "Sam has 3 tasks before 12:00; this makes 4".
 
-What carries over from Checklists today:
+After sending, Edify offers to save it as a template.
 
-- Question types: temperature, number, text, yes or no, rating, and repeating groups.
-- Follow-up questions that appear on an answer, and photos.
-- Scored audits with sections, severity and a pass mark.
-- Corrective actions. A failed check raises a corrective action, which becomes a task on the shop's day with its own due time.
+### A one-off task to named people
 
-What changes: a checklist template no longer has its own frequency, time or roles. Those move to the schedule that puts it on the day, so there's one place to say when work happens.
+> **Sender:** Send a task to Sam, Jo and the Islington team
+>
+> **Edify:** What do you want them to do?
+>
+> **Sender:** Check the walk-in fridge door seals and photo any that are split
+>
+> **Edify:** When by? *Today 17:00 · Tomorrow 12:00 · Pick a time*
+>
+> **Sender:** Tomorrow before lunch
 
-## 5. Time
+Edify's draft:
+
+| | |
+|---|---|
+| Who | Sam Patel (Shoreditch), Jo King (Shoreditch), Islington (whoever is on shift) |
+| Task | Check the walk-in fridge door seals |
+| Step | Are all door seals intact? Yes or no. If no: photo required, and raise a maintenance task to the GM due in 48 hours |
+| Due | Tue 17 Nov, 11:30 |
+| Template | "Walk-in fridge check" has this step and four more. *Use the template · Just this step* |
+| Their day | Sam: 3 tasks before 12:00, this makes 4. Islington: 6, this makes 7 |
+
+The sender confirms. Sam and Jo see it on their To do list, Islington sees it on the site's list, and the sender sees it under Sent.
+
+### A whole checklist on a schedule
+
+> **Sender:** Every Monday, every site does the weekly deep clean by 10am
+
+Edify finds the Weekly deep clean template (14 steps, needs a manager), and drafts a schedule: every site (32), every Monday from 23 November, due 10:00, sent to the site. It shows the busiest site's Monday morning going from 8 tasks to 9 before 10:00. The sender confirms, and the schedule appears under Schedules on the Rules page.
+
+### One step from a template
+
+> **Sender:** Ask King's Cross to do the probe calibration from the opening checks today
+
+Edify sends one step from Opening checks: "Calibrate the probe in boiling water. Does it read 99 to 101°C?" The step keeps its follow-up: if it reads outside that range, a photo is required and a task goes to the GM to replace the probe. Due today at 14:00 unless the sender changes it.
+
+## 9. Creating from the checklist screen
+
+The checklist screen stays the place to build and edit templates: steps, sections, types, follow-ups, scoring and corrective actions. Its Assign button opens the same confirm card as asking, and the sender can fill it in by typing ("the Islington and Angel teams, every Friday at close") or by picking. A template no longer has its own frequency, time or roles: those belong to the task or schedule that sends it, so there's one place to say when work happens.
+
+## 10. Time
 
 A task's due time comes in one of three kinds.
 
 | Kind | Example |
 |---|---|
 | A clock time | Hand over at 08:30 |
-| Relative to something that happens | 30 minutes after the delivery is confirmed; an hour before cut-off; 30 minutes after opening |
-| A window with a deadline | The full count, with 36 hours to finish |
+| Relative to something that happens | 30 minutes after opening; an hour before order cut-off; 30 minutes after the delivery is confirmed; at close |
+| A window with a deadline | The monthly stock count, with 36 hours to finish |
 
-The events a time can be relative to: **opening**, **the delivery being confirmed**, **order cut-off** and **close**. Relative times matter most for a chain, because a high street shop that opens at 06:30 and an airport shop that opens at 04:30 get the same schedule and each gets the right time. The cash day already works like this.
+Relative times matter most for a chain. A high street site opening at 06:30 and an airport site opening at 04:30 get the same schedule, and each gets the right time.
 
 Every schedule also has:
 
-- **How often:** every day, set weekdays, weekly, the last Sunday of the month, or once.
-- **From and to:** the day it starts, and optionally ends. The Christmas order schedule runs 21 December to 2 January.
-- **Exceptions:** a closure in Events and closures stops that shop's tasks for the day without anyone editing a schedule. A refit is a closure. A bank holiday follows the shop's own opening hours.
+- **How often:** every day, set weekdays, weekly, a day of the month (the last Sunday, the 1st), or once.
+- **From and to:** the day it starts, and optionally ends, such as a Christmas schedule from 21 December to 2 January.
+- **Exceptions:** a closure entered in Events and closures stops that site's tasks for the day without anyone editing a schedule. A refit is a closure. Bank holidays follow the site's own opening hours.
 
-## 6. Ownership
+## 11. Doing it
 
-Tasks belong to the shop, so whoever is on shift sees them and can do them. "Needs a manager" marks the few that only a manager can complete, such as closing the day or approving a correction.
+**One To do list.** A site's list, a person's list and a manager's list all show the same kind of card: title, who asked, due time and progress ("2 of 6 steps"). It's sorted by due time, with overdue at the top.
 
-The record names whoever did each task, so audits still get a person. Assigning a task to one named person is left out deliberately: shifts change, and a task assigned to someone who has gone home is a task nobody does.
+**The checklist screen.** Opening a task shows its steps. Follow-ups appear as answers trigger them, photos are taken in place, and "Do it in Edify" steps open their screen and tick themselves when saved. A one-step task is the same screen with one step.
 
-## 7. Missed tasks
+**Progress goes back to the sender.** The Sent view shows each task by recipient: done, in progress or overdue, with the answers, photos and corrective actions raised. The sender can nudge, change the due time or cancel, and recipients see the change.
 
-One trigger, **a task is overdue**, handles all chasing through rules. It replaces "a count is overdue" in the rules catalogue. Pret's chasing becomes rules like:
+## 12. Missed tasks and notifications
 
-- "A recall check overdue by 30 minutes notifies the area manager."
-- "Any cash task overdue by an hour shows on the Support Centre's cash view."
+One trigger, **a task is overdue**, handles all chasing through rules. For example:
 
-Notifications follow the PDF's rule: **brief once** in the morning, **nudge** on the landing page as deadlines approach, and **interrupt** only when something has broken, such as a recall or a failed order. Nothing reaches a phone unless it can't wait.
+- "A food safety task overdue by 30 minutes notifies the area manager."
+- "Any task overdue at close shows in tomorrow's briefing for head office."
 
-## 8. The briefing
+Notifications follow one rule: **brief once** in the morning, **nudge** on the To do list as deadlines approach, and **interrupt** only when something can't wait, such as a recall, a failed temperature check or a failed order. Nothing reaches a phone otherwise.
+
+## 13. The briefing
 
 The briefing is the day read out. It has four parts, in this order:
 
 1. **What needs you today:** the tasks with deadlines, and anything Edify can't do without a person.
-2. **What went wrong:** problems since the last briefing, such as rules that fired, sends that failed and lines short on the ASN.
-3. **What starts today:** anything new from today, such as a pack change, a new rule or a different schedule.
+2. **What went wrong:** problems since the last briefing, such as failed checks, overdue tasks, rules that fired and orders that didn't send.
+3. **What starts today:** a menu launch, a pack change, a new schedule or a new rule.
 4. **One forecast line,** with the detail one tap away.
 
-Every line links to its task, product or record. The four times of day the briefing component already has (morning, midday, afternoon, evening) are the same read at different points: midday drops what's done and leads with what's left before cut-off.
+Every line links to its task, product or record. The briefing has a version for each time of day (morning, midday, afternoon and evening), each the same read at a different point: midday drops what's done and leads with what's left. A GM gets their site. An area manager gets their sites against the clock. Head office gets the estate, where almost everything is green and only the exceptions show.
+
+Insights stay on the dashboard. One becomes a briefing line only when someone pins it.
+
+## 14. Guardrails
+
+Too many tasks is the same problem as too many toggles: every team adds one more until the tablet shows 40 tasks before 09:00.
+
+1. **Every new task or schedule shows the recipient's day before and after.** It's the impact preview from the rules catalogue, applied to time.
+2. **Duplicates merge** (section 7).
+3. **Who can send to whom** follows the same "where it applies" ladder as rules. A GM sends to their own team. An area manager sends to their sites. Head office sends to every site. A franchisor's reach into franchise sites is an open question.
+4. **Schedule health.** Tasks skipped or done late at most sites show in head office's briefing, because a schedule nobody can meet is a bad schedule, not a bad site.
+
+## 15. What changes on the Rules page
+
+The Schedules section on each tab becomes a view of the schedules for that area, with a link to the full day for each type of site. A schedule created by asking (section 8) appears there straight away.
+
+## 16. Pret worked example
+
+| Pret need | In this model |
+|---|---|
+| Key lines counted every morning (CNT-001) | A schedule sending a one-step task, "Do it in Edify: count the key lines", to every shop on the plan |
+| Monthly full count, 36 hours to finish (CNT-001) | A schedule with a window |
+| Spot checks, handovers and collections (CAS-001, CAS-005, CAS-011) | Schedules with clock or relative times by shop type, each a "Do it in Edify" step |
+| Remind the shop if essentials have no quantity an hour before cut-off (ORD-017) | A rule creating a task, relative to cut-off |
+| Recall check at every affected shop (CNT-005, INV-022) | A rule creating a checklist task that can't be skipped, sent to the shop and interrupting |
+| Leah sends a one-off count of Brioche and Lettuce | Asking: "Count Brioche and Lettuce at Victoria and King's Cross by 11:00" |
+| Edify asks a shop to count a line when stock looks wrong (CNT-004) | Edify as the source |
+| Tasks belong to the shop, whoever is on shift (UX-001) | The default recipient for schedules and rules |
 
 Priya's briefing from the PDF, line by line:
 
 | Line | Where it comes from |
 |---|---|
-| Yesterday beat forecast, driven by hot drinks. Today looks like last Tuesday, with the arena event lifting the evening | Forecast line, with the event from Events and closures |
-| BFL delivery at 07:00: the ASN shows two lines short | Delivery task, with the shorts as what went wrong |
+| Yesterday beat forecast, driven by hot drinks. Today looks like last Tuesday, with the arena event lifting the evening | The forecast line, with the event from Events and closures |
+| BFL delivery at 07:00: the ASN shows two lines short | The delivery task, with the shorts as what went wrong |
 | Support Centre has asked you to count Brioche and Lettuce | A task from a person |
 | Order cut-off is 14:00 | The order schedule |
 | Two cash spot checks today | The spot-check schedule |
 
-Leah's and Marcus's Support Centre briefing works the same way across the estate, built from the same tasks:
-
-| Line | Where it comes from |
-|---|---|
-| Overnight, three orders failed to send and two were resent | The order-failed rule firing |
-| Fourteen shops didn't close cash yesterday | Close-the-day tasks overdue |
-| Victoria's safe is over its limit | The safe-limit rule firing |
-| Mango pots are short from BFL tomorrow | Supplier shortfall, as what starts tomorrow |
-
-Insights stay on the dashboard. One becomes a briefing line only when someone pins it, the PDF's "if he finds himself checking it every morning, it can become a line in his briefing".
-
-## 9. Guardrails
-
-Too many tasks is the same problem as too many toggles: every team adds one more until the tablet shows 40 tasks before 09:00.
-
-1. **Every new schedule shows the shop's day before and after.** For example: "Heathrow has 14 tasks between 06:00 and 09:00. This makes 15, and three land at 06:30." It's the impact preview from the rules catalogue, applied to time.
-2. **Duplicates merge** (section 3).
-3. **Who can add tasks** follows the same "where it applies" ladder as rules. At Pret, the Support Centre sets schedules for every shop. At a small café group, the GM sets them for their own shop.
-4. **Schedule health.** Tasks that are skipped or done late most days show in the Support Centre briefing, because a schedule nobody can meet is a bad schedule, not a bad shop.
-
-## 10. What changes on the Rules page
-
-The Schedules section on each tab becomes a view of the day plan for that area, with a link to the full day plan for each shop type. Asking Edify to add a schedule shows the before-and-after day in the same preview as a new rule.
-
-## 11. Open questions
+## 17. Open questions
 
 | Question | Who resolves it | By when |
 |---|---|---|
-| Can Pret's shop managers add their own local tasks, or does everything come from the Support Centre? | Nina with Pret's working group | Walkthroughs |
-| Will Pret's auditors accept checklist forms on tasks in place of standalone checklists? | Nina with Pret's working group | Walkthroughs |
-| How do customers with checklists today move to the new model, with frequency and roles moving to schedules? | Gio and Dave | Before any build estimate |
-| Does the briefing need a fifth part for Edify's own actions overnight, or do they belong in what went wrong? | Nina | Next design pass |
-| Which events, besides opening, delivery, cut-off and close, do relative times need? | Nina, against one other customer's day | Before the model is fixed |
+| Can a franchisor send operational tasks to franchise sites, or only "read and confirm"? | Nina and Beth | Before the first franchise customer |
+| Does a named person's task fall back at the due time, or when they haven't started a set time before it? | Nina | Next design pass |
+| The fallback needs to know who's on shift. What happens for customers who don't run rotas in Edify? The proposal is to fall back at the due time if not started | Gio and Dave | Before build |
+| How do today's checklist customers move across without anything changing for their staff on day one? | Gio and Dave | Before any build estimate |
+| Do checklist tasks need to work offline on site tablets with patchy wifi? | Gio and Dave | Before build |
+| Will Pret's auditors accept checklist tasks in place of standalone checklists? | Nina with Pret's working group | Walkthroughs |
+| Does the briefing need a fifth part for Edify's own actions overnight? | Nina | Next design pass |
+| Which events, besides opening, delivery, cut-off and close, do relative times need? | Nina, against two customers' days | Before the model is fixed |
 
-## 12. Build order
+## 18. Build order
 
-1. **The task model and one To do list:** one card type covering checklist instances, counts and cash tasks, sorted by due time.
-2. **Schedules generate tasks,** with clock, relative and window times, plus closures stopping them.
-3. **Rules and people create tasks** through the same model, with merging.
-4. **The briefing reads the day:** what needs you, what went wrong, what starts, one forecast line, with every line linked.
-5. **Checklist templates lose their own frequency and roles,** moving them to schedules. This step needs the migration answer from section 11.
-6. **The before-and-after day preview and schedule health.**
+1. **The task model with steps, and one To do list** covering today's checklist instances, count tasks and cash tasks, sorted by due time.
+2. **Templates as saved tasks,** with sending the whole checklist, a section or one step, and versioning. Today's templates move across here: each template's frequency, time, sites and roles become a schedule automatically, so nothing changes for staff.
+3. **"Do it in Edify" and "read and confirm" steps.**
+4. **Creating a task by asking,** with the confirm card, template matching, "save as a template", and the Sent view.
+5. **Schedules generate tasks,** with clock, relative and window times, and closures stopping them.
+6. **Recipients:** roles, named people and the fallback to the site.
+7. **Rules create tasks,** with merging.
+8. **The briefing reads the day.**
+9. **The day-load preview and schedule health.**
