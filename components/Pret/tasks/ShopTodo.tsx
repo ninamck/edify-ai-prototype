@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { CloudOff, History } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { personFor } from '@/components/Pret/people';
 import { isForMe, useShopTodo, type TodoItem } from './todo';
 import { firstName, memberNamed, shopName } from './teams';
 import { dueLabelOf } from './taskStore';
+import { ShopBriefing } from './TaskBriefing';
 
 function time(d: Date): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -89,7 +90,7 @@ function Section({ title, items, me, empty }: { title: string; items: TodoItem[]
 }
 
 /** A shop's day: everything due today, whoever or whatever asked for it. */
-export default function ShopTodo({ siteId, briefing }: { siteId: string; briefing?: ReactNode }) {
+export default function ShopTodo({ siteId }: { siteId: string }) {
   const person = personFor(siteId);
   const me = memberNamed(person.name);
   const items = useShopTodo(siteId);
@@ -108,7 +109,7 @@ export default function ShopTodo({ siteId, briefing }: { siteId: string; briefin
         </p>
       </div>
 
-      {briefing}
+      <ShopBriefing siteId={siteId} me={person.name} items={items} mine={mine} />
 
       <div role="group" aria-label="Whose tasks" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {([['me', `For me (${open(mine)})`], ['everyone', `Everyone at the shop (${open(items)})`]] as const).map(([id, label]) => (

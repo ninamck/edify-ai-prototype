@@ -1,4 +1,5 @@
 import { SUPPORT_CENTRE } from '@/components/Pret/people';
+import type { Where } from '@/components/Pret/rules/catalogue';
 
 /**
  * Who works at each shop and today's shifts, so a task sent to a named person
@@ -42,6 +43,15 @@ export const TEAM: TeamMember[] = [
   { name: 'Aisha Rahman', role: 'Shift lead', siteId: 'fitzroy-gatwick', shift: '12:00-22:00' },
   { name: 'Ben Ward', role: 'Team member', siteId: 'fitzroy-gatwick', shift: '04:00-12:00' },
 ];
+
+/** Whether a rule or schedule's "where it applies" reaches a shop, Gatwick included. */
+export function reaches(w: Where, siteId: string): boolean {
+  const shop = TASK_SHOPS.find(s => s.siteId === siteId);
+  if (!shop) return false;
+  if (w.kind === 'all') return true;
+  if (w.kind === 'shops') return w.ids.includes(siteId);
+  return w.types.includes(shop.type) || (!!shop.hub && w.types.includes('hub'));
+}
 
 export const MANAGER_ROLES: TeamMember['role'][] = ['Shop manager', 'Hub kitchen leader'];
 

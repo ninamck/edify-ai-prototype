@@ -14,6 +14,8 @@ import {
 } from '@/components/Pret/tasks/taskStore';
 import { firstName, shopName, TASK_SHOPS } from '@/components/Pret/tasks/teams';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
+import { EstateBriefing } from '@/components/Pret/tasks/TaskBriefing';
+import { SUPPORT_CENTRE } from '@/components/Pret/people';
 
 type RecordState = { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean };
 
@@ -185,6 +187,8 @@ export default function SupportCentreTasksPage() {
         </div>
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>Send a task</button>
       </header>
+
+      <EstateBriefing me={SUPPORT_CENTRE.name} />
 
       <section style={ui.card} aria-label="Sent tasks">
         <h2 style={ui.h2}>Sent</h2>

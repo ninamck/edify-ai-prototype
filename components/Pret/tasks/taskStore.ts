@@ -5,9 +5,9 @@ import { whenDate } from '@/components/Pret/countStore';
 import { addTaskRecords, getChecklistStore, findTemplateById, mergeInstances, saveTemplateOnly, updateStoreInstances } from '@/app/checklists/templatesStore';
 import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
 import type { ChecklistAnswer, ChecklistInstance, ChecklistQuestion, ChecklistTemplate } from '@/app/checklists/types';
-import { appliesTo, type Where, whereLabel } from '@/components/Pret/rules/catalogue';
+import { type Where, whereLabel } from '@/components/Pret/rules/catalogue';
 import { eventsOn, type ShopEvent } from '@/components/Pret/shopEvents';
-import { MANAGER_ROLES, TASK_SHOPS, fallbackReason, memberNamed, onShiftAt, shopName, shopOf, teamAt } from './teams';
+import { MANAGER_ROLES, TASK_SHOPS, reaches, fallbackReason, memberNamed, onShiftAt, shopName, shopOf, teamAt } from './teams';
 
 /**
  * Tasks: anything a shop has to do by a time. A task is a checklist with one
@@ -183,7 +183,7 @@ export function dueLabelOf(d: Date): string {
 
 // ── Schedules put today's tasks on each shop's day ──────────────────
 
-const PRODUCTION_SITE: Record<string, string> = {
+export const PRODUCTION_SITE: Record<string, string> = {
   'fitzroy-espresso': 'hub-central',
   'fitzroy-kings-cross': 'site-spoke-south',
   'fitzroy-heathrow': 'site-hybrid-airport',
@@ -209,7 +209,7 @@ export function scheduledRecords(schedules: TaskSchedule[], day: Date): Checklis
     const template = findTemplateById(s.templateId);
     if (!template) continue;
     for (const shop of TASK_SHOPS) {
-      if ((s.where.kind !== 'all' && !appliesTo(s.where, shop.siteId)) || closedOn(shop.siteId, day)) continue;
+      if (!reaches(s.where, shop.siteId) || closedOn(shop.siteId, day)) continue;
       const due = dueFor(s.time, shop.siteId, day);
       out.push({
         id: `sch-${s.id}-${shop.siteId}-${isoDay(day)}`,
