@@ -23,6 +23,7 @@ import type { Recipe } from '@/components/Recipe/libraryFixtures';
 import type { CommandIntent, AmbiguityChoice } from './types';
 import { parseRotaRebalance } from './rota/parseRota';
 import { parseVarianceSweep } from './rota/parseSweep';
+import { isSendTask } from '@/components/Pret/tasks/parseTask';
 
 // ─── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -958,7 +959,12 @@ export function parseCommand(text: string): CommandIntent | null {
     if (/^\/sites?\b/i.test(trimmed))       return parseSiteSetup(trimmed) ?? { commandId: 'site-setup', args: {}, confidence: 1 };
     if (/^\/(rota|roster|labour)\b/i.test(trimmed)) return parseRotaRebalance(trimmed) ?? { commandId: 'rota-rebalance', args: {}, confidence: 1 };
     if (/^\/sweep\b/i.test(trimmed))        return parseVarianceSweep(trimmed) ?? { commandId: 'variance-sweep', args: {}, confidence: 1 };
+    if (/^\/(task|checklist)\b/i.test(trimmed)) return { commandId: 'send-task', args: { text: trimmed }, confidence: 1 };
   }
+
+  // Sending a task reads people and times that other parsers would
+  // claim ("count", "waste"), so it goes first.
+  if (isSendTask(trimmed)) return { commandId: 'send-task', args: { text: trimmed }, confidence: 0.92 };
 
   // Natural-language path: normalise gerund verbs ("swapping" →
   // "swap", "adding" → "add") so phrasings like "swapping a product in

@@ -55,6 +55,10 @@ import {
 import { saveCount, removeCount } from '@/components/Stock/countStore';
 import type { CommandIntent, CommandReceipt, AmbiguityChoice } from './types';
 import { getCommand } from './registry';
+import {
+  allowedFor, currentSiteId, findRecipients, introFor, parseTaskAsk, parseWhat, parseWhen, stepFrom, type TaskAsk,
+} from '@/components/Pret/tasks/parseTask';
+import { recipientSites } from '@/components/Pret/tasks/taskStore';
 import type {
   RecipeEditKind,
   ProductionField,
@@ -213,6 +217,8 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
   //     to a prior one (Revert / Edit replay). Consumed inside
   //     pushReceipt and cleared so it only fires once per replay.
   const activeTaskIdRef = useRef<string | null>(null);
+  /** A task being asked for in the chat, waiting on who, what or when. */
+  const pendingTaskRef = useRef<{ stage: 'who' | 'what' | 'when'; ask: TaskAsk } | null>(null);
   const receiptToTaskRef = useRef<Record<string, string>>({});
   const cmdStatesRef = useRef<Record<string, CardState>>({});
   const pendingLinkRef = useRef<
@@ -565,6 +571,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       // before. Continuations (ambiguity pick) opt out via
       // freshTask: false.
       if (opts.freshTask !== false) {
+        pendingTaskRef.current = null;
         setMessages([]);
         cmdStatesRef.current = {};
         setCmdStates({});
@@ -641,6 +648,12 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       // preceded by a line with the verdict and where the money went.
       if (intent.commandId === 'variance-sweep') {
         startVarianceSweep(intent.args);
+        return;
+      }
+      // Send a task: asks for who, what and when if the sentence didn't
+      // say, then one confirm card.
+      if (intent.commandId === 'send-task') {
+        startSendTask(intent.args);
         return;
       }
 
@@ -1907,6 +1920,103 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       startRotaRebalance({ siteId });
     },
     [startRotaRebalance, writeCmdState],
+  );
+
+  // ── Send a task ─────────────────────────────────────────────────
+  //
+  // Plain language in, a confirm card out. Anything the sentence didn't
+  // say is asked for in the chat; the reply comes back through
+  // answerPending before the composer's normal routing.
+  const continueSendTask = useCallback(
+    (ask: TaskAsk) => {
+      if (!ask.recipients.length) {
+        pendingTaskRef.current = { stage: 'who', ask };
+        pushQuinn([...ask.notes, 'Who is it for? Name people or shops, or say "every shop".'].join(' '));
+        return;
+      }
+      if (!ask.steps.length) {
+        pendingTaskRef.current = { stage: 'what', ask };
+        pushQuinn('What do they need to do? Type the steps one after another, or name a checklist like "the opening checks".');
+        return;
+      }
+      if (!ask.dueAt) {
+        pendingTaskRef.current = { stage: 'when', ask };
+        pushQuinn('When does it need doing by? For example "by 3pm", "tomorrow before opening" or "every Monday at 10".');
+        return;
+      }
+      pendingTaskRef.current = null;
+      pushResponseFlow({
+        text: introFor(ask),
+        commandId: 'send-task',
+        cardMsgType: 'cmd-send-task',
+        cardArgs: { ask, senderSite: currentSiteId() },
+        thinkingMs: 1200,
+      });
+    },
+    [pushQuinn, pushResponseFlow],
+  );
+
+  const startSendTask = useCallback(
+    (args: Record<string, unknown>) => continueSendTask(parseTaskAsk(String(args.text ?? ''))),
+    [continueSendTask],
+  );
+
+  /** The reply to "who / what / when?". Returns false when nothing is waiting. */
+  const answerPending = useCallback(
+    (text: string): boolean => {
+      const pending = pendingTaskRef.current;
+      if (!pending) return false;
+      if (text.startsWith('/')) {
+        pendingTaskRef.current = null;
+        return false;
+      }
+      pushUserEcho(text);
+      if (/^(cancel|stop|never ?mind|forget it)\b/i.test(text)) {
+        pendingTaskRef.current = null;
+        pushQuinn('OK, nothing sent.');
+        return true;
+      }
+      const site = currentSiteId();
+      const ask: TaskAsk = { ...pending.ask };
+      if (pending.stage === 'who') {
+        const found = findRecipients(text, site);
+        const allowed = allowedFor(site, found.recipients);
+        ask.recipients = allowed.recipients;
+        ask.notes = allowed.notes;
+        ask.needsManager = ask.needsManager || found.needsManager;
+      }
+      if (pending.stage === 'what') {
+        const what = parseWhat(text);
+        if (what) Object.assign(ask, what);
+        else Object.assign(ask, { steps: [stepFrom(text)], title: text.trim(), part: 'new' });
+      }
+      if (!ask.dueAt) {
+        const when = parseWhen(text, recipientSites(ask.recipients));
+        if (when) Object.assign(ask, when);
+      }
+      if (pending.stage === 'when' && !ask.dueAt) {
+        pushQuinn('I didn\'t catch a time. Try "by 3pm", "tomorrow at 10" or "before close".');
+        return true;
+      }
+      continueSendTask(ask);
+      return true;
+    },
+    [continueSendTask, pushQuinn, pushUserEcho],
+  );
+
+  const finishSendTask = useCallback(
+    (msgId: string, summary: { title: string; subtitle: string }) => {
+      writeCmdState(msgId, 'confirmed');
+      const taskId = activeTaskIdRef.current;
+      if (taskId) {
+        setMessages((prev) => {
+          snapshotIntoTask(taskId, prev);
+          return prev;
+        });
+        completeTask(taskId, summary);
+      }
+    },
+    [setMessages, snapshotIntoTask, writeCmdState],
   );
 
   // ── Morning variance sweep ──────────────────────────────────────
@@ -3320,6 +3430,9 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
     rebalanceFromEstate,
     rebalanceFromSweep,
     finishSweep,
+    // Send a task
+    answerPending,
+    finishSendTask,
     pushReceipt,
     undoReceipt,
     restoreMessages,

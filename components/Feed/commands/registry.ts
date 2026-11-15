@@ -12,7 +12,8 @@
  * setCmdStates). The registry is purely descriptive.
  */
 
-import { Trash2, Boxes, ChefHat, Settings2, Utensils, Truck, ArrowLeftRight, Building2, CalendarClock, Sunrise } from 'lucide-react';
+import { Trash2, Boxes, ChefHat, Settings2, Utensils, Truck, ArrowLeftRight, Building2, CalendarClock, Sunrise, ListChecks } from 'lucide-react';
+import { isSendTask } from '@/components/Pret/tasks/parseTask';
 import type { ChatCommand } from './types';
 import { parseWaste, parseStock, parseRecipeEdit, parseProduction, parseMenu, parseSupplier, parseProductSwap, parseSiteSetup } from './parsers';
 import { parseRotaRebalance } from './rota/parseRota';
@@ -237,6 +238,24 @@ export const COMMAND_REGISTRY: ChatCommand[] = [
     cardMsgType: 'cmd-variance-sweep',
     requiredArgs: [],
     promptFor: () => 'Which day?',
+  },
+  {
+    id: 'send-task',
+    slash: '/task',
+    slashAliases: ['/checklist'],
+    chipLabel: 'Send a task',
+    chipIcon: ListChecks,
+    description: 'Send a task or checklist to people, a shop or every shop. Say what and when; Edify checks who is on shift.',
+    examples: [
+      'send a task to Priya, Jo and Marta',
+      'send the opening checks to Islington by 8am',
+      'ask every shop to check the fridge seals by 3pm',
+      'send just the probe check from the opening checks to every shop',
+    ],
+    parse: (text) => (isSendTask(text) ? { commandId: 'send-task', args: { text }, confidence: 0.92 } : null),
+    cardMsgType: 'cmd-send-task',
+    requiredArgs: [],
+    promptFor: () => 'Who is it for?',
   },
 ];
 

@@ -36,6 +36,7 @@ import {
   Building2,
   CalendarClock,
   Sunrise,
+  ListChecks,
   RotateCcw,
   Pencil,
   Pin,
@@ -75,6 +76,7 @@ const KIND_VISUALS: Record<TaskKind, { icon: LucideIcon; label: string }> = {
   'site-setup':   { icon: Building2,      label: 'Sites' },
   'rota-rebalance': { icon: CalendarClock, label: 'Rota' },
   'variance-sweep': { icon: Sunrise,       label: 'Sweep' },
+  'send-task':    { icon: ListChecks,     label: 'Task' },
   'question':     { icon: BarChart3,      label: 'Question' },
   'chat':         { icon: MessageSquare,  label: 'Chat' },
 };

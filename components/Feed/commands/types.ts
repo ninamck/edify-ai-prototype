@@ -42,7 +42,11 @@ export type CommandId =
    *  workforce tool against the rota and Edify's sales, every pound
    *  attributed to a cause, sites ranked by what matters. Read only.
    *  See components/Feed/commands/rota/sweep.ts. */
-  | 'variance-sweep';
+  | 'variance-sweep'
+  /** Send a task or checklist to people, shops or roles, typed in
+   *  plain language. Asks for what and when if they're missing, then a
+   *  confirm card. See components/Pret/tasks. */
+  | 'send-task';
 
 /** A single resolved invocation of a command. Args are command-specific
  *  — each command exports its own arg shape. We use `unknown` here to

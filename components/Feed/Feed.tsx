@@ -102,6 +102,8 @@ import RotaRebalanceCard from '@/components/Feed/commands/cards/RotaRebalanceCar
 import RotaNudgeCard from '@/components/Feed/commands/cards/RotaNudgeCard';
 import RotaEstateCard from '@/components/Feed/commands/cards/RotaEstateCard';
 import VarianceSweepCard from '@/components/Feed/commands/cards/VarianceSweepCard';
+import SendTaskCard from '@/components/Pret/tasks/SendTaskCard';
+import type { TaskAsk } from '@/components/Pret/tasks/parseTask';
 import { sweepEstate } from '@/components/Feed/commands/rota/sweep';
 import { nudgeFor } from '@/components/Feed/commands/rota/nudge';
 import { estateLabourRows } from '@/components/Feed/commands/rota/sources';
@@ -644,6 +646,7 @@ const WORKSPACE_MSG_TYPES = new Set<string>([
   'cmd-site-rollback',
   'cmd-rota-rebalance',
   'cmd-variance-sweep',
+  'cmd-send-task',
 ]);
 
 /** Cards that need the full workspace width: the rota grid lays seven
@@ -690,6 +693,7 @@ const WORKSPACE_POINTER_LABELS: Record<string, string> = {
   'cmd-site-rollback': 'Rolling back a site set-up',
   'cmd-rota-rebalance': 'Rebalancing the rota',
   'cmd-variance-sweep': 'Morning variance sweep',
+  'cmd-send-task': 'Sending a task',
 };
 
 /** Working-state row for the in-Feed wizard. Mirrors
@@ -9473,6 +9477,9 @@ export default function Feed({
     setChatMinimized(false);
     setInput('');
 
+    // A task being asked for in the chat is waiting on who, what or when.
+    if (explicitChart === undefined && !tableOpts && commandRunner.answerPending(text)) return;
+
     // Recipe-name answer — the "Update recipe" suggestion asks "what kind
     // of recipe?" first (startRecipeAsk), then routes the operator's reply
     // into the recipe builder seeded with whatever they named. `append`
@@ -10630,6 +10637,19 @@ export default function Feed({
                               state={commandRunner.cmdStates[m.id] ?? m.cmdState ?? 'pending'}
                               onRebalance={(siteId) => commandRunner.rebalanceFromSweep(m.id, siteId)}
                               onDone={(summary) => commandRunner.finishSweep(m.id, summary)}
+                            />
+                          );
+                        })()}
+                        {m.msgType === 'cmd-send-task' && (() => {
+                          const args = m.cmdArgsJson ? (JSON.parse(m.cmdArgsJson) as { ask: TaskAsk; senderSite: string }) : null;
+                          if (!args) return null;
+                          return (
+                            <SendTaskCard
+                              ask={args.ask}
+                              senderSite={args.senderSite}
+                              state={commandRunner.cmdStates[m.id] ?? m.cmdState ?? 'pending'}
+                              onSent={(summary) => commandRunner.finishSendTask(m.id, summary)}
+                              onCancel={() => commandRunner.cancelCard(m.id)}
                             />
                           );
                         })()}

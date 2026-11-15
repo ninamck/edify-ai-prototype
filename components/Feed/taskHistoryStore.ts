@@ -42,6 +42,8 @@ export type TaskKind =
   | 'rota-rebalance'
   /** Morning variance sweep: yesterday's labour against plan, read only. */
   | 'variance-sweep'
+  /** A task or checklist sent to shops from the chat. */
+  | 'send-task'
   /** Data questions the operator asked Edify (analytics, table
    *  queries — anything that produced an answer rather than a
    *  mutation). */
