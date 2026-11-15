@@ -1,6 +1,6 @@
 # Pret prep: walkthrough guide
 
-This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities (production forecast, suggested order, and counting with sensible units) plus cash management. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
+This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities (production forecast, suggested order, and counting with sensible units) plus cash management and the tasks and checklists each shop works through. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
 
 Each segment below is a set of workflows to walk as the person doing the job. The decision and note slots are empty on purpose. They get filled in when Nina walks each segment live, and those notes become the spreadsheet update and the engineering handover (see `PRET-CONSOLIDATE.md`).
 
@@ -16,6 +16,7 @@ Switch person with the shop switcher at the top left. Everything you change (for
 | Pret Victoria Hub | Tom Bailey | Hub kitchen leader |
 | Pret Heathrow T5 | Marta Silva | Shop manager |
 | Pret Islington | Jo Evans | Shop manager |
+| Pret Gatwick Hub | Dan Kerr | Hub kitchen leader |
 | All sites | Leah Morgan | Support Centre supply chain |
 
 Ade Okoro is the team member counting on a phone at King's Cross. On the cash screens, All sites plays Ruth Adeyemi from the Support Centre cash office.
@@ -377,6 +378,117 @@ Notes:
 | How does Joy of Pret show on the till: a button, a discount or a void? | Natalia | Working group |
 | Blind count or show the expected figure while counting? | Nina, after the walk | Before handover |
 
+## Segment 5: Tasks and checklists
+
+**What Pret wants:** one list of what each shop has to do today, whoever asked for it, that works on a phone without signal. The Support Centre sends a task in a sentence and sees which shops have done it.
+
+The model is in `SHOP-DAY.md`. Everything a shop has to do is a task, and every task is a checklist, even with one step. Schedules, the Support Centre, shop managers and Edify all create tasks the same way. Tasks belong to the shop: a task for a named person goes to the shop when they aren't on shift, and anyone there can do it.
+
+The demo day is built when you first open it. Anything already due is marked done by someone who was on shift, except at King's Cross, which is running behind on whatever fell due in the last three hours. Shifts are the same every day.
+
+### Workflow 5.1: Priya reads her briefing and works her list
+
+As Pret King's Cross, open **Checklists**, then **To do** (`/checklists/complete`).
+
+1. The briefing at the top reads the list in four parts: what needs you, what went wrong, what starts soon (the Coronation Mayo pack change tomorrow) and one forecast line. Every line opens its task.
+2. **For me** shows Priya's tasks and the shop's. **Everyone at the shop** adds tasks for other people, so she can help. Overdue, Due today, Coming up and Done today, each with who asked and why.
+3. Open **Allergen card change**, from Leah. The top shows who sent it, when it's due and why. One step is "Read and confirm": Priya reads the new card text and presses **I've read this**.
+4. Open **Pret closing checks**. "Log today's waste" and "Close the day" are "Do it in Edify" steps: each links to the screen where the work happens, and ticks itself once the work is done there. **Mark as done** covers work done outside Edify.
+5. **Save progress**, leave, and come back: the answers are still there.
+6. Switch **Offline** on and submit. The record says it's saved on this phone and sends when the phone is back online. Each step keeps the time it was answered, not the time it synced.
+
+Decisions on the walk:
+
+- Is one list with For me and Everyone the right split, or does the shop want lists by role?
+- Which tasks should a team member be able to skip, and which need a reason?
+
+Notes:
+
+### Workflow 5.2: Leah sends a task by asking
+
+As All sites, on the home screen.
+
+1. Type "Send a task to Priya, Jo and Marta". Edify asks what needs doing: "check the allergen cards and photograph the wrap shelf". Then when: "by 3pm tomorrow".
+2. The card shows the task, who gets it and, for each shop, what happens. Priya isn't on shift at 15:00, so it goes to King's Cross for whoever is on. Each shop shows how many other things are open that day, and flags a busy day.
+3. Change the steps, the step types, the due time, the repeat, "Needs a manager" or the why. Nothing goes out until **Send to 3 shops**.
+4. Try "ask the shift leads at every shop to check the fridge door seals by 3pm tomorrow". Heathrow and Islington have no shift lead on at 15:00, so Marta and Jo cover it.
+5. Try "send just the probe check from the opening checks to every shop by 10am tomorrow". Edify sends one step from the checklist and offers to add it to the opening checks already on each list, instead of sending it twice.
+6. Try "send a task to Heathrow to count the oat milk by 6pm". Heathrow already has "Count alt milks" open from Edify, and the card says so.
+7. Try "send the deep clean to airport shops every Monday at 10". That's a schedule, not a one-off.
+8. After sending, **Save as a checklist to send again** turns the typed task into a checklist.
+
+Decisions on the walk:
+
+- Should tasks for a named person go to the shop when they're off, or wait for them?
+- Is "N other things open that day" enough to stop the Support Centre overloading a shop?
+
+Notes:
+
+### Workflow 5.3: Leah sends part of a checklist
+
+As All sites, open **Checklists** (`/checklists`).
+
+1. Pret's checklists come first. Each shows its schedule ("Every day, by 10:00", or "Sent when needed") and its version once it has changed.
+2. **Send** on **Weekly deep clean**. Choose **Just the kitchen section**, add **Every shop**, then send. It lands on every shop's To do, due when you said.
+3. **Edit** a checklist: two new step types, **Read and confirm** (with the text to read) and **Do it in Edify** (with where in Edify). Saving makes a new version. Tasks already sent keep the version they were sent with.
+
+Decisions on the walk:
+
+- Who at Pret can change a checklist, and does a change need sign-off?
+
+Notes:
+
+### Workflow 5.4: Leah follows up
+
+As All sites, open **Support Centre**, then **Tasks** (`/support-centre/tasks`).
+
+1. The briefing shows the estate with only the exceptions: the allergen card change that 3 of 4 shops haven't finished, and the 15:00 fridge temperatures overdue at King's Cross.
+2. Under **Sent**, each task shows how many shops have done it. Open one for each shop's progress, who it went to and why, corrective actions raised, and **See answers** for finished shops.
+3. **Send a reminder** to one shop, or **Remind the 3 shops not done**. The shop sees the reminder on its list and on the task.
+4. **Change when it's due**, or **Cancel the task**. Cancelling takes it off every shop's list. Finished ones stay in history.
+5. **Today's scheduled checklists** shows each schedule against each shop.
+6. Open **Rules**, then **Tasks and checklists**: the schedules sit with the other rules, with where they apply and who set them.
+
+Decisions on the walk:
+
+- Should a reminder notify the phone, or only show on the list?
+- When most shops miss a schedule, who changes it?
+
+Notes:
+
+### Workflow 5.5: Marta picks up a task sent while she was off
+
+As Pret Heathrow T5, open **To do**.
+
+1. Leah's allergen card change went to the shop because Marta wasn't on until 13:00. It's on the shop's list and Marta's, and anyone on shift could have done it.
+2. The briefing leads with what's overdue, including "Count alt milks" from yesterday.
+3. Tuesday's airport cash threshold change shows under what starts soon.
+
+Notes:
+
+### Workflow 5.6: Priya sends to her own team
+
+As Pret King's Cross, on the home screen.
+
+1. Type "ask Ade to restock the crisps and wipe the chiller by 11am". It goes to Ade at King's Cross.
+2. Type "send a task to Marta to count milk by 2pm". Edify leaves Marta off: she's at another shop, and the Support Centre sends to other shops.
+
+Decisions on the walk:
+
+- Can a shop manager send to another shop, for example when lending stock or staff?
+
+Notes:
+
+### Open questions for segment 5
+
+| Question | Who answers | By when |
+| --- | --- | --- |
+| Does Pret have a rota Edify can read, or do tasks stay with the shop? | Natalia | Working group |
+| Which checklists does Pret run today, and on what paper or app? | Natalia (Nina to ask) | Before the tasks walk |
+| Who can send tasks to franchise shops, and what can they send? | Natalia | Working group |
+| Which tasks must work offline, and for how long? | Natalia, with Dave on the build | Before handover |
+| Does the briefing need a fifth part for what Edify did overnight? | Nina | Next design pass |
+
 ## Known limitations
 
 These are prototype shortcuts. None of them is a product decision.
@@ -397,3 +509,11 @@ These are prototype shortcuts. None of them is a product decision.
 - A cash rule change from the Support Centre applies to Today, close and collection screens straight away once its date arrives, but past closes keep the figures they were closed with.
 - Rule changes don't notify shops yet.
 - Petty cash (CAS-012) is left out: Pret said on 10 Nov they don't use it.
+- Shifts are fixed in the demo and the same every day. There's no rota.
+- Reminders show on the shop's list and on the task. Nothing reaches a phone.
+- Adding a task to a checklist already on the list adds its why as a note. It doesn't add the steps.
+- An open count can't take a sent count line. The send card only flags it.
+- The briefing sits on the To do list and the Support Centre Tasks page. The home screen briefing is still the old written one.
+- The briefing's forecast line reads the forecast's fixed demo date.
+- Asking on the Rules page doesn't create task schedules. Ask on the home screen instead.
+- The offline switch is a demo control. Answers save to the browser either way.
