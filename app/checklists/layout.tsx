@@ -13,7 +13,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.includes('/actions/')) return 'Corrective action';
   if (pathname.endsWith('/settings/alerts')) return 'Alert settings';
   if (pathname.includes('/report/')) return 'Audit report';
-  if (pathname.includes('/complete/') && pathname.split('/').length > 4) return 'Complete checklist';
+  if (pathname.includes('/complete/') && pathname.split('/').length >= 4) return 'Complete checklist';
   if (pathname.endsWith('/complete')) return 'To do';
   if (pathname.includes('/history/')) return 'Checklist record';
   if (pathname.endsWith('/history')) return 'History';
@@ -44,7 +44,7 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
       router.push('/checklists/complete');
     } else if (pathname.endsWith('/settings/alerts')) {
       router.push('/checklists');
-    } else if (pathname.includes('/complete/') && pathname.split('/').length > 4) {
+    } else if (pathname.includes('/complete/') && pathname.split('/').length >= 4) {
       router.push('/checklists/complete');
     } else if (isComplete) {
       router.push('/');

@@ -24,7 +24,11 @@ import {
 import { getInstanceById, getTemplateForInstance, assigneeNameFor, getSiteTeam } from '../../mockData';
 import { PhotoCapture } from '../../PhotoCapture';
 import { addCorrectiveActions, newCorrectiveActionId } from '../../correctiveActionsStore';
-import { useChecklistStore, completeStoreInstance } from '../../templatesStore';
+import { useChecklistStore, completeStoreInstance, saveInstanceProgress } from '../../templatesStore';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { personFor } from '@/components/Pret/people';
+import { whenDate } from '@/components/Pret/countStore';
+import { EdifyActionStep, OfflineSwitch, ReadConfirmStep, useOfflineDemo } from '@/components/Pret/tasks/TaskSteps';
 import { allowedFails, computeScore, isScoreable, questionOutcome, severityLabel, SEVERITY_COLORS } from '../../scoring';
 import { useAlertRouting, resolveRecipients } from '../../alertsStore';
 import type {
@@ -943,6 +947,7 @@ function QuestionCard({
   onRowsChange,
   showRequired,
   cardRef,
+  siteId,
 }: {
   question: ChecklistQuestion;
   answer: ChecklistAnswer | undefined;
@@ -958,6 +963,7 @@ function QuestionCard({
   onRowsChange: (questionId: string, rows: RepeatingRow[]) => void;
   showRequired: boolean;
   cardRef?: React.RefObject<HTMLDivElement | null>;
+  siteId?: string;
 }) {
   const answered = isQuestionAnswered(question, answer) && correctiveComplete(question, answer);
   const missing = showRequired && question.mandatory && !answered;
@@ -1101,6 +1107,19 @@ function QuestionCard({
         />
       )}
 
+      {question.responseType === 'read_confirm' && (
+        <ReadConfirmStep body={question.readBody} value={answer?.value === true} onChange={(v) => onAnswer(question.id, v)} />
+      )}
+
+      {question.responseType === 'edify_action' && question.edifyAction && (
+        <EdifyActionStep
+          kind={question.edifyAction}
+          siteId={siteId}
+          value={typeof answer?.value === 'string' ? answer.value : null}
+          onChange={(v) => onAnswer(question.id, v)}
+        />
+      )}
+
       {question.responseType === 'text' && (
         <TextInput
           value={typeof answer?.value === 'string' ? answer.value : ''}
@@ -1128,10 +1147,47 @@ function QuestionCard({
   );
 }
 
+/** Who asked for this, why, and by when: shown on task records. */
+function TaskContext({ instance, offline }: { instance: { fromLabel?: string; why?: string; dueAt?: string; assignee?: string; needsManager?: boolean; nudgedAt?: string }; offline: boolean }) {
+  const due = instance.dueAt ? whenDate(instance.dueAt) : null;
+  const meta = [
+    instance.fromLabel ? `From ${instance.fromLabel}` : null,
+    due ? `Due by ${due.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : null,
+    instance.assignee ? `For ${instance.assignee}` : instance.needsManager ? 'Needs a manager' : 'Anyone at the shop can do it',
+  ].filter(Boolean);
+  return (
+    <div style={{ marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', justifyContent: 'space-between' }}>
+        <p style={{ margin: 0, fontSize: '12px', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>{meta.join(' · ')}</p>
+        <OfflineSwitch />
+      </div>
+      {instance.why && <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-primary)', lineHeight: 1.5 }}>{instance.why}</p>}
+      {instance.nudgedAt && (
+        <p style={{ margin: 0, padding: '8px 10px', borderRadius: '8px', background: 'var(--color-warning-light)', fontSize: '12px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+          The Support Centre sent a reminder at {new Date(instance.nudgedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.
+        </p>
+      )}
+      {offline && (
+        <p role="status" style={{ margin: 0, padding: '8px 10px', borderRadius: '8px', background: 'var(--color-bg-hover)', fontSize: '12px', color: 'var(--color-text-primary)', lineHeight: 1.5 }}>
+          You&rsquo;re offline. Carry on: your answers save on this phone and send when you&rsquo;re back online, with the time you did each step.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
+/** Remounts once a saved copy of the record loads, so answers saved earlier come back. */
 export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
+  const stored = useChecklistStore().instances.some((i) => i.id === instanceId);
+  return <CompletionFlow key={stored ? 'stored' : 'fixture'} instanceId={instanceId} />;
+}
+
+function CompletionFlow({ instanceId }: { instanceId: string }) {
   const router = useRouter();
+  const { activeSiteId } = useActiveSite();
+  const [offline] = useOfflineDemo();
 
   // Store-scheduled instances (from checklists built in the editor) and
   // edited templates take precedence over fixtures. Going through the
@@ -1386,6 +1442,8 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
     isQuestionAnswered(q, getAnswer(q.id)) && correctiveComplete(q, getAnswer(q.id));
 
   const allMandatoryAnswered = mandatoryQuestions.every(questionDone);
+  const isTask = Boolean(instance.siteId);
+  const doneBy = isTask ? personFor(activeSiteId).name : 'Ed Mehta';
   const missingMandatoryCount = mandatoryQuestions.filter((q) => !questionDone(q)).length;
 
   /** One CorrectiveAction per corrective question answered No. */
@@ -1413,7 +1471,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
         questionText: q.name,
         issueSummary: a.correctiveActionDraft?.issueSummary.trim() ?? '',
         issuePhotoDataUrl: a.correctiveActionDraft?.photoDataUrl,
-        raisedBy: 'Ed Mehta',
+        raisedBy: doneBy,
         raisedDate: now.toISOString().slice(0, 10),
         raisedAtLabel: `${time} · ${date}`,
         assigneeType,
@@ -1447,7 +1505,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
           issueSummary:
             followUpNote ??
             `Reading of ${a?.value}${getUnit(q.responseType)} outside the allowed range.`,
-          raisedBy: 'Ed Mehta',
+          raisedBy: doneBy,
           raisedDate: now.toISOString().slice(0, 10),
           raisedAtLabel: `${time} · ${date}`,
           assigneeType: 'outlet_manager',
@@ -1478,7 +1536,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
     if (instance) {
       // Record the completion so it moves to "Completed today" and the
       // record (with any linked corrective actions) is viewable in history.
-      completeStoreInstance(instance.id, answers, 'Ed Mehta', result ?? undefined);
+      completeStoreInstance(instance.id, answers, doneBy, result ?? undefined, { pendingSync: isTask && offline });
     }
     setCreatedActions(actions);
     setFinalScore(result);
@@ -1526,7 +1584,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
             {finalScore ? `${template.name} submitted` : `${template.name} complete`}
           </p>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-            {finalScore ? 'Result locked' : 'Saved'} · {new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
+            {finalScore ? 'Result locked' : isTask && offline ? 'Saved on this phone. It sends when you’re back online' : 'Saved'} · {new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
           </p>
         </div>
 
@@ -1960,6 +2018,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
 
       {/* Questions */}
       <div style={{ maxWidth: '560px', margin: '0 auto', padding: '16px' }}>
+        {isTask && <TaskContext instance={instance} offline={offline} />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {questionGroups.map((group) => (
             <div key={group.section?.id ?? 'all'} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -2010,6 +2069,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
                   onRowsChange={handleRowsChange}
                   showRequired={showRequired}
                   cardRef={getCardRef(q.id)}
+                  siteId={instance.siteId}
                 />
 
                 <AnimatePresence>
@@ -2036,6 +2096,7 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
                         onRowsChange={handleRowsChange}
                         showRequired={showRequired}
                         cardRef={getCardRef(fq.id)}
+                        siteId={instance.siteId}
                       />
                     </motion.div>
                   ))}
@@ -2082,7 +2143,10 @@ export function CompletionFlowClient({ instanceId }: { instanceId: string }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
             <button
               type="button"
-              onClick={() => router.push('/checklists/complete')}
+              onClick={() => {
+                saveInstanceProgress(instance.id, answers);
+                router.push('/checklists/complete');
+              }}
               style={{
                 flex: 1,
                 height: '48px',
