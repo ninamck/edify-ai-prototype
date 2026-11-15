@@ -10,7 +10,6 @@ import { firstName, memberNamed, shopName, type TeamMember } from './teams';
 import { dueLabelOf } from './taskStore';
 import { greeting, ShopHeadsUp } from './TaskBriefing';
 import { usePendingSync } from './TaskSteps';
-import { AreaTabButton } from '@/components/TopBar/AreaTopBar';
 
 const KIND_ICON: Record<TodoItem['kind'], LucideIcon> = {
   Checklist: ClipboardCheck,
@@ -150,10 +149,33 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
 
       <ShopHeadsUp siteId={siteId} />
 
-      <div role="tablist" aria-label="Whose tasks" style={{ display: 'flex', gap: 4 }}>
-        {([['me', 'For me'], ['everyone', 'Everyone at the shop']] as const).map(([id, label]) => (
-          <AreaTabButton key={id} label={label} active={view === id} onClick={() => setView(id)} />
-        ))}
+      <div role="tablist" aria-label="Whose tasks" style={{ display: 'flex', background: 'var(--color-bg-hover)', borderRadius: 100, padding: 3, width: 'fit-content' }}>
+        {([['me', 'For me'], ['everyone', 'Everyone at the shop']] as const).map(([id, label]) => {
+          const active = view === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setView(id)}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 100,
+                border: 'none',
+                fontSize: 13,
+                fontWeight: 600,
+                fontFamily: 'var(--font-primary)',
+                cursor: 'pointer',
+                background: active ? 'var(--color-accent-active)' : 'transparent',
+                color: active ? '#fff' : 'var(--color-text-secondary)',
+                transition: 'all 0.15s',
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       <Section title="Overdue" tone="bad" items={shown.filter(i => i.status === 'overdue')} me={person.name} />
