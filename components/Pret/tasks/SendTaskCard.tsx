@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { ListChecks, Plus, X } from 'lucide-react';
-import CardShell from '@/components/Feed/commands/cards/CardShell';
+import { useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
+import { AlignLeft, Camera, CheckSquare, ChevronDown, ChevronUp, ExternalLink, FileText, Hash, ListChecks, Pencil, Plus, Search, Thermometer, Trash2, X } from 'lucide-react';
+import CardShell, { PillRow } from '@/components/Feed/commands/cards/CardShell';
 import type { ChecklistQuestion, EdifyActionKind, ResponseType } from '@/app/checklists/types';
 import { findTemplateById, mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
 import { useCountTasks, whenDate } from '@/components/Pret/countStore';
@@ -15,20 +15,21 @@ import { stepFrom, type TaskAsk } from './parseTask';
 import { EDIFY_ACTION } from './TaskSteps';
 import { MANAGER_ROLES, TASK_SHOPS, TEAM, onShiftAt, senderFor, shopName, teamAt } from './teams';
 
-const STEP_TYPES: { id: string; label: string; responseType: ResponseType; photo?: boolean; edify?: EdifyActionKind }[] = [
-  { id: 'tick', label: 'Tick', responseType: 'checkbox' },
-  { id: 'photo', label: 'Tick and photo', responseType: 'checkbox', photo: true },
-  { id: 'temperature', label: 'Temperature', responseType: 'temperature' },
-  { id: 'number', label: 'Number', responseType: 'number' },
-  { id: 'text', label: 'Note', responseType: 'text' },
-  { id: 'read', label: 'Read and confirm', responseType: 'read_confirm' },
-  ...(Object.keys(EDIFY_ACTION) as EdifyActionKind[]).map(k => ({ id: `edify-${k}`, label: `In Edify: ${EDIFY_ACTION[k].label.toLowerCase()}`, responseType: 'edify_action' as ResponseType, edify: k })),
+/** The same answer types, names and icons as the checklist editor. */
+const ANSWER_TYPES: { value: ResponseType; label: string; icon: ElementType }[] = [
+  { value: 'checkbox', label: 'Yes / No', icon: CheckSquare },
+  { value: 'temperature', label: 'Temperature', icon: Thermometer },
+  { value: 'number', label: 'Number', icon: Hash },
+  { value: 'text', label: 'Text', icon: AlignLeft },
+  { value: 'read_confirm', label: 'Read and confirm', icon: FileText },
+  { value: 'edify_action', label: 'Do it in Edify', icon: ExternalLink },
 ];
+const answerType = (q: ChecklistQuestion) => ANSWER_TYPES.find(t => t.value === q.responseType) ?? ANSWER_TYPES[0];
 
-const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' };
+const sectionLabel: CSSProperties = { margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' };
 const inputStyle: CSSProperties = {
   width: '100%', padding: '8px 10px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
-  fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', background: '#fff', boxSizing: 'border-box',
+  fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', background: '#fff', boxSizing: 'border-box',
 };
 const mutedStyle: CSSProperties = { margin: 0, fontSize: 12, fontWeight: 500, color: 'var(--color-text-muted)' };
 const warnStyle: CSSProperties = { margin: 0, fontSize: 12, fontWeight: 500, color: '#7A3800' };
@@ -36,25 +37,73 @@ const pillBtn: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 100, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
   background: '#fff', fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-secondary)', cursor: 'pointer', textDecoration: 'none',
 };
+const linkBtn: CSSProperties = {
+  border: 'none', background: 'none', padding: 0, fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-primary)',
+  color: 'var(--color-text-secondary)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer',
+};
 const iconBtn: CSSProperties = {
-  width: 28, height: 28, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 100,
+  width: 28, height: 28, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8,
   border: 'none', background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer',
 };
+const divider: CSSProperties = { borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))', margin: '0 -12px' };
 
-function Field({ label, children, htmlFor }: { label: string; children: ReactNode; htmlFor?: string }) {
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {htmlFor ? <label htmlFor={htmlFor} style={labelStyle}>{label}</label> : <span style={labelStyle}>{label}</span>}
+    <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <h4 style={sectionLabel}>{title}</h4>
+        {aside}
+      </div>
       {children}
-    </div>
+    </section>
   );
 }
 
-function typeIdOf(q: ChecklistQuestion): string {
-  if (q.responseType === 'edify_action') return `edify-${q.edifyAction}`;
-  if (q.responseType === 'checkbox') return q.allowPhoto ? 'photo' : 'tick';
-  if (q.responseType === 'read_confirm') return 'read';
-  return STEP_TYPES.find(t => t.responseType === q.responseType)?.id ?? 'tick';
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)', textAlign: 'left' }}
+    >
+      <span aria-hidden style={{ width: 36, height: 20, borderRadius: 100, background: checked ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))', position: 'relative', flexShrink: 0, transition: 'background 0.2s ease' }}>
+        <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)', transition: 'left 0.2s ease' }} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/** Reads as text; click to change it. */
+function EditableText({ value, onChange, label, placeholder, style }: { value: string; onChange: (v: string) => void; label: string; placeholder: string; style: CSSProperties }) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        aria-label={label}
+        value={value}
+        placeholder={placeholder}
+        onChange={e => onChange(e.target.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditing(false); }}
+        style={{ ...inputStyle, ...style, padding: '4px 8px', margin: '-5px -9px' , width: 'calc(100% + 18px)' }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${value || 'not set'}. Change`}
+      onClick={() => setEditing(true)}
+      style={{ ...style, display: 'flex', alignItems: 'center', gap: 6, width: '100%', border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'text', fontFamily: 'var(--font-primary)' }}
+    >
+      <span style={{ flex: 1, color: value ? style.color : 'var(--color-text-muted)' }}>{value || placeholder}</span>
+      <Pencil size={13} aria-hidden color="var(--color-text-muted)" style={{ flexShrink: 0 }} />
+    </button>
+  );
 }
 
 function localInput(iso: string): string {
@@ -65,7 +114,7 @@ function localInput(iso: string): string {
 
 const sameRecipient = (a: Recipient, b: Recipient) => JSON.stringify(a) === JSON.stringify(b);
 
-type Option = { key: string; label: string; group: string; value: Recipient[] };
+type Option = { key: string; label: string; group: 'Shops' | 'Roles' | 'People'; value: Recipient[] };
 
 function recipientOptions(senderSite: string): Option[] {
   const shops = senderSite === 'all-sites' ? TASK_SHOPS : TASK_SHOPS.filter(s => s.siteId === senderSite);
@@ -74,11 +123,108 @@ function recipientOptions(senderSite: string): Option[] {
     out.push({ key: 'all', label: 'Every shop', group: 'Shops', value: TASK_SHOPS.map(s => ({ kind: 'shop', siteId: s.siteId })) });
     out.push({ key: 'leads', label: 'Shift leads at every shop', group: 'Roles', value: [{ kind: 'role', role: 'Shift lead', siteIds: TASK_SHOPS.map(s => s.siteId) }] });
   }
-  for (const s of shops) out.push({ key: `shop-${s.siteId}`, label: `${s.short} (whoever is on shift)`, group: 'Shops', value: [{ kind: 'shop', siteId: s.siteId }] });
+  for (const s of shops) out.push({ key: `shop-${s.siteId}`, label: senderSite === 'all-sites' ? s.short : 'Whoever is on shift', group: 'Shops', value: [{ kind: 'shop', siteId: s.siteId }] });
   for (const m of TEAM.filter(p => shops.some(s => s.siteId === p.siteId))) {
-    out.push({ key: `p-${m.name}`, label: `${m.name}, ${m.role.toLowerCase()} at ${shopName(m.siteId)}`, group: 'People', value: [{ kind: 'person', name: m.name, siteId: m.siteId }] });
+    out.push({ key: `p-${m.name}`, label: senderSite === 'all-sites' ? `${m.name}, ${shopName(m.siteId)}` : `${m.name}, ${m.role.toLowerCase()}`, group: 'People', value: [{ kind: 'person', name: m.name, siteId: m.siteId }] });
   }
   return out;
+}
+
+/** Pick shops, roles or people from the same pills the checklist editor uses. */
+function RecipientPicker({ options, chosen, onToggle, onClose }: { options: Option[]; chosen: (o: Option) => boolean; onToggle: (o: Option) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const shown = options.filter(o => o.label.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))', background: 'rgba(0,28,53,0.02)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', background: '#fff' }}>
+        <Search size={14} color="var(--color-text-muted)" aria-hidden />
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, border: 'none', background: 'transparent', fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
+      </div>
+      {(['People', 'Roles', 'Shops'] as const).map(g => {
+        const items = shown.filter(o => o.group === g);
+        if (!items.length) return null;
+        return (
+          <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ ...mutedStyle, fontSize: 11, fontWeight: 600 }}>{g}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {items.map(o => {
+                const on = chosen(o);
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onToggle(o)}
+                    style={{ ...pillBtn, padding: '4px 10px', border: on ? '1.5px solid var(--color-accent-active, #001C35)' : pillBtn.border, background: on ? 'var(--color-accent-active, #001C35)' : '#fff', color: on ? '#fff' : 'var(--color-text-secondary)' }}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      {!shown.length && <p style={mutedStyle}>No one matches that.</p>}
+      <button type="button" onClick={onClose} style={{ ...linkBtn, alignSelf: 'flex-end' }}>Done</button>
+    </div>
+  );
+}
+
+/** One step, shown like a question in the checklist editor: closed it reads, open it edits. */
+function StepRow({ step, index, editable, onChange, onRemove }: { step: ChecklistQuestion; index: number; editable: boolean; onChange: (q: ChecklistQuestion) => void; onRemove: () => void }) {
+  const [open, setOpen] = useState(false);
+  const type = answerType(step);
+  const Icon = step.allowPhoto ? Camera : type.icon;
+  const meta = type.value === 'edify_action' && step.edifyAction ? EDIFY_ACTION[step.edifyAction].label : step.allowPhoto ? `${type.label}, with photo` : type.label;
+  return (
+    <li style={{ borderRadius: 10, border: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))', background: '#fff' }}>
+      <button
+        type="button"
+        aria-expanded={editable ? open : undefined}
+        disabled={!editable}
+        onClick={() => setOpen(o => !o)}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 10px', border: 'none', background: 'none', textAlign: 'left', cursor: editable ? 'pointer' : 'default', fontFamily: 'var(--font-primary)' }}
+      >
+        <span aria-hidden style={{ width: 16, fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', textAlign: 'right', flexShrink: 0 }}>{index + 1}</span>
+        <Icon size={14} color="var(--color-text-secondary)" aria-hidden style={{ flexShrink: 0 }} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{step.name || `Step ${index + 1}`}</span>
+        <span style={{ ...mutedStyle, flexShrink: 0 }}>{meta}</span>
+        {editable && (open ? <ChevronUp size={14} color="var(--color-text-muted)" aria-hidden /> : <ChevronDown size={14} color="var(--color-text-muted)" aria-hidden />)}
+      </button>
+      {open && editable && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 10px 12px', borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))' }}>
+          <input aria-label={`Step ${index + 1}`} value={step.name} onChange={e => onChange({ ...step, name: e.target.value })} style={inputStyle} />
+          <PillRow
+            small
+            options={ANSWER_TYPES.map(t => ({ value: t.value, label: t.label }))}
+            selected={step.responseType}
+            onSelect={v => onChange({
+              ...step,
+              responseType: v,
+              readBody: v === 'read_confirm' ? step.readBody ?? step.name : undefined,
+              edifyAction: v === 'edify_action' ? step.edifyAction ?? 'stock-count' : undefined,
+              allowPhoto: v === 'checkbox' ? step.allowPhoto : false,
+            })}
+          />
+          {step.responseType === 'edify_action' && (
+            <PillRow
+              small
+              options={(Object.keys(EDIFY_ACTION) as EdifyActionKind[]).map(k => ({ value: k, label: EDIFY_ACTION[k].label }))}
+              selected={step.edifyAction}
+              onSelect={k => onChange({ ...step, edifyAction: k })}
+            />
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            {step.responseType === 'checkbox' ? <Toggle checked={!!step.allowPhoto} onChange={v => onChange({ ...step, allowPhoto: v })} label="Needs a photo" /> : <span />}
+            <button type="button" onClick={onRemove} style={{ ...pillBtn, padding: '4px 10px', color: '#B01038', borderColor: 'rgba(176,16,56,0.3)' }}>
+              <Trash2 size={12} aria-hidden /> Remove step
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
 }
 
 /** The confirm card for a task asked for in the chat. Nothing is sent until Send. */
@@ -106,6 +252,9 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   const [why, setWhy] = useState(ask.why ?? '');
   const [merge, setMerge] = useState<Record<string, string>>({});
   const [newStep, setNewStep] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [editingDue, setEditingDue] = useState(false);
   const [receipt, setReceipt] = useState<(SendReceipt & { draft: TaskDraft }) | null>(null);
   const [savedTemplate, setSavedTemplate] = useState(false);
 
@@ -232,9 +381,17 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   const at = dueDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const noManagerAt = needsManager ? perShop.filter(d => d.noManager).map(d => shopName(d.siteId)) : [];
   const warning = noManagerAt.length
-    ? `No manager is on at ${at}${shops > 1 ? ` at ${noManagerAt.join(', ')}` : ''}. Make it earlier, or untick "Needs a manager".`
+    ? `No manager is on at ${at}${shops > 1 ? ` at ${noManagerAt.join(', ')}` : ''}. Make it earlier, or turn off "Needs a manager".`
     : undefined;
-  const chipLabel = (r: Recipient) => (r.kind === 'person' && senderSite !== 'all-sites' ? r.name : recipientLabel(r));
+  const chipLabel = (r: Recipient) => (r.kind === 'person' && senderSite !== 'all-sites' ? r.name : r.kind === 'shop' && senderSite !== 'all-sites' ? 'Whoever is on shift' : recipientLabel(r).replace(' (whoever is on shift)', ''));
+  const has = (o: Option) => o.value.every(v => recipients.some(r => sameRecipient(r, v)));
+  const toggle = (o: Option) => setRecipients(has(o)
+    ? recipients.filter(r => !o.value.some(v => sameRecipient(r, v)))
+    : [...recipients, ...o.value.filter(v => !recipients.some(r => sameRecipient(r, v)))]);
+  const dueText = dueLabelOf(dueDate);
+  const sections = template?.sections ?? [];
+  const partValue = part === 'whole' ? 'whole' : part === 'section' ? `section:${sections.find(x => x.name === partLabel)?.id}` : 'step';
+  const editable = part === 'new';
 
   return (
     <CardShell
@@ -242,182 +399,146 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
       title="Send a task"
       subtitle={subtitle}
       state="pending"
-      confirmLabel={repeat ? 'Set the schedule' : shops ? `Send to ${shops} ${shops === 1 ? 'shop' : 'shops'}` : 'Send'}
+      confirmLabel={repeat ? 'Set the schedule' : shops === 1 ? `Send to ${shopsLabel}` : shops ? `Send to ${shops} shops` : 'Send'}
       confirmDisabled={!canSend}
       onConfirm={send}
       onCancel={onCancel}
       warning={warning}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Field label="Task" htmlFor="send-task-title">
-          <input id="send-task-title" value={title} onChange={e => setTitle(e.target.value)} style={{ ...inputStyle, fontSize: 14, fontWeight: 700 }} />
-          {template && (
-            <select
-              aria-label={`Part of ${template.name}`}
-              style={{ ...inputStyle, fontWeight: 500 }}
-              value={part === 'whole' ? 'whole' : part === 'section' ? `section:${template.sections?.find(s => s.name === partLabel)?.id}` : `step:${roots[0]?.id}`}
-              onChange={e => choosePart(e.target.value)}
-            >
-              <option value="whole">All of {template.name}{template.version ? ` (v${template.version})` : ''}, {template.questions.filter(q => !q.parentQuestionId).length} steps</option>
-              {template.sections?.map(s => <option key={s.id} value={`section:${s.id}`}>Just the {s.name.toLowerCase()} section</option>)}
-              {template.questions.filter(q => !q.parentQuestionId).map(q => <option key={q.id} value={`step:${q.id}`}>Just this step: {q.name}</option>)}
-            </select>
-          )}
-        </Field>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <EditableText label="Task name" value={title} onChange={setTitle} placeholder="Name the task" style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-primary)' }} />
+          <EditableText label="Why" value={why} onChange={setWhy} placeholder="Add why it matters (the team sees this)" style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }} />
+        </div>
 
-        <Field label="Who">
+        {template && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <p style={mutedStyle}>From the checklist {template.name}{template.version ? `, version ${template.version}` : ''}</p>
+            <PillRow
+              small
+              options={[{ value: 'whole', label: 'Whole checklist' }, ...sections.map(x => ({ value: `section:${x.id}`, label: x.name })), { value: 'step', label: 'One step' }]}
+              selected={partValue}
+              onSelect={v => choosePart(v === 'step' ? `step:${template.questions.find(q => !q.parentQuestionId)?.id}` : v)}
+            />
+            {part === 'step' && (
+              <PillRow
+                small
+                options={template.questions.filter(q => !q.parentQuestionId).map(q => ({ value: q.id, label: q.name }))}
+                selected={roots[0]?.id}
+                onSelect={id => choosePart(`step:${id}`)}
+              />
+            )}
+          </div>
+        )}
+
+        <div style={divider} />
+
+        <Section title="Who">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             {recipients.map((r, i) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: '2px 2px 2px 10px', borderRadius: 100, background: 'rgba(0,28,53,0.06)', fontSize: 12, fontWeight: 600, color: 'var(--color-text-primary)' }}>
+              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: '3px 3px 3px 12px', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 12, fontWeight: 600 }}>
                 {chipLabel(r)}
-                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 24, height: 24 }}>
+                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 22, height: 22, borderRadius: 100, color: 'rgba(255,255,255,0.8)' }}>
                   <X size={12} aria-hidden />
                 </button>
               </span>
             ))}
-            <select
-              aria-label="Add someone"
-              value=""
-              onChange={e => {
-                const opt = options.find(o => o.key === e.target.value);
-                if (opt) setRecipients([...recipients, ...opt.value.filter(v => !recipients.some(r => sameRecipient(r, v)))]);
-              }}
-              style={{ ...pillBtn, padding: '4px 10px', width: 84 }}
-            >
-              <option value="">+ Add</option>
-              {['Shops', 'Roles', 'People'].map(g => (
-                <optgroup key={g} label={g}>
-                  {options.filter(o => o.group === g).map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            {!picking && (
+              <button type="button" onClick={() => setPicking(true)} style={{ ...pillBtn, padding: '4px 10px' }} aria-expanded={false}>
+                <Plus size={12} aria-hidden /> Add
+              </button>
+            )}
           </div>
+          {picking && <RecipientPicker options={options} chosen={has} onToggle={toggle} onClose={() => setPicking(false)} />}
           {ask.notes.map(n => <p key={n} style={warnStyle}>{n}</p>)}
-          {perShop.length > 0 && (
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderRadius: 10, background: 'rgba(0,28,53,0.03)' }}>
-              {perShop.map((d, i) => (
-                <li key={d.siteId} style={{ padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4, borderTop: i ? '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))' : 'none' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                      {shopName(d.siteId)}
-                      {!d.assignee && (
-                        <span style={{ fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-                          {' · '}{d.assigneeRole ? `the ${d.assigneeRole.toLowerCase()}` : 'whoever is on shift'}
-                        </span>
-                      )}
-                    </span>
-                    <span style={{ ...mutedStyle, color: d.open >= 8 ? '#7A3800' : mutedStyle.color }}>
-                      {d.open === 0 ? 'Nothing else that day' : `${d.open} other ${d.open === 1 ? 'thing' : 'things'} that day`}{d.open >= 8 && ', a busy day'}
-                    </span>
-                  </div>
-                  {d.note && <p style={mutedStyle}>{d.note}.</p>}
-                  {d.similar && !repeat && (
-                    <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, fontWeight: 500, color: 'var(--color-text-primary)' }}>
-                      <input
-                        type="checkbox"
-                        style={{ marginTop: 2 }}
-                        checked={merge[d.siteId] === d.similar.id}
-                        onChange={e => setMerge(m => {
-                          const next = { ...m };
-                          if (e.target.checked) next[d.siteId] = d.similar!.id; else delete next[d.siteId];
-                          return next;
-                        })}
-                      />
-                      {d.has
-                        ? `${d.similar.templateName} is already on their list with this step. Add a note to it instead.`
-                        : `${d.similar.templateName} is already on their list. Add this to it instead.`}
-                    </label>
-                  )}
-                  {d.sameCount && (
-                    <p style={warnStyle}>&ldquo;{d.sameCount.title}&rdquo; is already open there, from {d.sameCount.raisedBy}. If it&rsquo;s the same count, you don&rsquo;t need to send this.</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Field>
+          {perShop.map(d => (
+            <div key={d.siteId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <p style={mutedStyle}>
+                {perShop.length > 1 && <strong style={{ fontWeight: 600, color: 'var(--color-text-secondary)' }}>{shopName(d.siteId)}: </strong>}
+                {d.note ? `${d.note}. ` : ''}
+                {d.open === 0 ? 'Nothing else due that day.' : `${d.open} other ${d.open === 1 ? 'thing' : 'things'} due that day${d.open >= 8 ? ', a busy day' : ''}.`}
+              </p>
+              {d.similar && !repeat && (
+                <Toggle
+                  checked={merge[d.siteId] === d.similar.id}
+                  onChange={v => setMerge(m => {
+                    const next = { ...m };
+                    if (v) next[d.siteId] = d.similar!.id; else delete next[d.siteId];
+                    return next;
+                  })}
+                  label={`Add to ${d.similar.templateName}, it’s already on their list${d.has ? ' with this step' : ''}`}
+                />
+              )}
+              {d.sameCount && <p style={warnStyle}>&ldquo;{d.sameCount.title}&rdquo; is already open there, from {d.sameCount.raisedBy}. If it&rsquo;s the same count, you don&rsquo;t need to send this.</p>}
+            </div>
+          ))}
+        </Section>
 
-        <Field label="Steps">
+        <div style={divider} />
+
+        <Section title="Steps" aside={<span style={mutedStyle}>{roots.length} {roots.length === 1 ? 'step' : 'steps'}</span>}>
           <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {roots.map((s, i) => (
-              <li key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <span aria-hidden style={{ width: 20, flexShrink: 0, fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', textAlign: 'right' }}>{i + 1}</span>
-                  <input
-                    value={s.name}
-                    aria-label={`Step ${i + 1}`}
-                    onChange={e => setSteps(steps.map(x => (x.id === s.id ? { ...x, name: e.target.value } : x)))}
-                    style={{ ...inputStyle, flex: 1, minWidth: 0, fontWeight: 500 }}
-                    disabled={part !== 'new'}
-                  />
-                  <select
-                    aria-label={`Answer type for step ${i + 1}`}
-                    value={typeIdOf(s)}
-                    disabled={part !== 'new'}
-                    onChange={e => {
-                      const t = STEP_TYPES.find(x => x.id === e.target.value)!;
-                      setSteps(steps.map(x => (x.id === s.id ? { ...x, responseType: t.responseType, allowPhoto: !!t.photo, edifyAction: t.edify, readBody: t.responseType === 'read_confirm' ? x.readBody ?? x.name : x.readBody } : x)));
-                    }}
-                    style={{ ...inputStyle, width: 140, flexShrink: 0, fontWeight: 500 }}
-                  >
-                    {STEP_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
-                  {part === 'new' && (
-                    <button type="button" aria-label={`Remove step ${i + 1}`} onClick={() => setSteps(steps.filter(x => x.id !== s.id))} style={iconBtn}>
-                      <X size={14} aria-hidden />
-                    </button>
-                  )}
-                </div>
-                {steps.some(x => x.parentQuestionId === s.id) && <p style={{ ...mutedStyle, paddingLeft: 26 }}>Has follow-ups when the answer needs one.</p>}
-              </li>
+            {roots.map((step, i) => (
+              <StepRow
+                key={step.id}
+                step={step}
+                index={i}
+                editable={editable}
+                onChange={q => setSteps(steps.map(x => (x.id === q.id ? q : x)))}
+                onRemove={() => setSteps(steps.filter(x => x.id !== step.id && x.parentQuestionId !== step.id))}
+              />
             ))}
           </ol>
-          {part === 'new' ? (
-            <form
-              onSubmit={e => { e.preventDefault(); if (newStep.trim()) { setSteps([...steps, stepFrom(newStep)]); setNewStep(''); } }}
-              style={{ display: 'flex', gap: 6, alignItems: 'center', paddingLeft: 26 }}
-            >
-              <input value={newStep} onChange={e => setNewStep(e.target.value)} placeholder="Add a step" aria-label="Add a step" style={{ ...inputStyle, flex: 1, fontWeight: 500 }} />
-              <button type="submit" style={pillBtn}><Plus size={13} aria-hidden /> Add</button>
-            </form>
+          {editable ? (
+            adding ? (
+              <form
+                onSubmit={e => { e.preventDefault(); if (newStep.trim()) { setSteps([...steps, stepFrom(newStep)]); setNewStep(''); } }}
+                style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+              >
+                <input autoFocus value={newStep} onChange={e => setNewStep(e.target.value)} onBlur={() => { if (!newStep.trim()) setAdding(false); }} placeholder="e.g. Photograph the fridge" aria-label="New step" style={{ ...inputStyle, flex: 1 }} />
+                <button type="submit" style={pillBtn}>Add</button>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setAdding(true)} style={{ ...pillBtn, alignSelf: 'flex-start', padding: '4px 10px' }}>
+                <Plus size={12} aria-hidden /> Add a step
+              </button>
+            )
           ) : (
-            <p style={mutedStyle}>Steps come from the checklist, so everyone does it the same way.</p>
+            <p style={mutedStyle}>Steps come from the checklist, so every shop does it the same way.</p>
           )}
-        </Field>
+        </Section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <Field label={repeat ? 'First one due' : 'Due by'} htmlFor="send-task-due">
-            <input id="send-task-due" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} style={{ ...inputStyle, fontWeight: 500 }} />
-          </Field>
-          <Field label="Repeat" htmlFor="send-task-repeat">
-            <select
-              id="send-task-repeat"
-              value={repeatValue}
-              onChange={e => {
-                const v = e.target.value;
-                const time = { kind: 'clock' as const, at: due.slice(11, 16) };
-                const every: TaskSchedule['every'] | null = v === 'day' ? 'day' : v === 'weekdays' ? [1, 2, 3, 4, 5] : v === 'weekly' ? [weekday] : null;
-                setRepeat(every ? { every, time: repeat?.time.kind === 'relative' ? repeat.time : time } : undefined);
-              }}
-              style={{ ...inputStyle, fontWeight: 500 }}
-            >
-              <option value="once">Just once</option>
-              <option value="day">Every day</option>
-              <option value="weekdays">Every weekday</option>
-              <option value="weekly">{everyLabel([weekday])}</option>
-            </select>
-          </Field>
-          {repeat && <p style={{ ...mutedStyle, gridColumn: '1 / -1' }}>{everyLabel(repeat.every)}, {timeLabel(repeat.time)}. It goes on the Rules page under Schedules.</p>}
-        </div>
+        <div style={divider} />
 
-        <Field label="Why" htmlFor="send-task-why">
-          <input id="send-task-why" value={why} onChange={e => setWhy(e.target.value)} placeholder="Optional. The team sees this." style={{ ...inputStyle, fontWeight: 500 }} />
-        </Field>
-
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
-          <input type="checkbox" checked={needsManager} onChange={e => setNeedsManager(e.target.checked)} />
-          Needs a manager to do it
-        </label>
+        <Section title="When">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
+              {repeat ? 'First one ' : 'Due '}{dueText}
+            </span>
+            {!editingDue && <button type="button" onClick={() => setEditingDue(true)} style={linkBtn}>Change</button>}
+          </div>
+          {editingDue && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="date" aria-label="Due date" value={due.slice(0, 10)} onChange={e => e.target.value && setDue(`${e.target.value}T${due.slice(11, 16)}`)} style={{ ...inputStyle, width: 'auto' }} />
+              <input type="time" aria-label="Due time" value={due.slice(11, 16)} onChange={e => e.target.value && setDue(`${due.slice(0, 10)}T${e.target.value}`)} style={{ ...inputStyle, width: 'auto' }} />
+              <button type="button" onClick={() => setEditingDue(false)} style={linkBtn}>Done</button>
+            </div>
+          )}
+          <PillRow
+            small
+            options={[{ value: 'once', label: 'Once' }, { value: 'day', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: everyLabel([weekday]) }]}
+            selected={repeatValue}
+            onSelect={v => {
+              const time = { kind: 'clock' as const, at: due.slice(11, 16) };
+              const every: TaskSchedule['every'] | null = v === 'day' ? 'day' : v === 'weekdays' ? [1, 2, 3, 4, 5] : v === 'weekly' ? [weekday] : null;
+              setRepeat(every ? { every, time: repeat?.time.kind === 'relative' ? repeat.time : time } : undefined);
+            }}
+          />
+          {repeat && <p style={mutedStyle}>{everyLabel(repeat.every)}, {timeLabel(repeat.time)}. It goes on the Rules page under Schedules.</p>}
+          <div style={{ marginTop: 4 }}>
+            <Toggle checked={needsManager} onChange={setNeedsManager} label="Needs a manager to do it" />
+          </div>
+        </Section>
 
         {!canSend && recipients.length > 0 && <p style={mutedStyle}>{!roots.length ? 'Add at least one step.' : 'Give it a name.'}</p>}
       </div>
