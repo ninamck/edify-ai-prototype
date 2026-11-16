@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { signedMoney } from '@/components/Pret/cashFixtures';
 import { allCloses, useCashCloses } from '@/components/Pret/cashStore';
 import { personFor } from '@/components/Pret/people';
 import { greeting } from '@/components/Pret/tasks/TaskBriefing';
 import { firstName, memberNamed, shopName, teamAt } from '@/components/Pret/tasks/teams';
 import { isForMe, useShopTodo } from '@/components/Pret/tasks/todo';
-import { BriefingFrame, Columns, HowItsMade, Masthead, MoreLink, NeedItem, NeedList, Section, type NeedAction } from './BriefingKit';
-import { deliveriesAt, ESTATE_WASTE_PCT, gbp, pctOff, WASTE_PCT, todayForecast, yesterdaySales, type DeliveryDrop, type DeliveryStatus } from './briefingData';
+import { BriefingFrame, Masthead, Part, Prose, SignOff, SplitBar, Stats, TextLink, ToDoList, ToDoRow } from './BriefingKit';
+import { deliveriesAt, ESTATE_WASTE_PCT, gbp, pctOff, signedPct, todayForecast, WASTE_PCT, yesterdaySales, type DeliveryDrop, type DeliveryStatus } from './briefingData';
 
 const ORDER_CUTOFF = '14:00';
 const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -22,31 +22,43 @@ function statusAt(d: DeliveryDrop, at: string): DeliveryStatus {
   return d.window[1] <= at ? 'missing' : 'due';
 }
 
-type Need = { title: string; body: string; source: string; actions: NeedAction[]; tone: 'bad' | 'neutral' };
+type Row = { key: string; marker: string; late?: boolean; title: string; body?: ReactNode; why?: string; link?: { href: string; label: string } };
 
-function deliveryNeed(d: DeliveryDrop, status: DeliveryStatus): Need | null {
+function deliveryRow(d: DeliveryDrop, status: DeliveryStatus): Row | null {
   if (status === 'missing') {
     return {
+      key: d.id,
+      marker: 'Now',
+      late: true,
       title: `${d.from} hasn't arrived`,
-      body: `${d.what} was due ${d.window[0]} to ${d.window[1]}. Edify has chased ${d.from} and will tell you when they reply.`,
-      source: 'From the Support Centre rule: chase a supplier an hour after its window',
-      actions: [{ label: "See what's on it", href: '/receive' }],
-      tone: 'bad',
+      body: `It was due between ${d.window[0]} and ${d.window[1]}. Edify has chased ${d.from} and will tell you when they reply.`,
+      link: { href: '/receive', label: "See what's on it" },
     };
   }
   if (status === 'short' && d.short) {
     return {
+      key: d.id,
+      marker: d.arrivedAt!,
+      late: true,
       title: `${d.from} came in ${d.short.items} items short`,
-      body: `${d.short.lines.slice(0, 2).join(', ')}${d.short.lines.length > 2 ? `, and ${d.short.lines.length - 2} more` : ''}. The Support Centre can see it too.`,
-      source: `Recorded when the delivery came in at ${d.arrivedAt}`,
-      actions: [{ label: 'See what was short', href: '/receive' }],
-      tone: 'bad',
+      body: `${d.short.lines.slice(0, 2).join(', ')}${d.short.lines.length > 2 ? ` and ${d.short.lines.length - 2} more` : ''}. The Support Centre has seen it.`,
+      link: { href: '/receive', label: 'See what was short' },
     };
   }
   return null;
 }
 
-/** A shop manager's briefing: the few things for today, then one line on yesterday. */
+function teamLine(siteId: string, me: string, at: string): string {
+  const on = teamAt(siteId).filter(m => m.shift && m.name !== me).sort((a, b) => a.shift!.localeCompare(b.shift!));
+  if (!on.length) return "You're on your own today.";
+  const parts = on.map(m => {
+    const [from, to] = m.shift!.split('-');
+    return from <= at ? `${firstName(m.name)} until ${to}` : `${firstName(m.name)} from ${from}`;
+  });
+  return `On with you: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.`;
+}
+
+/** A shop manager's briefing: the shift ahead in time order, then one look back at yesterday. */
 export default function ShopMorningBriefing({ siteId }: { siteId: string }) {
   const person = personFor(siteId);
   const me = memberNamed(person.name);
@@ -58,103 +70,99 @@ export default function ShopMorningBriefing({ siteId }: { siteId: string }) {
   prepared.setHours(Number(at.slice(0, 2)), Number(at.slice(3)), 0, 0);
 
   const drops = deliveriesAt(siteId).map(d => ({ d, status: statusAt(d, at) }));
-  const deliveryNeeds = drops.map(x => deliveryNeed(x.d, x.status)).filter((n): n is Need => !!n);
+  const missing = drops.filter(x => x.status === 'missing').map(x => x.d);
+  const deliveryRows = drops.map(x => deliveryRow(x.d, x.status)).filter((r): r is Row => !!r);
   const today = items.filter(i => i.status === 'due' || i.status === 'overdue');
   const mine = today.filter(i => isForMe(i, me)).sort((a, b) => (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity));
-  const taskNeeds: Need[] = mine.map(i => ({
+  // Late as of when the briefing was prepared, not as of whenever it's read.
+  const lateAtPrep = (i: (typeof mine)[number]) => !!i.due && i.due.getTime() < prepared.getTime();
+  const overdue = mine.filter(lateAtPrep);
+  const taskRows: Row[] = mine.slice(0, Math.max(1, 3 - deliveryRows.length)).map(i => ({
+    key: i.id,
+    marker: i.due ? time(i.due) : 'Today',
+    late: lateAtPrep(i),
     title: i.title,
-    body: `${i.due ? `${i.status === 'overdue' ? 'Overdue, was due by' : 'By'} ${time(i.due)}. ` : ''}${i.why ?? ''}`.trim(),
-    source: `From ${i.from}`,
-    actions: [{ label: 'Start', href: i.href }],
-    tone: i.status === 'overdue' ? 'bad' : 'neutral',
+    body: i.why,
+    why: `${lateAtPrep(i) ? 'Overdue. ' : ''}From ${i.from}.`,
+    link: { href: i.href, label: 'Start' },
   }));
-  const needs = [...deliveryNeeds, ...taskNeeds].slice(0, 3);
-  const firstDue = mine.find(i => i.due)?.due;
-  const overdue = mine.filter(i => i.status === 'overdue').length;
+  const rows: Row[] = [
+    ...deliveryRows,
+    ...taskRows,
+    { key: 'order', marker: ORDER_CUTOFF, title: 'Order closes', body: 'Your suggested order is ready. Check the lines Edify flagged, then send it.', link: { href: '/assisted-ordering', label: 'Check the order' } },
+  ];
+
+  const next = mine.find(i => i.due && !lateAtPrep(i));
+  const lede = [
+    missing.length ? `${missing.map(d => d.from).join(' and ')} ${missing.length === 1 ? "hasn't" : "haven't"} arrived, so Edify has chased ${missing.length === 1 ? 'them' : 'both'}.` : 'Your deliveries are in.',
+    overdue.length ? `${overdue.length} ${overdue.length === 1 ? 'thing from earlier is' : 'things from earlier are'} overdue.` : '',
+    next ? `Next up is ${next.title.charAt(0).toLowerCase()}${next.title.slice(1)}, due by ${time(next.due!)}.` : '',
+    `The order closes at ${ORDER_CUTOFF}.`,
+  ].filter(Boolean).join(' ');
 
   const forecast = todayForecast(siteId);
   const sales = yesterdaySales(siteId);
   const off = pctOff(sales);
-
-  const myClose = allCloses(siteId, closes, now).find(c => c.day === -1);
-  const myWaste = WASTE_PCT[siteId] ?? null;
-
-  const team = teamAt(siteId).filter(m => m.shift && m.name !== person.name).sort((a, b) => a.shift!.localeCompare(b.shift!));
-  const missing = drops.filter(x => x.status === 'missing');
-
-  const headline = [
-    missing.length ? `${missing.map(x => x.d.from).join(' and ')} ${missing.length === 1 ? "hasn't" : "haven't"} arrived yet.` : 'Your deliveries are on track.',
-    !mine.length
-      ? 'Nothing else needs you before the order.'
-      : overdue
-        ? `${mine.length} ${mine.length === 1 ? 'thing is' : 'things are'} on your To do today and ${overdue} ${overdue === 1 ? 'is' : 'are'} already overdue.`
-        : `${mine.length} ${mine.length === 1 ? 'thing is' : 'things are'} on your To do today${firstDue ? `, the first by ${time(firstDue)}` : ''}.`,
-  ].join(' ');
+  const close = allCloses(siteId, closes, now).find(c => c.day === -1);
+  const waste = WASTE_PCT[siteId] ?? null;
+  const highest = waste !== null && waste === Math.max(...Object.values(WASTE_PCT));
+  const peak = (['morning', 'midday', 'afternoon'] as const).reduce((a, b) => (forecast.byPhase[b] > forecast.byPhase[a] ? b : a));
+  const peakShare = Math.round((forecast.byPhase[peak] / Math.max(1, forecast.total)) * 100);
 
   return (
     <BriefingFrame
-      width={520}
-      email={{ to: person.name, subject: `Your morning: ${headline.split('.')[0]}`, time: at }}
+      width={560}
+      email={{ to: person.name, subject: missing.length ? `${missing[0].from} is late. Your shift at ${shopName(siteId)}` : `Your shift at ${shopName(siteId)}`, time: at }}
       other={{ href: '/support-centre/briefing', label: "See the Support Centre's briefing" }}
     >
-      <Masthead kicker={`${shopName(siteId)} · ${longDate(now)}`} title={`${greeting(prepared)}, ${firstName(person.name)}`} meta={`Prepared at ${at}, when your shift starts`}>
-        {headline}
+      <Masthead dateline={`${shopName(siteId)} · ${longDate(now)} · ${at}`} headline={`${greeting(prepared)}, ${firstName(person.name)}.`}>
+        {lede}
       </Masthead>
 
-      {needs.length > 0 && (
-        <Section title={needs.length === 1 ? 'One thing for you' : `${needs.length} things for you`}>
-          <NeedList>
-            {needs.map((n, i) => <NeedItem key={n.title} n={i + 1} {...n} />)}
-          </NeedList>
-          {today.length > needs.length && <MoreLink href="/checklists/complete">See all {today.length} on your To do</MoreLink>}
-        </Section>
-      )}
+      <Part title="Your shift" meta={`${mine.length} on your To do`}>
+        <ToDoList>
+          {rows.map((r, i) => (
+            <ToDoRow key={r.key} first={i === 0} marker={r.marker} markerTone={r.late ? 'bad' : undefined} title={r.title} why={r.why} link={r.link}>
+              {r.body}
+            </ToDoRow>
+          ))}
+        </ToDoList>
+        {mine.length > taskRows.length && (
+          <div style={{ marginTop: 4 }}>
+            <TextLink href="/checklists/complete">See all {mine.length} on your To do</TextLink>
+          </div>
+        )}
+      </Part>
 
-      <Section title="Today" aside={`Forecast ${gbp(forecast.total)}`}>
-        <Columns
-          height={64}
+      <Part title="Today" meta={`Forecast ${gbp(forecast.total)}`}>
+        <SplitBar
           label={`Forecast by part of the day: morning ${gbp(forecast.byPhase.morning)}, midday ${gbp(forecast.byPhase.midday)}, afternoon ${gbp(forecast.byPhase.afternoon)}`}
-          bars={[
+          parts={[
             { label: 'Morning', value: forecast.byPhase.morning, caption: gbp(forecast.byPhase.morning) },
-            { label: 'Midday', value: forecast.byPhase.midday, caption: gbp(forecast.byPhase.midday), strong: true },
+            { label: 'Midday', value: forecast.byPhase.midday, caption: gbp(forecast.byPhase.midday) },
             { label: 'Afternoon', value: forecast.byPhase.afternoon, caption: gbp(forecast.byPhase.afternoon) },
           ]}
         />
-        <dl style={{ margin: '14px 0 0', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', fontSize: 13.5 }}>
-          <dt style={{ color: 'var(--color-text-secondary)' }}>On with you</dt>
-          <dd style={{ margin: 0 }}>{team.length ? team.map(m => `${firstName(m.name)} ${m.shift!.replace('-', ' to ')}`).join(', ') : 'Nobody else today'}</dd>
-          <dt style={{ color: 'var(--color-text-secondary)' }}>Order closes</dt>
-          <dd style={{ margin: 0 }}>{ORDER_CUTOFF}. Your suggested order is ready to check.</dd>
-        </dl>
-        <MoreLink href="/assisted-ordering">Check the order</MoreLink>
-      </Section>
+        <Prose>
+          {peak.charAt(0).toUpperCase() + peak.slice(1)} is {peakShare}% of the day. {teamLine(siteId, person.name, at)}
+        </Prose>
+      </Part>
 
-      <Section title="Yesterday">
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 13.5, lineHeight: 1.5 }}>
-          <li style={{ padding: '4px 0' }}>
-            Sales {gbp(sales.actual)}, <strong style={{ color: off < -3 ? 'var(--color-error)' : 'inherit' }}>{Math.abs(off).toFixed(0)}% {off >= 0 ? 'above' : 'below'} forecast</strong>.
-          </li>
-          {myWaste !== null && (
-            <li style={{ padding: '4px 0' }}>
-              Waste <strong style={{ color: myWaste > ESTATE_WASTE_PCT + 1 ? 'var(--color-error)' : 'inherit' }}>{myWaste.toFixed(1)}%</strong> of sales. The average across shops was {ESTATE_WASTE_PCT.toFixed(1)}%.
-            </li>
-          )}
-          {myClose && (
-            <li style={{ padding: '4px 0' }}>
-              Banked by {firstName(myClose.by)}, {myClose.variance === 0 ? 'exactly right' : `${signedMoney(myClose.variance)} ${myClose.variance > 0 ? 'over' : 'short'}`}.
-            </li>
-          )}
-        </ul>
-      </Section>
+      <Part title="Yesterday">
+        <Stats
+          items={[
+            { label: 'Sales', value: gbp(sales.actual), delta: signedPct(off), tone: off < -3 ? 'bad' : off > 3 ? 'good' : undefined, note: 'on forecast' },
+            ...(waste !== null
+              ? [highest
+                  ? { label: 'Waste', value: `${waste.toFixed(1)}%`, tone: 'bad' as const, delta: 'Highest of any shop' }
+                  : { label: 'Waste', value: `${waste.toFixed(1)}%`, note: `Shops average ${ESTATE_WASTE_PCT.toFixed(1)}%` }]
+              : []),
+            ...(close ? [{ label: 'Banked', value: close.variance === 0 ? 'Exact' : signedMoney(close.variance), note: `by ${firstName(close.by)}` }] : []),
+          ]}
+        />
+      </Part>
 
-      <HowItsMade
-        rows={[
-          ['When', 'When your shift starts'],
-          ['For', `${person.name}, ${person.role}`],
-          ['Looks at', 'Your deliveries, your To do, the forecast and last night’s close'],
-          ['Edify can', 'Chase late deliveries. Anything else waits for you.'],
-        ]}
-      />
+      <SignOff>Edify sends this when your shift starts. It chases late deliveries for you. Everything else waits for you.</SignOff>
     </BriefingFrame>
   );
 }

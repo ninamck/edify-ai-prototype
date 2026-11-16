@@ -486,10 +486,10 @@ Notes:
 
 As All sites, open **Support Centre > Briefing** (`/support-centre/briefing`). Then switch to Pret King's Cross and open **Briefing** from the To do page (`/briefing`). Use **In Edify**, **On a phone** and **In email** at the top to see how each one arrives.
 
-1. Leah's briefing is a snapshot at 08:00. It opens with two sentences on the morning, four numbers from yesterday, then three things that need her: Fresh Direct missing at Gatwick Hub (and what that means for Heathrow's 11:00 run), Islington's Hub run 18 items short, and Bidfood missing at King's Cross. The first button in each does the job from the briefing.
-2. Below that: deliveries by shop, suppliers on time over four weeks (Fresh Direct slipping), sales against forecast by shop and for the week, every shop in one table, the tasks she sent, changes starting soon, and what Edify already did, with Undo.
-3. Priya's briefing arrives when her shift starts at 06:00. It's one headline, at most three things for her (Bidfood late, then her earliest To do items), today's forecast by part of the day with who's on, and three lines on yesterday.
-4. The footer of each says when it comes, who it's for, what it looks at and what Edify may do on its own.
+1. Leah's briefing is a snapshot at 08:00. It opens with a headline and a short paragraph on the morning, four numbers from yesterday, then three things that need her: Fresh Direct missing at Gatwick Hub (and what that means for Heathrow's 11:00 run), Islington's Hub run 18 items short, and Bidfood missing at King's Cross. The button in each does the job from the briefing.
+2. Below that: every shop's deliveries on one timeline with a line at now, suppliers on time over four weeks (Fresh Direct slipping), every shop in one table, what's coming up, and what Edify already handled, with Undo.
+3. Priya's briefing arrives when her shift starts at 06:00. It's a greeting and a paragraph, then her shift in time order (Bidfood now, her next To do items, the order at 14:00), today's forecast by part of the day with who's on, and three numbers from yesterday.
+4. The last line of each says when it comes, what it reads and what Edify may do on its own.
 
 Deliveries, supplier history, waste and yesterday's sales spread are demo data. Tasks, counts, changes starting, cash alerts and banking come from the same stores as the rest of the prototype.
 
