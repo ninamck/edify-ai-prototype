@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { ChevronDown, ChevronUp, Search, Sparkles } from 'lucide-react';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { AREAS, SHOPS, appliesTo, dayLabel, todayIso, useCatalogue, whereLabel, type Area, type CatalogueEntry, type Kind } from '@/components/Pret/rules/catalogue';
-import { RULE_EXAMPLES } from '@/components/Pret/rules/ask';
 import RulesCommandPanel, { RuleStructure } from '@/components/Pret/rules/RulesCommandPanel';
 import Link from 'next/link';
 import { mergeTemplates, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -20,48 +20,66 @@ function scheduleEntry(s: TaskSchedule, name: string): CatalogueEntry {
 }
 
 const KIND_SECTION: { kind: Kind; title: string; blurb: string }[] = [
-  { kind: 'rule', title: 'Rules', blurb: 'When something happens, Edify checks it or acts.' },
-  { kind: 'value', title: 'Values', blurb: 'The numbers and choices Edify works with.' },
-  { kind: 'schedule', title: 'Schedules', blurb: 'What happens when, and the tasks it creates.' },
+  { kind: 'rule', title: 'Rules', blurb: 'Edify checks or acts when something happens' },
+  { kind: 'value', title: 'Values', blurb: 'Numbers and choices Edify works with' },
+  { kind: 'schedule', title: 'Schedules', blurb: 'What happens when' },
 ];
+
+const tag: CSSProperties = { display: 'inline-flex', padding: '2px 8px', borderRadius: 100, fontSize: 11.5, fontWeight: 600, background: 'rgba(0,28,53,0.06)', color: 'var(--color-text-secondary)' };
+const term: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', paddingTop: 2 };
+
+function Facts({ rows }: { rows: [string, string | undefined][] }) {
+  return (
+    <dl style={{ display: 'grid', gridTemplateColumns: '64px 1fr', gap: '4px 10px', margin: 0, fontSize: 13 }}>
+      {rows.filter(([, v]) => v).map(([k, v]) => (
+        <div key={k} style={{ display: 'contents' }}>
+          <dt style={term}>{k}</dt>
+          <dd style={{ margin: 0, color: 'var(--color-text-primary)', lineHeight: 1.45 }}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function EntryRow({ entry, open, onToggle, highlighted }: { entry: CatalogueEntry; open: boolean; onToggle: () => void; highlighted: boolean }) {
   const future = entry.from > todayIso();
+  const fired = entry.kind === 'rule' && !future ? entry.firedLastWeek ?? 0 : null;
   return (
     <li
       id={`rule-${entry.id}`}
-      style={{
-        padding: '12px 0',
-        background: highlighted ? 'color-mix(in srgb, var(--color-accent-active) 7%, white)' : undefined,
-        transition: 'background 600ms ease',
-      }}
+      style={{ background: highlighted ? 'color-mix(in srgb, var(--color-accent-active) 7%, white)' : undefined, transition: 'background 600ms ease' }}
     >
-      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'var(--color-text-primary)' }}>{entry.sentence}</p>
-          <p style={{ ...ui.muted, margin: '3px 0 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span>{whereLabel(entry.where)}</span>
-            <span aria-hidden>·</span>
-            {future ? <span style={ui.pill('neutral')}>Starts {dayLabel(entry.from)}</span> : <span>Since {dayLabel(entry.from)}</span>}
-            <span aria-hidden>·</span>
-            <span>Set by {entry.setBy}</span>
-            {entry.kind === 'rule' && !future && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{entry.firedLastWeek ? `Fired ${entry.firedLastWeek} ${entry.firedLastWeek === 1 ? 'time' : 'times'} last week` : 'Not fired last week'}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <button type="button" style={{ ...ui.ghostBtn, flexShrink: 0 }} aria-expanded={open} onClick={onToggle}>
-          {open ? 'Hide' : 'How it works'}
-        </button>
-      </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        style={{ display: 'flex', gap: 16, alignItems: 'center', width: '100%', padding: '12px 0', border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+      >
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--color-text-primary)' }}>{entry.sentence}</span>
+          {(entry.where.kind !== 'all' || future) && (
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {entry.where.kind !== 'all' && <span style={tag}>{whereLabel(entry.where)}</span>}
+              {future && <span style={{ ...tag, background: '#FEF3E2', color: '#7A3800' }}>Starts {dayLabel(entry.from)}</span>}
+            </span>
+          )}
+        </span>
+        {fired !== null && (
+          <span style={{ width: 64, flexShrink: 0, textAlign: 'right' }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: fired ? 'var(--color-text-primary)' : 'var(--color-text-muted)' }} aria-label={`Fired ${fired} ${fired === 1 ? 'time' : 'times'} last week`}>{fired}</span>
+          </span>
+        )}
+        {open ? <ChevronUp size={16} aria-hidden color="var(--color-text-muted)" /> : <ChevronDown size={16} aria-hidden color="var(--color-text-muted)" />}
+      </button>
       {open && (
-        <div style={{ marginTop: 10, paddingLeft: 12, borderLeft: '3px solid var(--color-border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {entry.kind === 'rule' ? <RuleStructure entry={entry} /> : <p style={{ ...ui.muted, margin: 0 }}>A {entry.kind} for {whereLabel(entry.where).toLowerCase()}, from {dayLabel(entry.from)}.</p>}
-          {entry.why && <p style={{ ...ui.muted, margin: 0 }}>Why: {entry.why}</p>}
-          {entry.reqs.length > 0 && <p style={{ ...ui.muted, margin: 0 }}>Pret requirements: {entry.reqs.join(', ')}</p>}
+        <div style={{ margin: '0 0 14px', padding: '12px 14px', borderRadius: 10, background: 'rgba(0,28,53,0.03)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {entry.kind === 'rule' && <RuleStructure entry={entry} />}
+          <Facts rows={[
+            ...(entry.kind === 'rule' ? [] : [['Where', whereLabel(entry.where)], [future ? 'Starts' : 'Since', dayLabel(entry.from)]] as [string, string][]),
+            ['Why', entry.why],
+            ['Set by', entry.setBy],
+            ['Pret ref', entry.reqs.join(', ') || undefined],
+          ]} />
         </div>
       )}
     </li>
@@ -82,11 +100,12 @@ export default function RulesPage() {
     }),
   ];
   const [area, setArea] = useState<Area>('ordering');
-  const [shop, setShop] = useState('all');
+  const { activeSiteId } = useActiveSite();
+  const [picked, setShop] = useState<string | null>(null);
+  const shop = picked ?? (SHOPS.some(x => x.id === activeSiteId) ? activeSiteId : 'all');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const [ask, setAsk] = useState('');
   const [request, setRequest] = useState<{ text: string; n: number } | null>(null);
 
   const openPanel = (text: string) => setRequest(r => ({ text, n: (r?.n ?? 0) + 1 }));
@@ -127,43 +146,39 @@ export default function RulesPage() {
 
   return (
     <div style={ui.page}>
-      <header>
-        <h1 style={ui.h1}>Rules</h1>
-        <p style={ui.lede}>
-          What every shop works to: rules that check or act at a moment in the day, the values Edify works with, and the schedules that
-          create tasks. To add or change one, describe it in your own words. Edify shows you similar rules and what it would have done
-          before anything changes.
-        </p>
+      <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={ui.h1}>Rules</h1>
+          <p style={ui.lede}>What every shop works to. Edify previews any change before it goes live.</p>
+        </div>
+        <button type="button" style={{ ...ui.primaryBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => openPanel('')}>
+          <Sparkles size={14} aria-hidden /> Add or change a rule
+        </button>
       </header>
 
-      <section style={{ ...ui.card, gap: 10 }} aria-label="Ask Edify about rules">
-        <form onSubmit={e => { e.preventDefault(); if (ask.trim()) { openPanel(ask); setAsk(''); } }} style={{ display: 'flex', gap: 8 }}>
-          <label htmlFor="rules-ask" className="sr-only">Describe a rule or ask about your rules</label>
-          <input id="rules-ask" style={{ ...ui.input, flex: 1, fontSize: 14 }} value={ask} onChange={e => setAsk(e.target.value)} placeholder="Describe a rule, or ask what applies where" />
-          <button type="submit" style={{ ...ui.primaryBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles size={14} aria-hidden /> Ask Edify
-          </button>
-        </form>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={ui.muted}>Try:</span>
-          {RULE_EXAMPLES.map(e => (
-            <button key={e} type="button" style={{ ...ui.ghostBtn, fontSize: 12.5 }} onClick={() => openPanel(e)}>{e}</button>
-          ))}
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ flex: '1 1 280px', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', minHeight: 38, borderRadius: 10, border: '1px solid var(--color-border)', background: '#fff' }}>
+          <Search size={15} aria-hidden color="var(--color-text-muted)" />
+          <label htmlFor="rules-find" className="sr-only">Find a rule</label>
+          <input id="rules-find" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a rule, like photo, safe or CAS-004" style={{ flex: 1, border: 'none', background: 'transparent', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--color-text-primary)', minHeight: 36 }} />
         </div>
-      </section>
-
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <label style={{ ...ui.field, flex: '1 1 280px' }}>
-          <span style={ui.fieldLabel}>Find a rule</span>
-          <input style={ui.input} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="e.g. photo, safe, CAS-004" />
-        </label>
-        <label style={ui.field}>
-          <span style={ui.fieldLabel}>Applies at</span>
-          <select style={ui.input} value={shop} onChange={e => setShop(e.target.value)}>
-            <option value="all">All shops</option>
-            {SHOPS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+        <div role="radiogroup" aria-label="Applies at" style={{ display: 'flex', background: 'var(--color-bg-hover)', borderRadius: 100, padding: 3, flexWrap: 'wrap' }}>
+          {[{ id: 'all', name: 'All shops' }, ...SHOPS].map(x => {
+            const on = shop === x.id;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setShop(x.id)}
+                style={{ padding: '7px 12px', borderRadius: 100, border: 'none', fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer', background: on ? 'var(--color-accent-active)' : 'transparent', color: on ? '#fff' : 'var(--color-text-secondary)', transition: 'all 0.15s' }}
+              >
+                {x.name.replace(/^Pret /, '')}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {q ? (
@@ -175,7 +190,7 @@ export default function RulesPage() {
               {renderList(searched.filter(e => e.area === a.id))}
             </div>
           ))}
-          {searched.length === 0 && <p style={ui.muted}>Nothing matches. Try asking Edify instead: it can find rules by what they do.</p>}
+          {searched.length === 0 && <p style={ui.muted}>Nothing matches. Ask Edify, it can find rules by what they do.</p>}
         </section>
       ) : (
         <>
@@ -199,7 +214,7 @@ export default function RulesPage() {
                     color: selected ? 'var(--color-accent-active)' : 'var(--color-text-secondary)',
                   }}
                 >
-                  {a.label} <span style={{ fontWeight: 500 }}>({n})</span>
+                  {a.label} <span style={{ fontWeight: 500, color: 'var(--color-text-muted)' }}>{n}</span>
                 </button>
               );
             })}
@@ -210,9 +225,10 @@ export default function RulesPage() {
               if (list.length === 0) return null;
               return (
                 <section key={s.kind} style={ui.card} aria-labelledby={`kind-${s.kind}`}>
-                  <div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                     <h2 id={`kind-${s.kind}`} style={ui.h2}>{s.title}</h2>
-                    <p style={ui.muted}>{s.blurb}</p>
+                    <span style={{ ...ui.muted, flex: 1 }}>{s.blurb}</span>
+                    {s.kind === 'rule' && <span aria-hidden style={{ ...ui.muted, paddingRight: 32 }}>Fired last week</span>}
                   </div>
                   {renderList(list)}
                 </section>
@@ -221,9 +237,7 @@ export default function RulesPage() {
             {inArea.length === 0 && <p style={ui.muted}>Nothing in this area applies at that shop.</p>}
             {area === 'tasks' && (
               <p style={ui.muted}>
-                Each schedule puts a checklist on every shop&rsquo;s To do list at the time shown, unless the shop is closed that day.
-                Today&rsquo;s progress is on the <Link href="/support-centre/tasks">Tasks page</Link>. To add one, ask on the home screen,
-                like &ldquo;send the fridge temperatures to every shop every day at 15:00&rdquo;.
+                See today&rsquo;s progress on <Link href="/support-centre/tasks" style={{ color: 'var(--color-text-primary)', fontWeight: 600, textDecoration: 'underline' }}>Tasks</Link>.
               </p>
             )}
           </div>
