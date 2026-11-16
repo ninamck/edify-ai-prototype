@@ -482,6 +482,25 @@ Decisions on the walk:
 
 Notes:
 
+### Workflow 5.7: Leah and Priya read their morning briefings
+
+As All sites, open **Support Centre > Briefing** (`/support-centre/briefing`). Then switch to Pret King's Cross and open **Briefing** from the To do page (`/briefing`). Use **In Edify**, **On a phone** and **In email** at the top to see how each one arrives.
+
+1. Leah's briefing is a snapshot at 08:00. It opens with two sentences on the morning, four numbers from yesterday, then three things that need her: Fresh Direct missing at Gatwick Hub (and what that means for Heathrow's 11:00 run), Islington's Hub run 18 items short, and Bidfood missing at King's Cross. The first button in each does the job from the briefing.
+2. Below that: deliveries by shop, suppliers on time over four weeks (Fresh Direct slipping), sales against forecast by shop and for the week, every shop in one table, the tasks she sent, changes starting soon, and what Edify already did, with Undo.
+3. Priya's briefing arrives when her shift starts at 06:00. It's one headline, at most three things for her (Bidfood late, then her earliest To do items), today's forecast by part of the day with who's on, and three lines on yesterday.
+4. The footer of each says when it comes, who it's for, what it looks at and what Edify may do on its own.
+
+Deliveries, supplier history, waste and yesterday's sales spread are demo data. Tasks, counts, changes starting, cash alerts and banking come from the same stores as the rest of the prototype.
+
+Decisions on the walk:
+
+- Is 08:00 right for the Support Centre, and does a shop manager's briefing belong at the start of their shift?
+- Which of Leah's sections would she open every day, and which belong in a weekly email?
+- Should Ruth in the cash office get her own briefing, or a cash section in Leah's?
+
+Notes:
+
 ### Open questions for segment 5
 
 | Question | Who answers | By when |

@@ -39,7 +39,7 @@ function startsLabel(d: Date, now: Date): string | null {
 }
 
 /** Pack changes, rules and schedules starting in the next three days that reach these shops. */
-function useStarting(siteIds: string[], now: Date): BriefLine[] {
+export function useStarting(siteIds: string[], now: Date): BriefLine[] {
   const [catalogue] = useCatalogue();
   const [schedules] = useTaskSchedules();
   const store = useChecklistStore();

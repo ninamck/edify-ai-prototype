@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Banknote, ClipboardCheck, CloudOff, History, ListChecks, Package, ShieldAlert, Wrench, type LucideIcon } from 'lucide-react';
+import { Banknote, ClipboardCheck, CloudOff, History, ListChecks, Package, ShieldAlert, Sunrise, Wrench, type LucideIcon } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { personFor } from '@/components/Pret/people';
 import { isForMe, useShopTodo, type TodoItem } from './todo';
@@ -145,6 +145,9 @@ export default function ShopTodo({ siteId }: { siteId: string }) {
             <strong>{count('due')}</strong> {late ? 'more ' : ''}due today · <span style={{ color: 'var(--color-text-secondary)' }}>{count('done')} done</span>
           </p>
         </div>
+        <Link href="/briefing" style={{ ...ui.ghostBtn, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
+          <Sunrise size={14} aria-hidden /> Briefing
+        </Link>
         <Link href="/checklists/history" aria-label="History" style={{ ...ui.ghostBtn, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
           <History size={14} aria-hidden /> History
         </Link>
