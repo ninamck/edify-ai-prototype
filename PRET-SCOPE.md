@@ -167,9 +167,9 @@ Notes:
 
 As All sites, open **Support Centre → Rules** (`/support-centre/rules`) and the **Counting and stock** tab.
 
-1. **Schedules**: the full count on the last Sunday of the month with 36 hours to finish, and the key lines (six every day, three once a week). Each shop on the plan gets "Today's key lines" on its To do every morning.
+1. **Schedules**: the full count on the last Sunday of the month with 36 hours to finish, and the key lines (six every day, three once a week). Each shop on the count plan gets "Today's key lines" on its day plan every morning.
 2. **Rules**: the £50 recount rule at station and airport shops, Edify asking for a count when stock looks wrong, corrections needing approval, the recall block and the month-end lock. **How it works** on any row shows the When, If, Then, Where and From Edify runs.
-3. **Send a one-off count** from the **Count tracker** (`/support-centre/counts`): choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's To do.
+3. **Send a one-off count** from the **Count tracker** (`/support-centre/counts`): choose Count, Stock check or Recall check, the products, the shops and the due time. It lands on each shop's day plan.
 
 Decisions on the walk:
 
@@ -182,11 +182,11 @@ Notes:
 
 As Pret King's Cross, open **Checklists → Complete tasks** (`/checklists/complete`).
 
-1. To do holds "Today's key lines" from the count plan and "Count bread and cucumbers before 11:00" from Edify, with why: "The tills sold 4 Fosters Bloomer sandwiches yesterday while stock showed no bloomer, so the stock figure is wrong."
+1. The day plan holds "Today's key lines" from the count plan and "Count bread and cucumbers before 11:00" from Edify, with why: "The tills sold 4 Fosters Bloomer sandwiches yesterday while stock showed no bloomer, so the stock figure is wrong."
 2. Open the Edify task. It opens straight into a count of just those 3 lines, by voice. **Count on a list instead** switches to the list.
 3. On the list, enter 60 loaves for the Bloomer. The line asks "That's 50 loaves above what we expected. Count it again?" with **Count again** and **It's right**.
 4. Press **Submit**. The count lands in review with its variances: Accept count, Log as waste or Recount.
-5. Back on To do, the task shows as done with what the count found.
+5. Back on the day plan, the task shows as done with what the count found.
 
 Decisions on the walk:
 
@@ -323,7 +323,7 @@ As All sites, open **Support Centre**, then **Cash** (`/support-centre/cash`).
 1. The top shows cash in safes across the estate, bags waiting, shops needing attention and alerts this week.
 2. Each shop row shows cash in the safe against its limit, bags waiting and the oldest, overdue counts, handovers done, till data freshness and large variances in the last 7 days. Filter by shop type or to shops needing attention. **Export CSV** takes the table.
 3. **Open day** on Heathrow shows its tasks, counts, bags in the safe and last close.
-4. **Ask for a safe recount** with a note. Switch to King's Cross: it's on Today as a Support Centre request and on the To do.
+4. **Ask for a safe recount** with a note. Switch to King's Cross: it's on Cash > Today as a Support Centre request and on the day plan.
 5. **Book an extra collection for tomorrow** for Heathrow. Marta sees it on Today.
 6. **Alerts** lists each one with the rule that raised it: "Five or more drawer opens without a sale at one till within an hour", "Refunds over £40 at a shop in a day", "Day variance over the reason threshold at banking", "Bags in the safe for three days or more". Edify flags the pattern; Pret's cash office decides whether to investigate.
 
@@ -386,21 +386,28 @@ The model is in `SHOP-DAY.md`. Everything a shop has to do is a task, and every 
 
 The demo day is built when you first open it. Anything already due is marked done by someone who was on shift, except at King's Cross, which is running behind on whatever fell due in the last three hours. Shifts are the same every day.
 
-### Workflow 5.1: Priya reads her briefing and works her list
+### Workflow 5.1: Priya works her day plan
 
-As Pret King's Cross, open **Checklists**, then **To do** (`/checklists/complete`).
+As Pret King's Cross, open **Checklists**, then **Day plan** (`/checklists/complete`). The day plan replaces the To do list and the shop briefing: the top reads like a briefing, and the rest is the shift in time order. The dashed **Demo clock** box sets the time of day and makes things happen. It isn't part of the product.
 
-1. The top says where Priya stands in one line: 7 overdue, 5 more due today, 4 done.
-2. **Heads up** holds only what isn't on the list: the Coronation Mayo pack change tomorrow and today's forecast. Each line opens the detail.
-3. **For me** shows Priya's tasks and the shop's. **Everyone at the shop** adds tasks for other people, so she can help. Each row shows the title, who asked and the time. The why is inside the task.
-4. Open **Allergen card change**, from Leah. The top shows who sent it, when it's due and why. One step is "Read and confirm": Priya reads the new card text and presses **I've read this**.
-5. Open **Pret closing checks**. "Log today's waste" and "Close the day" are "Do it in Edify" steps: each links to the screen where the work happens, and ticks itself once the work is done there. **Mark as done** covers work done outside Edify.
-6. **Save progress**, leave, and come back: the answers are still there.
-7. Switch **Offline** on and submit. The record says it's saved on this phone and sends when the phone is back online. Each step keeps the time it was answered, not the time it synced.
+1. At **09:40** the headline is "Four things to do before the lunch rush." The paragraph under it covers sales against forecast, what Edify moved before Priya started and the order cut-off. Three numbers follow: sales so far, when the lunch rush starts and when the order closes.
+2. The strip shows the whole day: the breakfast and lunch rushes shaded, every task as a dot, deliveries, and a bar for each person on shift, with a line at now.
+3. **Now**, **Next**, **Later on your shift** and **After you** hold everything: tasks, checklists, counts, cash, deliveries and the order. "After you" shows what Lena picks up at 14:30. Before Priya started, Edify moved "Essentials on the order" and the order out of the lunch rush. Each moved row says so, with **Undo**.
+4. Press **Sales 18% ahead**. Edify adds "Bake two more trays of croissants" for Ade, asks Victoria Hub for 14 more sandwiches on the 10:30 run, moves the key lines count to 11:15 (still before the order) and raises tomorrow's suggested order by 6%.
+5. **Reset the day**, then press **Sales 15% behind**. Edify asks the hub for 10 fewer sandwiches, pulls the allergen card change forward while the shop is quiet, and lowers the order by 4%.
+6. **Reset the day**, then press **Leah sends a recall**. A real recall check from Leah goes to the top of Now, due in 30 minutes. Edify gives Priya's key lines count to Ade so she can do the recall, and Victoria Hub takes Egg & Cress off the 10:30 run. The recall shows in Leah's Sent view.
+7. **What Edify changed** lists every change under what caused it, each with **Undo**. Undoing puts the plan back. Move the clock to see the same plan at other times, or switch to **In email** for the plan as it was at 06:00, sent when Priya's shift starts.
+8. Open **Allergen card change**, from Leah. The top shows who sent it, when it's due and why. One step is "Read and confirm": Priya reads the new card text and presses **I've read this**.
+9. Open **Pret closing checks**. "Log today's waste" and "Close the day" are "Do it in Edify" steps: each links to the screen where the work happens, and ticks itself once the work is done there. **Mark as done** covers work done outside Edify.
+10. **Save progress**, leave, and come back: the answers are still there.
+11. Switch **Offline** on and submit. The record says it's saved on this phone and sends when the phone is back online. Each step keeps the time it was answered, not the time it synced.
+
+Rushes, today's sales pace, the recall and the hub's replies are demo data. Tasks, counts, cash, deliveries and shifts come from the same stores as the rest of the prototype.
 
 Decisions on the walk:
 
-- Is one list with For me and Everyone the right split, or does the shop want lists by role?
+- Which changes may Edify make without asking: moving a task, giving it to someone else, changing a hub run, changing the order?
+- Does a team member see the same plan, or only their own rows?
 - Which tasks should a team member be able to skip, and which need a reason?
 
 Notes:
@@ -432,7 +439,7 @@ Notes:
 As All sites, open **Checklists** (`/checklists`).
 
 1. Pret's checklists come first. Each shows its schedule ("Every day, by 10:00", or "Sent when needed") and its version once it has changed.
-2. **Send** on **Weekly deep clean**. Choose **Just the kitchen section**, add **Every shop**, then send. It lands on every shop's To do, due when you said.
+2. **Send** on **Weekly deep clean**. Choose **Just the kitchen section**, add **Every shop**, then send. It lands on every shop's day plan, due when you said.
 3. **Edit** a checklist: two new step types, **Read and confirm** (with the text to read) and **Do it in Edify** (with where in Edify). Saving makes a new version. Tasks already sent keep the version they were sent with.
 
 Decisions on the walk:
@@ -461,11 +468,11 @@ Notes:
 
 ### Workflow 5.5: Marta picks up a task sent while she was off
 
-As Pret Heathrow T5, open **To do**.
+As Pret Heathrow T5, open **Day plan** and set the clock to **15:30**.
 
-1. Leah's allergen card change went to the shop because Marta wasn't on until 13:00. It's on the shop's list and Marta's, and anyone on shift could have done it.
-2. Overdue leads the list, including "Count alt milks" from yesterday.
-3. Tuesday's airport cash threshold change shows under Heads up.
+1. Leah's allergen card change went to the shop because Marta wasn't on until 13:00. It's on the shop's plan, and anyone on shift could have done it.
+2. The headline says four things from earlier are late, and Now starts with "Count alt milks" from yesterday.
+3. A cash threshold change for airport shops shows under Starting today on the day it starts.
 
 Notes:
 
@@ -482,20 +489,20 @@ Decisions on the walk:
 
 Notes:
 
-### Workflow 5.7: Leah and Priya read their morning briefings
+### Workflow 5.7: Leah reads her morning briefing
 
-As All sites, open **Support Centre > Briefing** (`/support-centre/briefing`). Then switch to Pret King's Cross and open **Briefing** from the To do page (`/briefing`). Use **In Edify**, **On a phone** and **In email** at the top to see how each one arrives.
+As All sites, open **Support Centre > Briefing** (`/support-centre/briefing`). Use **In Edify**, **On a phone** and **In email** at the top to see how it arrives. Shops don't get a separate briefing: the top of their day plan is the briefing (Workflow 5.1).
 
 1. Leah's briefing is a snapshot at 08:00. It opens with a headline and a short paragraph on the morning, four numbers from yesterday, then three things that need her: Fresh Direct missing at Gatwick Hub (and what that means for Heathrow's 11:00 run), Islington's Hub run 18 items short, and Bidfood missing at King's Cross. The button in each does the job from the briefing.
 2. Below that: every shop's deliveries on one timeline with a line at now, suppliers on time over four weeks (Fresh Direct slipping), every shop in one table, what's coming up, and what Edify already handled, with Undo.
-3. Priya's briefing arrives when her shift starts at 06:00. It's a greeting and a paragraph, then her shift in time order (Bidfood now, her next To do items, the order at 14:00), today's forecast by part of the day with who's on, and three numbers from yesterday.
-4. The last line of each says when it comes, what it reads and what Edify may do on its own.
+3. The last line says when it comes, what it reads and what Edify may do on its own. **See a shop's day plan** opens King's Cross's plan.
 
 Deliveries, supplier history, waste and yesterday's sales spread are demo data. Tasks, counts, changes starting, cash alerts and banking come from the same stores as the rest of the prototype.
 
 Decisions on the walk:
 
-- Is 08:00 right for the Support Centre, and does a shop manager's briefing belong at the start of their shift?
+- Is 08:00 right for the Support Centre?
+- Should Leah get a day plan of her own, or is the briefing the right shape for someone who doesn't work through a list?
 - Which of Leah's sections would she open every day, and which belong in a weekly email?
 - Should Ruth in the cash office get her own briefing, or a cash section in Leah's?
 
@@ -509,7 +516,7 @@ Notes:
 | Which checklists does Pret run today, and on what paper or app? | Natalia (Nina to ask) | Before the tasks walk |
 | Who can send tasks to franchise shops, and what can they send? | Natalia | Working group |
 | Which tasks must work offline, and for how long? | Natalia, with Dave on the build | Before handover |
-| Does the briefing need a fifth part for what Edify did overnight? | Nina | Next design pass |
+| Which day plan changes can Edify make on its own, and which need a manager to accept? | Natalia, with Nina | Day plan walk |
 
 ## Known limitations
 
@@ -527,7 +534,7 @@ These are prototype shortcuts. None of them is a product decision.
 - The stock history is stamped when the page loads, so the browser console can show a timing warning on Stock. It doesn't affect what you see.
 - Checklists still carry some older demo items (Richmond corrective actions, a temperature log) alongside the Pret count tasks.
 - Cash figures are generated demo data: till sales, till activity, 14 days of closes, bags and collections. Exchange rates are fixed.
-- Only due and overdue cash tasks go on the To do; later ones stay on Cash > Today.
+- Only today's cash tasks go on the day plan; later ones stay on Cash > Today.
 - A cash rule change from the Support Centre applies to Today, close and collection screens straight away once its date arrives, but past closes keep the figures they were closed with.
 - Rule changes don't notify shops yet.
 - Petty cash (CAS-012) is left out: Pret said on 10 Nov they don't use it.
@@ -535,7 +542,8 @@ These are prototype shortcuts. None of them is a product decision.
 - Reminders show on the shop's list and on the task. Nothing reaches a phone.
 - Adding a task to a checklist already on the list adds its why as a note. It doesn't add the steps.
 - An open count can't take a sent count line. The send card only flags it.
-- The briefing sits on the To do list and the Support Centre Tasks page. The home screen briefing is still the old written one.
-- The briefing's forecast line reads the forecast's fixed demo date.
+- The day plan runs on its demo clock, not the real time, so the story reads the same whenever you walk it. Tasks finished during the walk show as done whatever the clock says.
+- Changes Edify makes to a hub run or the order show on the day plan only. The hub's plan and the order screen don't change.
+- The day plan's sales figures come from the forecast's fixed demo date. The home screen briefing is still the old written one.
 - Asking on the Rules page doesn't create task schedules. Ask on the home screen instead.
 - The offline switch is a demo control. Answers save to the browser either way.

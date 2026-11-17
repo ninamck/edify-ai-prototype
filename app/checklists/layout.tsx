@@ -5,6 +5,7 @@ import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter, usePathname } from 'next/navigation';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { shopOf } from '@/components/Pret/tasks/teams';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
@@ -26,8 +27,8 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT);
   const router = useRouter();
   const pathname = usePathname() ?? '';
-  const title = getPageTitle(pathname);
-  const { activeSite } = useActiveSite();
+  const { activeSite, activeSiteId, brand } = useActiveSite();
+  const title = pathname.endsWith('/complete') && brand === 'pret' && shopOf(activeSiteId) ? 'Day plan' : getPageTitle(pathname);
 
   const isComplete = pathname.includes('/complete');
   const isHistory = pathname.includes('/history');

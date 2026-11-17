@@ -307,7 +307,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
             <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>
               {receipt.scheduleId
                 ? `${receipt.notes[0]}. Today's is already on the list.`
-                : `On the To do list at ${receipt.shops} ${receipt.shops === 1 ? 'shop' : 'shops'}, due ${dueLabelOf(new Date(receipt.draft.dueAt))}.`}
+                : `On the day plan at ${receipt.shops} ${receipt.shops === 1 ? 'shop' : 'shops'}, due ${dueLabelOf(new Date(receipt.draft.dueAt))}.`}
             </p>
             {!receipt.scheduleId && receipt.notes.map(n => <p key={n} style={mutedStyle}>{n}</p>)}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -315,7 +315,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
                 href={senderSite === 'all-sites' ? `/support-centre/tasks${receipt.taskId ? `?task=${receipt.taskId}` : ''}` : '/checklists/complete'}
                 style={{ ...pillBtn, border: 'none', background: 'var(--color-accent-active, #001C35)', color: '#fff' }}
               >
-                {senderSite === 'all-sites' ? 'See how it’s going' : 'See it on the To do list'}
+                {senderSite === 'all-sites' ? 'See how it’s going' : 'See it on the day plan'}
               </Link>
               {receipt.draft.part === 'new' && (
                 <button

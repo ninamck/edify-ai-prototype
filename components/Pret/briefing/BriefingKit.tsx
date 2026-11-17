@@ -44,11 +44,19 @@ export function BriefingFrame({
   width,
   email,
   other,
+  controls,
+  emailBody,
+  phoneTime,
   children,
 }: {
   width: number;
   email: { to: string; subject: string; time: string };
   other: { href: string; label: string };
+  /** Shown under the view switch, for demo controls. */
+  controls?: ReactNode;
+  /** What the email holds, when it isn't the same as the screen. */
+  emailBody?: ReactNode;
+  phoneTime?: string;
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
@@ -89,11 +97,12 @@ export function BriefingFrame({
           {other.label}
         </Link>
       </div>
+      {controls && view !== 'email' && <div style={{ maxWidth: width, margin: '0 auto 20px' }}>{controls}</div>}
 
       <Narrow.Provider value={narrow}>
         {view === 'app' && <Sheet width={width}>{children}</Sheet>}
-        {view === 'phone' && <Phone time={email.time}><Sheet width={390} bare>{children}</Sheet></Phone>}
-        {view === 'email' && <EmailClient {...email}><Sheet width={600}>{children}</Sheet></EmailClient>}
+        {view === 'phone' && <Phone time={phoneTime ?? email.time}><Sheet width={390} bare>{children}</Sheet></Phone>}
+        {view === 'email' && <EmailClient {...email}><Sheet width={600}>{emailBody ?? children}</Sheet></EmailClient>}
       </Narrow.Provider>
     </div>
   );

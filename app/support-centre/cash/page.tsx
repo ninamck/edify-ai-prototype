@@ -76,7 +76,7 @@ function CashOverview() {
       forDay: kind === 'extra-collection' ? at(1, '09:00') : undefined,
     };
     setRequests(prev => [...prev, req]);
-    setSent(`${REQUEST_LABEL[kind]} sent to ${shop.name}. It shows on the shop's cash tasks and To do.`);
+    setSent(`${REQUEST_LABEL[kind]} sent to ${shop.name}. It shows on the shop's cash tasks and day plan.`);
   };
 
   const exportCsv = () =>

@@ -218,7 +218,7 @@ export default function EstateMorningBriefing() {
     <BriefingFrame
       width={760}
       email={{ to: SUPPORT_CENTRE.name, subject: `${NUMBER[missing.length] ?? missing.length} deliveries missing, and Heathrow's lunch is at risk`, time: PREPARED }}
-      other={{ href: '/briefing', label: "See a shop manager's briefing" }}
+      other={{ href: '/briefing', label: "See a shop's day plan" }}
     >
       <Masthead dateline={`${longDate(now)} · ${PREPARED} · For ${SUPPORT_CENTRE.name}`} headline={<>{NUMBER[missing.length] ?? missing.length} deliveries haven&apos;t turned up, and one of them puts Heathrow&apos;s lunch at risk.</>}>
         {lede}

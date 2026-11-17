@@ -100,7 +100,7 @@ export default function SendCountCard() {
       })),
       ...prev,
     ]);
-    setSent(`Sent to ${shops.length} ${shops.length === 1 ? 'shop' : 'shops'}. It's on their To do now.`);
+    setSent(`Sent to ${shops.length} ${shops.length === 1 ? 'shop' : 'shops'}. It's on their day plan now.`);
     setTitle('');
     setWhy('');
     setProducts([]);
@@ -111,7 +111,7 @@ export default function SendCountCard() {
     <section style={ui.card} aria-labelledby="push">
       <div>
         <h2 id="push" style={ui.h2}>Send a one-off count</h2>
-        <p style={ui.muted}>For a stock check, a recall or anything the count plan doesn&apos;t cover. It lands on each shop&apos;s To do and opens a count of just these lines.</p>
+        <p style={ui.muted}>For a stock check, a recall or anything the count plan doesn&apos;t cover. It lands on each shop&apos;s day plan and opens a count of just these lines.</p>
       </div>
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <label style={ui.field}>

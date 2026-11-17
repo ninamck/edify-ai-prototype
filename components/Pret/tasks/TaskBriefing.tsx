@@ -2,11 +2,9 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { CalendarClock, ChevronRight, Package, TrendingUp, Wrench, type LucideIcon } from 'lucide-react';
+import { CalendarClock, ChevronRight, Package, TrendingUp, type LucideIcon } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
-import { useCorrectiveActions } from '@/app/checklists/correctiveActionsStore';
-import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
 import { whenDate } from '@/components/Pret/countStore';
 import { PACK_CHANGES, pretProduct } from '@/components/Pret/pretUnits';
 import { AREAS, dayLabel, todayIso, useCatalogue, type Where } from '@/components/Pret/rules/catalogue';
@@ -105,18 +103,6 @@ export function BriefCard({ groups }: { groups: { title: string; lines: BriefLin
       ))}
     </section>
   );
-}
-
-/** What a shop needs to know that isn't on its list: changes starting soon, open fixes, the forecast. */
-export function ShopHeadsUp({ siteId }: { siteId: string }) {
-  const [now] = useState(() => new Date());
-  const actions = useCorrectiveActions();
-  const starting = useStarting([siteId], now);
-  const fixes: BriefLine[] = actions
-    .filter(a => a.site === PRET_SHOP_NAMES[siteId] && a.status !== 'resolved')
-    .slice(0, 2)
-    .map(a => ({ icon: Wrench, text: `Fix: ${a.questionText.replace(/\?$/, '')}`, tag: 'Open', href: `/checklists/actions/${a.id}` }));
-  return <BriefCard groups={[{ title: 'Heads up', lines: [...fixes, ...starting, forecastLine([siteId])] }]} />;
 }
 
 /** The Support Centre's briefing: only the exceptions across the estate. */

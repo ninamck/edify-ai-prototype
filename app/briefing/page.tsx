@@ -1,12 +1,12 @@
 'use client';
 
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
-import ShopMorningBriefing from '@/components/Pret/briefing/ShopMorningBriefing';
+import DayPlan from '@/components/Pret/dayplan/DayPlan';
 import { shopOf } from '@/components/Pret/tasks/teams';
 
-/** The Support Centre has no shop of its own, so it previews King's Cross. */
+/** A shop's day plan. The Support Centre has no shop of its own, so it previews King's Cross. */
 export default function BriefingPage() {
   const { activeSiteId } = useActiveSite();
   const siteId = shopOf(activeSiteId) ? activeSiteId : 'fitzroy-kings-cross';
-  return <ShopMorningBriefing key={siteId} siteId={siteId} />;
+  return <DayPlan key={siteId} siteId={siteId} />;
 }

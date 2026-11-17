@@ -1,6 +1,6 @@
 # Tasks and checklists
 
-Everything a site has to do is a task, and every task is a checklist, even if it only has one step. A task can come from a template or from a sentence typed on the home screen, and it lands on a site's, a role's or a person's day with a due time. Schedules, rules, people and Edify all create tasks the same way, the To do list shows them in one place, and the briefing reads them out. Templates and plain-language tasks aren't two systems: a task typed in a sentence can be saved as a template, and one step from a template can be sent on its own.
+Everything a site has to do is a task, and every task is a checklist, even if it only has one step. A task can come from a template or from a sentence typed on the home screen, and it lands on a site's, a role's or a person's day with a due time. Schedules, rules, people and Edify all create tasks the same way, and the day plan lays them out in time order and re-plans them as the day changes. Templates and plain-language tasks aren't two systems: a task typed in a sentence can be saved as a template, and one step from a template can be sent on its own.
 
 This document sets out that model for any multi-site food and beverage operator. Pret is the worked example in section 16. It builds on `RULES-CATALOGUE.md`, which defines the rules, values and schedules this model uses.
 
@@ -36,7 +36,7 @@ The To do list (`/checklists/complete`) shows three different kinds of card side
 | **Task** | A template, or a typed request, landing on someone's day: who, due when, where it came from, and its steps |
 | **Step** | One thing to do or check, with its type (section 4), whether it's required, whether it needs a photo, and its follow-ups (section 5) |
 
-A single task is a checklist with one step. A checklist is a task with many. Both behave identically everywhere: on the To do list, in the briefing, in reporting and in the record.
+A single task is a checklist with one step. A checklist is a task with many. Both behave identically everywhere: on the day plan, in the briefing, in reporting and in the record.
 
 **Send all of it, or part of it.** From any template you can send:
 
@@ -77,7 +77,7 @@ A follow-up uses the same when, if and then as the rules catalogue, scoped to on
 | If | The answer equals, is more than, is less than, contains, is ticked or isn't ticked |
 | Then | Show another step; ask for a photo or a note; raise a corrective task; notify someone; fail the audit if the step is critical |
 
-**A corrective action is a task.** "Door seal split" raises a task to the GM, due in 48 hours, linked to the step that failed, with a photo required to close it. It appears on the GM's To do list and in the briefing like any other task, and the original checklist shows it as open until it's done.
+**A corrective action is a task.** "Door seal split" raises a task to the GM, due in 48 hours, linked to the step that failed, with a photo required to close it. It appears on the GM's day plan like any other task, and the original checklist shows it as open until it's done.
 
 ## 6. Who does it
 
@@ -143,7 +143,7 @@ Edify's draft:
 | Template | "Walk-in fridge check" has this step and four more. *Use the template · Just this step* |
 | Their day | Sam: 3 tasks before 12:00, this makes 4. Islington: 6, this makes 7 |
 
-The sender confirms. Sam and Jo see it on their To do list, Islington sees it on the site's list, and the sender sees it under Sent.
+The sender confirms. Sam and Jo see it on Islington's day plan, marked for them, and the sender sees it under Sent.
 
 ### A whole checklist on a schedule
 
@@ -181,7 +181,7 @@ Every schedule also has:
 
 ## 11. Doing it
 
-**One To do list.** A site's list, a person's list and a manager's list all show the same kind of card: title, who asked, due time and progress ("2 of 6 steps"). It's sorted by due time, with overdue at the top.
+**One day plan.** Everything a shop has to do today sits on one plan in time order: tasks, checklists, counts, cash, deliveries and the order. Each row shows the title, who asked, when and progress ("2 of 6 steps"). Late work leads. Section 13 covers how the plan changes during the day.
 
 **The checklist screen.** Opening a task shows its steps. Follow-ups appear as answers trigger them, photos are taken in place, and "Do it in Edify" steps open their screen and tick themselves when saved. A one-step task is the same screen with one step.
 
@@ -194,20 +194,25 @@ One trigger, **a task is overdue**, handles all chasing through rules. For examp
 - "A food safety task overdue by 30 minutes notifies the area manager."
 - "Any task overdue at close shows in tomorrow's briefing for head office."
 
-Notifications follow one rule: **brief once** in the morning, **nudge** on the To do list as deadlines approach, and **interrupt** only when something can't wait, such as a recall, a failed temperature check or a failed order. Nothing reaches a phone otherwise.
+Notifications follow one rule: **brief once** at the start of the shift, **nudge** on the day plan as deadlines approach, and **interrupt** only when something can't wait, such as a recall, a failed temperature check or a failed order. Nothing reaches a phone otherwise.
 
-## 13. The briefing
+## 13. The day plan
 
-The briefing is the day read out. It has four parts, in this order:
+A shop doesn't get a briefing and a list. It gets one day plan, and the top of the plan is the briefing: a headline about now, a short paragraph, and sales so far, the next rush and the order cut-off.
 
-1. **What needs you today:** the tasks with deadlines, and anything Edify can't do without a person.
-2. **What went wrong:** problems since the last briefing, such as failed checks, overdue tasks, rules that fired and orders that didn't send.
-3. **What starts today:** a menu launch, a pack change, a new schedule or a new rule.
-4. **One forecast line,** with the detail one tap away.
+**Edify plans the day before the shop opens.** It lays out every task against the clock, the rota and the busiest times, and moves anything that can be done earlier out of the rushes. A task for no one in particular goes to whoever runs the shop at that time.
 
-Every line links to its task, product or record. The briefing has a version for each time of day (morning, midday, afternoon and evening), each the same read at a different point: midday drops what's done and leads with what's left. A GM gets their site. An area manager gets their sites against the clock. Head office gets the estate, where almost everything is green and only the exceptions show.
+**It re-plans when something happens.** Each event changes the plan in ways a good manager would:
 
-Insights stay on the dashboard. One becomes a briefing line only when someone pins it.
+- **Sales running ahead:** add a bake for someone on shift, ask the hub for more on the next run, move a count Edify set out of the busy hour (but never past the order), raise tomorrow's suggested order.
+- **Sales running behind:** ask the hub for less, pull work forward while the shop is quiet, lower the order.
+- **A recall:** put it at the top, give the manager's next task to someone else on shift, take the product off the next hub run.
+
+**Every change is listed under what caused it, with undo.** Undoing puts the plan back. A late delivery, a missed task or a rule that fires is the same kind of event.
+
+The plan is grouped as Now, Next, Later on your shift, After you and Later this week. The email at the start of the shift is a snapshot of the plan, with a link back to the live one. An area manager and head office get a briefing, not a plan, because they don't work through a list: the estate, where almost everything is green and only the exceptions show.
+
+Insights stay on the dashboard. One becomes a line on the plan or a briefing only when someone pins it.
 
 ## 14. Guardrails
 
@@ -258,17 +263,17 @@ Priya's briefing from the PDF, line by line:
 | Does a named person's task fall back at the due time, or when they haven't started a set time before it? | Nina | Next design pass |
 | How do today's checklist customers move across without anything changing for their staff on day one? | Gio and Dave | Before any build estimate |
 | Will Pret's auditors accept checklist tasks in place of standalone checklists? | Nina with Pret's working group | Walkthroughs |
-| Does the briefing need a fifth part for Edify's own actions overnight? | Nina | Next design pass |
+| Which day plan changes can Edify make on its own (move, give to someone else, change a hub run, change the order), and which need a manager to accept? | Nina with Pret's working group | Day plan walk |
 | Which events, besides opening, delivery, cut-off and close, do relative times need? | Nina, against two customers' days | Before the model is fixed |
 
 ## 19. Build order
 
-1. **The task model with steps, and one To do list** covering today's checklist instances, count tasks and cash tasks, sorted by due time.
+1. **The task model with steps, and one day plan** covering today's checklist instances, count tasks, cash tasks, deliveries and the order, in time order.
 2. **Templates as saved tasks,** with sending the whole checklist, a section or one step, and versioning. Today's templates move across here: each template's frequency, time, sites and roles become a schedule automatically, so nothing changes for staff.
 3. **"Do it in Edify" and "read and confirm" steps.**
 4. **Creating a task by asking,** with the confirm card, template matching, "save as a template", and the Sent view.
 5. **Schedules generate tasks,** with clock, relative and window times, and closures stopping them.
 6. **Recipients:** roles, named people and the fallback to the site.
 7. **Rules create tasks,** with merging.
-8. **The briefing reads the day.**
+8. **The day plan re-plans itself,** starting with keeping the rushes clear, then sales pace and recalls, each change listed with undo.
 9. **The day-load preview and schedule health.**

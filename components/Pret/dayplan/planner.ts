@@ -1,0 +1,441 @@
+import { arrivedBy, deliveriesAt, statusAt, todayForecast, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
+import type { TodoItem } from '@/components/Pret/tasks/todo';
+import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/components/Pret/tasks/teams';
+
+/**
+ * A shop's day plan. Edify lays the day out against the clock before the
+ * shop opens, then re-plans when something happens. Every change it makes
+ * is listed with the reason, and each one can be undone. The planner is a
+ * pure function: the same tasks, clock, events and undos give the same plan.
+ */
+
+export const DAY = 24 * 60;
+export const CUTOFF = 14 * 60;
+
+export const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+export const hm = (m: number) => {
+  const n = ((Math.round(m) % DAY) + DAY) % DAY;
+  return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+};
+
+// ── Demo data ───────────────────────────────────────────────────────
+
+export type Rush = { label: string; from: number; to: number };
+
+/** The busiest stretches of each shop's day. */
+const RUSHES: Record<string, [string, string, string][]> = {
+  'fitzroy-espresso': [['Breakfast rush', '07:30', '09:30'], ['Lunch rush', '12:00', '14:00']],
+  'fitzroy-kings-cross': [['Breakfast rush', '07:00', '09:30'], ['Lunch rush', '11:45', '14:00']],
+  'fitzroy-heathrow': [['First flights', '05:00', '08:00'], ['Lunch rush', '11:00', '14:00'], ['Evening flights', '17:00', '19:00']],
+  'fitzroy-islington': [['Breakfast rush', '08:00', '09:30'], ['Lunch rush', '12:00', '14:00']],
+  'fitzroy-gatwick': [['First flights', '05:00', '08:00'], ['Lunch rush', '11:00', '14:00']],
+};
+
+export const rushesAt = (siteId: string): Rush[] => (RUSHES[siteId] ?? []).map(([label, from, to]) => ({ label, from: toMin(from), to: toMin(to) }));
+
+/** How far today's till is from the forecast when nothing unusual happens. */
+const BASE_PACE: Record<string, number> = {
+  'fitzroy-espresso': 1.2,
+  'fitzroy-kings-cross': -1.8,
+  'fitzroy-heathrow': 3.1,
+  'fitzroy-islington': 0.8,
+  'fitzroy-gatwick': 1.9,
+};
+
+export const PACE = { ahead: 18, behind: -15 };
+
+export const RECALL = {
+  title: 'Recall: Egg & Cress sandwiches',
+  why: 'Batch L2304 may contain mustard, which is not on the label. Take every pack off the shelf and out of the chiller, count them, and put them in the returns cage.',
+};
+
+/** The forecast takings from opening up to a minute, by part of the day. */
+export function forecastSoFar(siteId: string, minute: number): number {
+  const shop = shopOf(siteId);
+  if (!shop) return 0;
+  const f = todayForecast(siteId);
+  const open = toMin(shop.open);
+  const close = toMin(shop.close);
+  const parts: [number, number, number][] = [[open, 11 * 60, f.byPhase.morning], [11 * 60, 15 * 60, f.byPhase.midday], [15 * 60, close, f.byPhase.afternoon]];
+  return parts.reduce((sum, [a, b, v]) => sum + (b > a ? v * Math.min(1, Math.max(0, (minute - a) / (b - a))) : 0), 0);
+}
+
+// ── Types ───────────────────────────────────────────────────────────
+
+export type DemoEvent = { id: string; kind: 'ahead' | 'behind' | 'recall'; at: number; recordId?: string; taskId?: string };
+
+export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number> };
+
+export type Mark = { text: string; changeId: string };
+
+export type PlanItem = {
+  id: string;
+  kind: 'task' | 'delivery' | 'order' | 'recall' | 'added';
+  title: string;
+  detail?: string;
+  from?: string;
+  /** When to do it, in minutes from midnight. Later days run past 1440. */
+  at: number;
+  due?: number;
+  dayLabel?: string;
+  /** Happens at a set time, so Edify won't move it. */
+  fixed?: boolean;
+  /** Edify set it, so Edify can move its deadline too. */
+  flexible?: boolean;
+  urgent?: boolean;
+  who: string[];
+  state: 'done' | 'late' | 'open';
+  doneText?: string;
+  bad?: boolean;
+  href?: string;
+  cta?: string;
+  /** Ticked off in the plan rather than in a checklist. */
+  tickable?: boolean;
+  progress?: string;
+  delivery?: DeliveryStatus;
+  marks: Mark[];
+};
+
+export type Change = { id: string; text: string; undone: boolean };
+export type ChangeGroup = { id: string; at: number; trigger: string; changes: Change[] };
+
+export type Plan = {
+  items: PlanItem[];
+  log: ChangeGroup[];
+  pace: number;
+  rushes: Rush[];
+  shift: [number, number] | null;
+  open: number;
+  close: number;
+};
+
+// ── Helpers ─────────────────────────────────────────────────────────
+
+const PROPER = /^(Pret|Victoria|Gatwick|Heathrow|Bidfood|Arla|Fresh|King's|Islington)\b/;
+const lower = (t: string) => (PROPER.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+
+/** Fixtures say "7:40am", records say "07:40". */
+export function clock(t: string): string {
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i);
+  if (!m) return t;
+  const h = (Number(m[1]) % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+
+/** Who or what asked, in a word or two. */
+export function source(from: string): string {
+  if (/^Schedule/.test(from)) return 'Scheduled';
+  if (/^Rule/.test(from)) return 'Rule';
+  if (/count plan/i.test(from)) return 'Count plan';
+  const person = from.match(/^([A-Z][a-z]+) [A-Z][a-z'-]+(,|$)/);
+  return person ? person[1] : from.split(',')[0];
+}
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const shortDay = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short' });
+
+function shiftOf(m: TeamMember | undefined): [number, number] | null {
+  if (!m?.shift) return null;
+  const [a, b] = m.shift.split('-');
+  return [toMin(a), toMin(b)];
+}
+
+function onAt(siteId: string, minute: number): TeamMember[] {
+  return teamAt(siteId).filter(m => {
+    const s = shiftOf(m);
+    return !!s && minute >= s[0] && minute < s[1];
+  });
+}
+
+/** The person who runs the shop at a time: a manager if one's on, then a shift lead. */
+function inChargeAt(siteId: string, minute: number): TeamMember | undefined {
+  const on = onAt(siteId, minute);
+  const last = teamAt(siteId).filter(m => m.shift).sort((a, b) => b.shift!.slice(6).localeCompare(a.shift!.slice(6)))[0];
+  return on.find(m => m.role === 'Shop manager' || m.role === 'Hub kitchen leader') ?? on.find(m => m.role === 'Shift lead') ?? on[0] ?? last;
+}
+
+/** Someone on shift who isn't the reader, team members first. */
+function helperAt(siteId: string, minute: number, me: string): TeamMember | undefined {
+  const on = onAt(siteId, minute).filter(m => m.name !== me);
+  return on.find(m => m.role === 'Team member') ?? on[0];
+}
+
+function fromTodo(t: TodoItem, now: number, today: Date, siteId: string): PlanItem {
+  let at = now;
+  let dayLabel: string | undefined;
+  if (t.due) {
+    const days = Math.round((startOfDay(t.due) - startOfDay(today)) / 86400000);
+    at = days * DAY + t.due.getHours() * 60 + t.due.getMinutes();
+    if (days !== 0) dayLabel = shortDay(t.due);
+  }
+  const done = t.status === 'done';
+  const who = t.forName
+    ? namesIn(t.forName).map(firstName)
+    : t.forRole
+      ? onAt(siteId, at).filter(m => m.role === t.forRole).map(m => firstName(m.name))
+      : [];
+  const started = !!t.progress && t.progress.done > 0 && t.progress.total > 1;
+  return {
+    id: t.id,
+    kind: 'task',
+    title: t.title,
+    detail: t.why,
+    from: source(t.from),
+    at,
+    due: t.due ? at : undefined,
+    dayLabel,
+    fixed: t.kind === 'Cash' || /opening|closing|fridge|temperature/i.test(t.title),
+    flexible: /^(Edify|Count plan)$/.test(source(t.from)),
+    who,
+    state: done ? 'done' : t.due && at < now ? 'late' : 'open',
+    doneText: done ? [t.doneAt ? clock(t.doneAt) : 'Done', t.doneBy ? firstName(t.doneBy) : null].filter(Boolean).join(', ') : undefined,
+    href: t.href,
+    cta: done ? undefined : started ? 'Continue' : 'Start',
+    progress: t.progress && t.progress.total > 1 ? `${t.progress.done} of ${t.progress.total}` : undefined,
+    marks: [],
+  };
+}
+
+function deliveryItems(siteId: string, now: number): PlanItem[] {
+  return deliveriesAt(siteId).map(d => {
+    const status = statusAt(d, hm(now));
+    const name = /Hub run/.test(d.what) ? `${d.from} ${d.what.replace('Hub run', 'run')}` : d.from;
+    const window = `${d.window[0]} to ${d.window[1]}`;
+    const base = { id: d.id, kind: 'delivery' as const, who: [], marks: [], fixed: true, delivery: status, href: '/receive' };
+    if (status === 'due') {
+      return { ...base, title: `${name} arrives`, detail: `Due ${window}. Check it in when it lands.`, at: toMin(d.window[0]), state: 'open' as const, cta: 'Check it in' };
+    }
+    if (status === 'missing') {
+      return { ...base, title: `${name} hasn't arrived`, detail: `It was due ${window}. Edify chased ${d.from} at ${hm(toMin(d.window[1]) + 5)}${d.note ? `. ${d.note}.` : '.'}`, at: toMin(d.window[1]), state: 'late' as const, cta: "See what's on it" };
+    }
+    const came = arrivedBy(d, hm(now))!;
+    if (status === 'short' && d.short) {
+      return { ...base, title: `${name} came in ${d.short.items} items short`, detail: d.short.lines.join(', '), at: toMin(came), state: 'done' as const, doneText: came, bad: true };
+    }
+    return { ...base, title: `${name} arrived${status === 'late' ? ' late' : ''}`, at: toMin(came), state: 'done' as const, doneText: came, bad: status === 'late', href: undefined };
+  });
+}
+
+// ── The plan ────────────────────────────────────────────────────────
+
+export function planDay({ siteId, todo, demo, me, today }: { siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date }): Plan {
+  const now = demo.clock;
+  const shop = shopOf(siteId);
+  const open = shop ? toMin(shop.open) : 6 * 60;
+  const close = shop ? toMin(shop.close) : 18 * 60;
+  const shift = shiftOf(me);
+  const rushes = rushesAt(siteId);
+  const myName = me ? firstName(me.name) : '';
+  const happened = demo.events.filter(e => e.at <= now).sort((a, b) => a.at - b.at);
+  const eventRecords = new Set(demo.events.map(e => e.recordId).filter(Boolean));
+  const log: ChangeGroup[] = [];
+  let group: ChangeGroup | null = null;
+
+  const begin = (id: string, at: number, trigger: string) => {
+    group = { id, at, trigger, changes: [] };
+    log.push(group);
+  };
+  /** Log a change and say whether it stands, i.e. hasn't been undone. */
+  const change = (id: string, text: string): boolean => {
+    const undone = demo.undone.includes(id);
+    group!.changes.push({ id, text, undone });
+    return !undone;
+  };
+
+  const items: PlanItem[] = [
+    ...todo.filter(t => !eventRecords.has(t.id)).map(t => fromTodo(t, now, today, siteId)),
+    ...deliveryItems(siteId, now),
+  ];
+
+  const orderDone = now >= CUTOFF || demo.ticked.order !== undefined;
+  const order: PlanItem = {
+    id: 'order',
+    kind: 'order',
+    title: "Check and send tomorrow's order",
+    detail: 'Your suggested order is ready. Check the lines Edify flagged, then send it.',
+    from: 'Ordering',
+    at: CUTOFF,
+    due: CUTOFF,
+    who: [],
+    state: orderDone ? 'done' : 'open',
+    doneText: orderDone ? `Sent ${hm(Math.min(demo.ticked.order ?? CUTOFF - 8, CUTOFF - 8))}` : undefined,
+    href: '/assisted-ordering',
+    cta: orderDone ? undefined : 'Check the order',
+    marks: [],
+  };
+  items.push(order);
+
+  const open_ = (i: PlanItem) => i.state !== 'done';
+  const movable = (i: PlanItem) => open_(i) && !i.fixed && (i.kind === 'task' || i.kind === 'order') && i.at < DAY;
+  const byAt = (a: PlanItem, b: PlanItem) => a.at - b.at;
+  const nextHubRun = (after: number) => items.filter(i => i.kind === 'delivery' && i.state === 'open' && i.at > after && /Hub run/.test(deliveriesAt(siteId).find(d => d.id === i.id)?.what ?? '')).sort(byAt)[0];
+  const hubName = (i: PlanItem) => deliveriesAt(siteId).find(d => d.id === i.id)?.from ?? 'the hub';
+  const nextRushAfter = (m: number) => rushes.find(r => r.from > m);
+
+  // Before opening: keep the rushes clear of anything that can be done earlier.
+  begin('plan', open - 30, 'Planned your day');
+  const floor = shift ? Math.max(shift[0], open) : open;
+  for (const item of items.filter(movable).sort(byAt)) {
+    // A deadline at the end of a rush still means doing it during the rush.
+    const rush = rushes.find(r => item.at > r.from && item.at <= r.to);
+    if (!rush) continue;
+    const to = rush.from - 15;
+    if (to < floor) continue;
+    const id = `plan:${item.id}`;
+    if (change(id, `Moved ${lower(item.title)} from ${hm(item.at)} to ${hm(to)}, before the ${lower(rush.label)}`)) {
+      item.marks.push({ text: `Moved from ${hm(item.at)} to keep the ${lower(rush.label)} clear`, changeId: id });
+      item.at = to;
+    }
+  }
+
+  let pace = BASE_PACE[siteId] ?? 0;
+
+  for (const ev of happened) {
+    const t = ev.at;
+    if (ev.kind === 'ahead' || ev.kind === 'behind') {
+      const ahead = ev.kind === 'ahead';
+      pace = PACE[ev.kind];
+      begin(ev.id, t, `Sales ${ahead ? `${PACE.ahead}% ahead of` : `${-PACE.behind}% behind`} forecast`);
+      const run = shop?.hub ? undefined : nextHubRun(t + 20);
+
+      if (ahead) {
+        const helper = helperAt(siteId, t, me?.name ?? '');
+        const bake = t < 11 * 60
+          ? { title: 'Bake two more trays of croissants', detail: `At this rate croissants run out by ${hm(t + 65)}.` }
+          : t < 15 * 60
+            ? { title: 'Fill the sandwich shelves from the back chiller', detail: `At this rate the front runs empty by ${hm(t + 40)}.` }
+            : { title: 'Bake one more tray of cookies', detail: `At this rate cookies run out by ${hm(t + 70)}.` };
+        const id = `${ev.id}:add`;
+        if (change(id, `Added: ${lower(bake.title)}${helper ? `, for ${firstName(helper.name)}` : ''}`)) {
+          items.push({
+            id,
+            kind: 'added',
+            ...bake,
+            from: 'Edify',
+            at: t + 5,
+            due: t + 35,
+            who: helper ? [firstName(helper.name)] : [],
+            state: demo.ticked[id] !== undefined ? 'done' : now > t + 35 ? 'late' : 'open',
+            doneText: demo.ticked[id] !== undefined ? hm(demo.ticked[id]) : undefined,
+            tickable: true,
+            cta: 'Done',
+            marks: [{ text: 'Added by Edify because sales are running ahead', changeId: id }],
+          });
+        }
+        if (run) {
+          const rid = `${ev.id}:run`;
+          if (change(rid, `Asked ${hubName(run)} for 14 more sandwiches on the ${hm(run.at)} run`)) {
+            run.detail = `${run.detail} ${hubName(run)} is adding 14 sandwiches.`;
+            run.marks.push({ text: 'Edify asked the hub for 14 more', changeId: rid });
+          }
+        }
+        // A count Edify set can wait while the till is busy, as long as it's still done before the order.
+        const count = items.filter(i => movable(i) && i.flexible && i.at >= t && i.at <= t + 60).sort(byAt)[0];
+        const rush = count && nextRushAfter(count.at);
+        const to = count && Math.min(rush ? rush.from - 30 : count.at + 90, CUTOFF - 45);
+        if (count && to && to > count.at) {
+          const mid = `${ev.id}:move`;
+          if (change(mid, `Moved ${lower(count.title)} from ${hm(count.at)} to ${hm(to)}, while the till is busy`)) {
+            count.marks.push({ text: `Moved from ${hm(count.at)} while you're busy on the till. Still before the order`, changeId: mid });
+            count.at = to;
+            if (count.due !== undefined && count.due < to) count.due = to;
+            if (count.state === 'late' && (count.due ?? to) > now) count.state = 'open';
+          }
+        }
+        const oid = `${ev.id}:order`;
+        if (!orderDone && change(oid, "Raised tomorrow's suggested order by 6% on the fastest sellers")) {
+          order.detail = `${order.detail} Edify has raised it by 6% on the lines selling fastest today.`;
+          order.marks.push({ text: 'Raised by 6% because sales are running ahead', changeId: oid });
+        }
+      } else {
+        if (run) {
+          const rid = `${ev.id}:run`;
+          if (change(rid, `Asked ${hubName(run)} to send 10 fewer sandwiches on the ${hm(run.at)} run`)) {
+            run.detail = `${run.detail} ${hubName(run)} is sending 10 fewer sandwiches.`;
+            run.marks.push({ text: 'Edify asked the hub for 10 fewer', changeId: rid });
+          }
+        } else if (shop?.hub) {
+          change(`${ev.id}:bench`, 'Cut the lunch bench plan by 10 sandwiches');
+        }
+        // A quiet hour is a good time for work due later.
+        const end = shift ? shift[1] : close;
+        const pull = items.filter(i => movable(i) && i.state === 'open' && i.at > t + 45 && i.at < end).sort(byAt)[0];
+        if (pull) {
+          const mid = `${ev.id}:move`;
+          if (change(mid, `Moved ${lower(pull.title)} from ${hm(pull.at)} to ${hm(t + 10)}, while it's quiet`)) {
+            pull.marks.push({ text: `Moved from ${hm(pull.at)} because the shop is quiet now`, changeId: mid });
+            pull.at = t + 10;
+          }
+        }
+        const oid = `${ev.id}:order`;
+        if (!orderDone && change(oid, "Lowered tomorrow's suggested order by 4% on the slowest lines")) {
+          order.detail = `${order.detail} Edify has lowered it by 4% on the lines selling slowest today.`;
+          order.marks.push({ text: 'Lowered by 4% because sales are running behind', changeId: oid });
+        }
+      }
+    }
+
+    if (ev.kind === 'recall') {
+      begin(ev.id, t, 'Leah sent a recall');
+      const record = todo.find(x => x.id === ev.recordId);
+      const base = record ? fromTodo(record, now, today, siteId) : null;
+      const done = base?.state === 'done';
+      items.push({
+        id: ev.recordId ?? ev.id,
+        kind: 'recall',
+        title: RECALL.title,
+        detail: RECALL.why,
+        from: 'Leah, Support Centre',
+        at: t,
+        due: t + 30,
+        fixed: true,
+        urgent: !done,
+        who: [],
+        state: done ? 'done' : now > t + 30 ? 'late' : 'open',
+        doneText: base?.doneText,
+        href: base?.href ?? '/checklists/history',
+        cta: base?.cta ?? 'Start',
+        progress: base?.progress,
+        marks: [],
+      });
+      const mine = items
+        .filter(i => movable(i) && i.kind === 'task' && i.at >= t - 30 && i.at <= t + 45 && (!i.who.length || i.who.includes(myName)))
+        .sort(byAt)[0];
+      if (mine) {
+        const helper = helperAt(siteId, mine.at, me?.name ?? '');
+        const hid = `${ev.id}:hand`;
+        if (helper) {
+          const name = firstName(helper.name);
+          if (change(hid, `Gave ${lower(mine.title)} to ${name}, so you can do the recall`)) {
+            mine.marks.push({ text: `Given to ${name} so you can do the recall`, changeId: hid });
+            mine.who = [name];
+          }
+        } else if (change(hid, `Moved ${lower(mine.title)} from ${hm(mine.at)} to ${hm(mine.at + 30)}, after the recall`)) {
+          mine.marks.push({ text: `Moved from ${hm(mine.at)} to make room for the recall`, changeId: hid });
+          mine.at += 30;
+        }
+      }
+      const run = shop?.hub ? undefined : nextHubRun(t);
+      if (run) {
+        const rid = `${ev.id}:run`;
+        if (change(rid, `${hubName(run)} took Egg & Cress off the ${hm(run.at)} run`)) {
+          run.detail = `${run.detail} No Egg & Cress on this run.`;
+          run.marks.push({ text: 'Egg & Cress taken off because of the recall', changeId: rid });
+        }
+      }
+    }
+  }
+
+  // Unassigned work after the reader's shift goes to whoever runs the shop then.
+  if (shift) {
+    for (const i of items) {
+      if (i.state !== 'done' && !i.who.length && i.at >= shift[1] && i.at < DAY && i.kind !== 'delivery') {
+        const lead = inChargeAt(siteId, i.at);
+        if (lead && lead.name !== me?.name) i.who = [firstName(lead.name)];
+      }
+    }
+  }
+
+  items.sort((a, b) => a.at - b.at || Number(!!b.urgent) - Number(!!a.urgent));
+  return { items, log: log.filter(g => g.changes.length || g.id !== 'plan'), pace, rushes, shift, open, close };
+}

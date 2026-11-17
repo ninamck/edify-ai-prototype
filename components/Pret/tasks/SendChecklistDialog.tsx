@@ -46,7 +46,7 @@ export default function SendChecklistDialog({ template, senderSite, onClose }: {
         </div>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
           {template
-            ? `Send the whole checklist, one section or a single step. It lands on each shop’s To do list. You can also type this on the home screen, like “send the ${template.name.toLowerCase()} to Islington by 8am”.`
+            ? `Send the whole checklist, one section or a single step. It lands on each shop’s day plan. You can also type this on the home screen, like “send the ${template.name.toLowerCase()} to Islington by 8am”.`
             : 'Name it, add the steps and choose who. You can also type it on the home screen, like “ask every shop to check the fridge seals by 3pm”.'}
         </p>
         <SendTaskCard ask={ask} senderSite={senderSite} state="pending" onSent={() => {}} onCancel={onClose} />
