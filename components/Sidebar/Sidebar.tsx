@@ -26,6 +26,7 @@ import {
   Users,
   Building2,
   Banknote,
+  MessageSquare,
 } from 'lucide-react';
 
 import NavGroup from './NavGroup';
@@ -368,6 +369,13 @@ export default function Sidebar() {
             compact={compact}
             active={is('/labour')}
             onClick={() => router.push('/labour')}
+          />
+          <NavItem
+            label="Guest feedback"
+            icon={MessageSquare}
+            compact={compact}
+            active={is('/feedback')}
+            onClick={() => router.push('/feedback')}
           />
           <NavItem
             label="Notebook"

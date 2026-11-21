@@ -18,6 +18,7 @@ import { SUPPORT_CENTRE } from '@/components/Pret/people';
 import { useSentTasks } from '@/components/Pret/tasks/taskStore';
 import { useStarting } from '@/components/Pret/tasks/TaskBriefing';
 import { TASK_SHOPS } from '@/components/Pret/tasks/teams';
+import BriefingFeedback from '@/components/Feedback/BriefingFeedback';
 import {
   Bad,
   BriefingFrame,
@@ -295,6 +296,8 @@ export default function EstateMorningBriefing() {
           <TextLink href="/support-centre/cash">Open the cash tracker</TextLink>
         </div>
       </Part>
+
+      <BriefingFeedback />
 
       {(openSent.length > 0 || starting.length > 0) && (
         <Part title="Coming up">
