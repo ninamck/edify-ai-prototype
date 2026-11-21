@@ -109,11 +109,11 @@ function SafetyBanner({ t }: { t: LiveTicket }) {
     <section
       aria-label={FLAG_LABEL[t.flag!]}
       style={{
-        ...whiteCard, border: '2px solid var(--color-accent-pink)', padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
+        ...whiteCard, border: '2px solid var(--color-warning-border)', padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
       }}
     >
-      <span aria-hidden style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--color-accent-pink)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-        <ShieldAlert size={22} color="#ffffff" />
+      <span aria-hidden style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--color-warning-light)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+        <ShieldAlert size={22} color="var(--color-text-primary)" />
       </span>
       <div style={{ flex: '1 1 380px', minWidth: 0 }}>
         <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
