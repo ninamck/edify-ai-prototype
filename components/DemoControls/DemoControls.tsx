@@ -26,6 +26,7 @@ import {
   type DemoVersion,
 } from './demoStore';
 import { resetPretWalkthrough, useWalkthroughMode } from '@/components/Pret/pretStore';
+import { CASH_AUDIENCE_LABEL, useCashAudience, type CashAudience } from '@/components/Pret/cashOperators';
 
 const USER_ORDER: ActingUserId[] = ['u-manager', 'u-sam', 'u-jordan', 'u-reese'];
 
@@ -162,7 +163,10 @@ function InlineDemoControls({ extraSection }: { extraSection?: ReactNode }) {
 }
 
 const panelContainerStyle: CSSProperties = {
-  width: 280,
+  width: 320,
+  maxHeight: 'min(620px, calc(100vh - 90px))',
+  display: 'flex',
+  flexDirection: 'column',
   background: '#fff',
   border: '1px solid var(--color-border-subtle)',
   borderRadius: 14,
@@ -180,6 +184,7 @@ function PanelHeader({ onClose }: { onClose: () => void }) {
         alignItems: 'center',
         gap: 8,
         width: '100%',
+        flexShrink: 0,
         padding: '10px 12px',
         border: 'none',
         borderBottom: '1px solid var(--color-border-subtle)',
@@ -230,10 +235,33 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
   const { brand, setActiveSiteId } = useActiveSite();
   const actingUser = USERS.find((u) => u.id === actingUserId);
   const rules = actingUser ? getRoleRules(actingUser.role) : null;
+  const [tab, setTab] = useState<PanelTab>('pret');
 
   return (
-    <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {isBrandSwitchable && (
+    <>
+      <PanelTabs tab={tab} onChange={setTab} />
+      <div
+        id={`demo-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`demo-tab-${tab}`}
+        style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto', minHeight: 0 }}
+      >
+      {tab === 'pret' && (
+        <>
+          <PretWalkthroughSection />
+          <CashAudienceSection />
+          <div>
+            <div style={sectionLabelStyle}>Guest feedback</div>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => router.push('/feedback')} style={pillOptionStyle(false)}>Angela, district</button>
+              <button type="button" onClick={() => router.push('/feedback/today')} style={pillOptionStyle(false)}>Marcus&apos;s phone</button>
+            </div>
+            <div style={hintStyle}>Always the Dunkin Bronx story. Phone screens open full width on a phone.</div>
+          </div>
+        </>
+      )}
+
+      {tab === 'app' && isBrandSwitchable && (
         <div>
           <div style={sectionLabelStyle}>Demo brand</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -253,20 +281,15 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
               );
             })}
           </div>
-          <div
-            style={{
-              fontSize: 10,
-              lineHeight: 1.4,
-              color: 'var(--color-text-muted)',
-              marginTop: 6,
-            }}
-          >
+          <div style={hintStyle}>
             Customer demo branding and gated features (e.g. Second Cup&apos;s multi-currency
             purchasing). Switching reloads the app.
           </div>
         </div>
       )}
 
+      {tab === 'app' && (
+      <>
       <div>
         <div style={sectionLabelStyle}>Brand</div>
         <div style={{ display: 'flex', gap: 4 }}>
@@ -311,14 +334,7 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
             );
           })}
         </div>
-        <div
-          style={{
-            fontSize: 10,
-            lineHeight: 1.4,
-            color: 'var(--color-text-muted)',
-            marginTop: 6,
-          }}
-        >
+        <div style={hintStyle}>
           Franchise admin sees every brand in the group and picks which stores to view.
         </div>
       </div>
@@ -345,69 +361,35 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         </div>
       </div>
 
+      </>
+      )}
+
+      {tab === 'people' && (
+      <>
       <div>
-        <div style={sectionLabelStyle}>Acting as</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <label htmlFor="demo-acting-as" style={{ ...sectionLabelStyle, display: 'block' }}>Acting as</label>
+        <select
+          id="demo-acting-as"
+          value={actingUserId}
+          onChange={(e) => setActingUser(e.target.value as ActingUserId)}
+          style={{
+            width: '100%',
+            padding: '7px 10px',
+            borderRadius: 8,
+            border: '1px solid var(--color-border-subtle)',
+            background: '#fff',
+            fontFamily: 'var(--font-primary)',
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--color-text-primary)',
+          }}
+        >
           {USER_ORDER.map((id) => {
             const u = USERS.find((x) => x.id === id);
-            if (!u) return null;
-            const active = actingUserId === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActingUser(id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  padding: '7px 10px',
-                  borderRadius: 8,
-                  border: active
-                    ? '1.5px solid var(--color-accent-active)'
-                    : '1px solid var(--color-border-subtle)',
-                  background: active ? 'rgba(34,68,68,0.06)' : '#fff',
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-primary)',
-                  textAlign: 'left',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                    {u.name}
-                  </span>
-                  <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-                    {u.role.replace('_', ' ')}
-                  </span>
-                </div>
-                {active && (
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: 'var(--color-accent-active)',
-                    }}
-                  >
-                    CURRENT
-                  </span>
-                )}
-              </button>
-            );
+            return u ? <option key={id} value={id}>{u.name}, {u.role.replace('_', ' ')}</option> : null;
           })}
-        </div>
-        {rules && (
-          <div
-            style={{
-              fontSize: 10,
-              lineHeight: 1.4,
-              color: 'var(--color-text-muted)',
-              marginTop: 6,
-            }}
-          >
-            {rules.description}
-          </div>
-        )}
+        </select>
+        {rules && <div style={hintStyle}>{rules.description}</div>}
       </div>
 
       <div>
@@ -429,23 +411,83 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         </div>
       </div>
 
-      <PretWalkthroughSection />
-
       {extraSection}
+      </>
+      )}
 
-      <div
-        style={{
-          fontSize: 10,
-          color: 'var(--color-text-muted)',
-          lineHeight: 1.4,
-          fontStyle: 'italic',
-        }}
-      >
-        Demo-only controls — not part of the product.
+      <div style={{ ...hintStyle, fontStyle: 'italic' }}>
+        Demo-only controls, not part of the product.
       </div>
+      </div>
+    </>
+  );
+}
+
+type PanelTab = 'pret' | 'people' | 'app';
+
+const PANEL_TABS: { id: PanelTab; label: string }[] = [
+  { id: 'pret', label: 'Pret' },
+  { id: 'people', label: 'People' },
+  { id: 'app', label: 'App' },
+];
+
+function PanelTabs({ tab, onChange }: { tab: PanelTab; onChange: (t: PanelTab) => void }) {
+  const move = (step: number) => {
+    const i = PANEL_TABS.findIndex((t) => t.id === tab);
+    const next = PANEL_TABS[(i + step + PANEL_TABS.length) % PANEL_TABS.length].id;
+    onChange(next);
+    document.getElementById(`demo-tab-${next}`)?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label="Demo control groups"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') move(1);
+        if (e.key === 'ArrowLeft') move(-1);
+      }}
+      style={{ display: 'flex', gap: 4, padding: '8px 12px 0', borderBottom: '1px solid var(--color-border-subtle)', flexShrink: 0 }}
+    >
+      {PANEL_TABS.map((t) => {
+        const active = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            id={`demo-tab-${t.id}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={`demo-panel-${t.id}`}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(t.id)}
+            style={{
+              flex: 1,
+              padding: '7px 8px 9px',
+              border: 'none',
+              borderBottom: active ? '2px solid var(--color-accent-active)' : '2px solid transparent',
+              marginBottom: -1,
+              background: 'none',
+              cursor: 'pointer',
+              fontFamily: 'var(--font-primary)',
+              fontSize: 12,
+              fontWeight: active ? 700 : 600,
+              color: active ? 'var(--color-accent-active)' : 'var(--color-text-secondary)',
+            }}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
+
+const hintStyle: CSSProperties = {
+  fontSize: 11,
+  lineHeight: 1.4,
+  color: 'var(--color-text-secondary)',
+  marginTop: 6,
+};
 
 function PretWalkthroughSection() {
   const [walkthrough, setWalkthrough] = useWalkthroughMode();
@@ -471,9 +513,28 @@ function PretWalkthroughSection() {
       >
         {cleared ? 'Walkthrough reset' : 'Reset walkthrough'}
       </button>
-      <div style={{ fontSize: 10, lineHeight: 1.4, color: 'var(--color-text-muted)', marginTop: 6 }}>
-        Walkthrough hides demo-only buttons such as &quot;skip to cutoff&quot;. Reset clears forecast changes, events, routes,
-        orders, counts, unit edits and cash (counts, closes, collections, rules) made during a session.
+      <div style={hintStyle}>
+        Walkthrough hides demo-only buttons such as &quot;skip to cutoff&quot;. Reset clears everything entered during the session.
+      </div>
+    </div>
+  );
+}
+
+function CashAudienceSection() {
+  const [audience, setAudience] = useCashAudience();
+  return (
+    <div>
+      <div style={sectionLabelStyle}>Cash features</div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {(Object.keys(CASH_AUDIENCE_LABEL) as CashAudience[]).map(a => (
+          <button key={a} type="button" aria-pressed={audience === a} onClick={() => setAudience(a)} style={pillOptionStyle(audience === a)}>
+            {CASH_AUDIENCE_LABEL[a]}
+          </button>
+        ))}
+      </div>
+      <div style={hintStyle}>
+        Pub adds the Anglian Country Inns features, such as cash in and out, bank runs and the statement of trade. Dunkin is
+        Kyle&apos;s set-up: one end of day screen and bank deposits with a slip photo. Reset keeps this setting.
       </div>
     </div>
   );

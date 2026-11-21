@@ -114,7 +114,7 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-function rng(seed: string) {
+export function rng(seed: string) {
   let a = hash(seed);
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -289,7 +289,7 @@ export function cardSalesForDay(shop: CashShop, day: number, cashTotal: number):
 // ── Till activity ──────────────────────────────────────────────────
 
 export type TillEventType =
-  | 'no-sale' | 'void' | 'refund' | 'discount-staff' | 'discount-customer' | 'joy' | 'skim' | 'cash-out';
+  | 'no-sale' | 'void' | 'refund' | 'discount-staff' | 'discount-customer' | 'joy' | 'paid-out' | 'skim' | 'cash-out';
 
 export const TILL_EVENT_LABEL: Record<TillEventType, string> = {
   'no-sale': 'Drawer opened, no sale',
@@ -298,6 +298,7 @@ export const TILL_EVENT_LABEL: Record<TillEventType, string> = {
   'discount-staff': 'Staff discount',
   'discount-customer': 'Customer discount',
   joy: 'Joy of Pret',
+  'paid-out': 'Paid out',
   skim: 'Skim',
   'cash-out': 'Cash-out',
 };
@@ -363,6 +364,18 @@ export function tillEvents(shop: CashShop, day: number): TillEvent[] {
       });
     }
   }
+  // Paid outs keyed on the till, on their own random stream so the other events stay put.
+  const rp = rng(`${key}|paid-outs`);
+  const paidOuts = 1 + Math.floor(rp() * 3) + (shop.tills.length > 3 ? 1 : 0);
+  for (let i = 0; i < paidOuts; i += 1) {
+    push({
+      till: shop.tills[Math.floor(rp() * shop.tills.length)],
+      minute: open + 30 + Math.floor(rp() * (close - open - 90)),
+      type: 'paid-out',
+      value: round2(3.5 + rp() * 21),
+      login: shop.team[Math.floor(rp() * shop.team.length)],
+    });
+  }
   // Heathrow, today: a burst of no-sale drawer opens on till 3, for the alert rule.
   if (shop.siteId === 'fitzroy-heathrow' && day === 0) {
     for (const m of [425, 433, 438, 446, 455, 468]) {
@@ -378,14 +391,24 @@ export function tillEvents(shop: CashShop, day: number): TillEvent[] {
   if (day < 0) {
     shop.tills.forEach((till, i) => {
       const sales = cashSalesUpTo(shop, i, day, close, ['GBP']).GBP ?? 0;
+      const paid = round2(out.filter(e => e.type === 'paid-out' && e.till === till).reduce((s, e) => s + e.value, 0));
       if (sales > 250) push({ till, minute: hm('13:45') + i * 7, type: 'skim', value: 200, login: shop.team[0] });
-      push({ till, minute: close + 5 + i * 4, type: 'cash-out', value: round2(sales - (sales > 250 ? 200 : 0)), login: shop.team[0] });
+      push({ till, minute: close + 5 + i * 4, type: 'cash-out', value: round2(sales - paid - (sales > 250 ? 200 : 0)), login: shop.team[0] });
     });
   }
   out.sort((a, b) => a.minute - b.minute);
   eventCache.set(key, out);
   return out;
 }
+
+/** Paid outs the till recorded for a day, optionally for one till and up to a minute. */
+export function tillPaidOuts(shop: CashShop, day: number, opts: { till?: string; upTo?: number } = {}): TillEvent[] {
+  return tillEvents(shop, day).filter(
+    e => e.type === 'paid-out' && (!opts.till || e.till === opts.till) && (opts.upTo === undefined || e.minute <= opts.upTo),
+  );
+}
+
+export const eventsTotal = (events: TillEvent[]) => round2(events.reduce((s, e) => s + e.value, 0));
 
 // ── History: closes, bags, collections, safe counts ────────────────
 
@@ -414,7 +437,18 @@ export type DayClose = {
   missingReason?: string;
   banking: BankingLine[];
   charity?: CharityLine;
+  /** Other operators: what the team declared for each payment type. */
+  declarations?: DeclaredLine[];
+  /** Other operators: open tabs carried to tomorrow, and yesterday's paid today. */
+  tabsCarried?: number;
+  tabsBrought?: number;
 };
+
+export type DeclaredLine = { id: string; label: string; expected: number; declared: number; auto?: boolean };
+
+/** Bag numbers are optional outside Pret; a deposit without one still needs a key. */
+export const noBagNumber = (closeId: string) => `none-${closeId}`;
+export const bagLabel = (bagNo: string) => (bagNo.startsWith('none-') ? 'No bag number' : bagNo);
 
 function bagNumber(siteId: string, day: number, kind: string): string {
   return String(40000 + (hash(`${siteId}|${day}|${kind}`) % 9000) + Math.max(0, day + 20) * 3);
@@ -435,9 +469,16 @@ export function wasteForDay(shop: CashShop, day: number): number {
   return round2(28 + rng(`${shop.siteId}|${day}|waste`)() * 60);
 }
 
-const SPECIAL_VARIANCE: Record<string, { variance: number; reason: string }> = {
+const SPECIAL_VARIANCE: Record<string, { variance: number; reason?: string }> = {
   'fitzroy-espresso|-6': { variance: -27.4, reason: 'Till 3 short. A £20 note was likely taken as a £10. Recounted with Grace, same result.' },
   'fitzroy-heathrow|-2': { variance: 21.6, reason: 'Euro change given in sterling at Till 4 during the morning rush.' },
+  // A late cash sale that lands in the next day's till data: over one day, short the next.
+  'fitzroy-kings-cross|-5': { variance: 16.4, reason: 'A customer paid £16.40 in cash after Till 1 had closed on the till system.' },
+  'fitzroy-kings-cross|-4': { variance: -16.4, reason: "Yesterday's late cash sale came through on today's till data." },
+  // Small shortfalls three days running: none needs a reason, together they're worth a look.
+  'fitzroy-islington|-4': { variance: -6.2 },
+  'fitzroy-islington|-3': { variance: -8.4 },
+  'fitzroy-islington|-2': { variance: -7.1 },
 };
 
 const MISSING: Record<string, { missing: string[]; reason: string }> = {
@@ -456,13 +497,15 @@ export function historyCloses(shop: CashShop): DayClose[] {
     const key = `${shop.siteId}|${day}`;
     const special = SPECIAL_VARIANCE[key];
     let varianceLeft = special ? special.variance : round2((r() - 0.5) * 6);
+    const sales = shop.tills.map((_, i) => cashSalesUpTo(shop, i, day, hm(shop.close), ['GBP']).GBP ?? 0);
     const tillRows = shop.tills.map((till, i) => {
-      const expected = cashSalesUpTo(shop, i, day, hm(shop.close), ['GBP']).GBP ?? 0;
+      const expected = round2(sales[i] - eventsTotal(tillPaidOuts(shop, day, { till })));
       const v = i === 0 ? varianceLeft : 0;
       varianceLeft -= v;
       return { till, expected, counted: round2(expected + v), countedBy: shop.team[(day + 20) % shop.team.length] };
     });
-    const takingsCash = round2(tillRows.reduce((s, t) => s + t.expected, 0));
+    const takingsCash = round2(sales.reduce((s, v) => s + v, 0));
+    const toBank = round2(tillRows.reduce((s, t) => s + t.counted, 0));
     const variance = round2(tillRows.reduce((s, t) => s + t.counted - t.expected, 0));
     const foreign: Partial<Record<Tender, number>> = {};
     for (const t of rules.tenders) {
@@ -487,7 +530,7 @@ export function historyCloses(shop: CashShop): DayClose[] {
       varianceReason: special?.reason,
       missing: missing?.missing ?? [],
       missingReason: missing?.reason,
-      banking: [{ bagNo: bagNumber(shop.siteId, day, 'takings'), value: round2(takingsCash + variance), foreign: Object.keys(foreign).length ? foreign : undefined }],
+      banking: [{ bagNo: bagNumber(shop.siteId, day, 'takings'), value: toBank, foreign: Object.keys(foreign).length ? foreign : undefined }],
       charity: { value: round2(6 + r() * 22), slipNo: String(2000 + (hash(key) % 900)), bagNo: bagNumber(shop.siteId, day, 'charity') },
     });
   }
@@ -533,13 +576,39 @@ export type Collection = {
   handedOverBy: string;
   witnessedBy?: string;
   extra?: boolean;
+  /** Other operators: a manager taking the cash to the bank rather than a collector calling. */
+  method?: 'collector' | 'bank-run';
+  /** Usually the date, site and paying-in slip or collection reference. */
+  reference?: string;
+  bankName?: string;
+  comment?: string;
+  /** Photo of the paying-in slip, shrunk to a thumbnail. */
+  slip?: string;
+  /** History only: a slip photo is on file. */
+  slipOnFile?: boolean;
 };
+
+/** Islington's last deposit carries King's Cross's slip, the mix-up Kyle catches by hand. */
+const SAME_SLIP_AS: Record<string, string> = { 'fitzroy-islington': 'fitzroy-kings-cross' };
+
+function slipReference(siteId: string, day: number): string {
+  const d = dayDate(day);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `PIS ${dd}.${mm}.${String(d.getFullYear()).slice(-2)} - ${4000000 + (hash(`${siteId}|${day}|slip`) % 999999)}`;
+}
 
 export const COLLECTION_COMPANY = 'Loomis (demo)';
 const COLLECTORS = ['D. Hughes', 'K. Owusu', 'M. Brennan', 'S. Ali'];
 
-/** Heathrow's last collection didn't happen, so its bags have sat in the safe for three days or more. */
-const MISSED_COLLECTION_FROM: Record<string, number> = { 'fitzroy-heathrow': -2 };
+/** Heathrow's most recent collection day before today didn't happen, whatever weekday the demo runs on. */
+const MISSES_LAST_COLLECTION = new Set(['fitzroy-heathrow']);
+
+/** The most recent collection day before today, as a day offset. */
+export function lastCollectionDay(rules: CashRules, now = new Date()): number | undefined {
+  for (let day = -1; day >= -7; day -= 1) if (rules.collectionDays.includes(dayDate(day, now).getDay())) return day;
+  return undefined;
+}
 
 const collectionCache = new Map<string, Collection[]>();
 
@@ -550,9 +619,10 @@ export function historyCollections(shop: CashShop): Collection[] {
   const bags = historyCloses(shop).flatMap(bagsFromClose);
   const out: Collection[] = [];
   let taken = new Set<string>();
+  const missed = MISSES_LAST_COLLECTION.has(shop.siteId) ? lastCollectionDay(rules) : undefined;
   for (let day = -(HISTORY_DAYS - 2); day <= -1; day += 1) {
     if (!rules.collectionDays.includes(dayDate(day).getDay())) continue;
-    if (day >= (MISSED_COLLECTION_FROM[shop.siteId] ?? 1)) continue;
+    if (day === missed) continue;
     const due = bags.filter(b => b.day < day && !taken.has(b.bagNo));
     if (!due.length) continue;
     taken = new Set([...taken, ...due.map(b => b.bagNo)]);
@@ -567,7 +637,16 @@ export function historyCollections(shop: CashShop): Collection[] {
       value: round2(due.reduce((s, b) => s + b.value, 0)),
       handedOverBy: shop.team[0],
       witnessedBy: shop.team[1],
+      reference: slipReference(shop.siteId, day),
+      slipOnFile: true,
     });
+  }
+  const twin = SAME_SLIP_AS[shop.siteId];
+  const last = out.at(-1);
+  if (twin && last) {
+    const day = Number(last.id.split('|')[1]);
+    const theirs = historyCollections(cashShop(twin)!).find(c => c.id === `coll-${twin}|${day}`);
+    if (theirs) last.reference = theirs.reference;
   }
   collectionCache.set(shop.siteId, out);
   return out;

@@ -13,25 +13,19 @@ import {
 import {
   COUNT_KIND_LABEL,
   REQUEST_LABEL,
-  expectedTill,
+  expectedTills,
   isSafeCount,
   newId,
   nowMinute,
+  safeMovementsBefore,
   toleranceOf,
   type CashCount,
   type CashCountKind,
   type Expected,
 } from '@/components/Pret/cashStore';
+import { useBlindCount, useOperatorCash } from '@/components/Pret/cashOperators';
 
 const KINDS: CashCountKind[] = ['safe-float', 'handover', 'spot-check', 'skim', 'cash-out'];
-
-const HOW: Record<CashCountKind, string> = {
-  'safe-float': 'Count the change float in the safe, note by note and coin by coin. Leave the sealed bags out of it.',
-  handover: 'Count the safe with the manager taking over. One of you counts, the other checks.',
-  'spot-check': 'Count one till without warning, float included. It shows whether the till matches the till data.',
-  skim: 'Take spare notes out of a busy till and put them in the safe. Count only what you take out.',
-  'cash-out': 'Count everything in the till at close. Edify works out what to bank and leaves the float in.',
-};
 
 export default function CashCountPage() {
   return (
@@ -56,7 +50,11 @@ function CashCountScreen() {
   const [tillChoice, setTill] = useState(params.get('till') ?? '');
   const [tender, setTender] = useState<Tender>('GBP');
   const [qty, setQty] = useState<Partial<Record<Coinage, Record<string, string>>>>({});
+  const [typed, setTyped] = useState<Partial<Record<Coinage, string>>>({});
+  const [group, setGroup] = useState<string[]>([]);
   const [vouchers, setVouchers] = useState('');
+  const operators = useOperatorCash();
+  const [blindSetting] = useBlindCount();
   const [countedChoice, setCountedBy] = useState('');
   const [checkedBy, setCheckedBy] = useState('');
   const [reason, setReason] = useState('');
@@ -78,15 +76,23 @@ function CashCountScreen() {
     }
     return out;
   };
+  const byNote = (c: Coinage) => totalOf(parsed(c), c);
   const counted: Partial<Record<Tender, number>> = {};
   for (const t of tenders) {
     if (t === 'VOUCHER') counted.VOUCHER = round2(Number(vouchers) || 0);
-    else counted[t] = totalOf(parsed(t), t);
+    else counted[t] = byNote(t) > 0 ? byNote(t) : round2(Number(typed[t]) || 0);
   }
 
-  const tillNow: Expected | null = safe ? null : expectedTill(shop, till, nowMinute(now), cash.counts, rules, now);
+  const grouping = operators && kind === 'cash-out';
+  const picked = group.filter(t => shop.tills.includes(t));
+  const tills = grouping && picked.length ? picked : [till];
+  const place = tills.length === 1 ? tills[0] : `${tills.slice(0, -1).join(', ')} and ${tills.at(-1)}`;
+  const blind = operators && blindSetting && kind !== 'skim';
+
+  const safeMoves = safe ? safeMovementsBefore(shop.siteId, nowMinute(now) + 1, cash.counts, now) : 0;
+  const tillNow: Expected | null = safe ? null : expectedTills(shop, tills, nowMinute(now), cash.counts, rules, now);
   const expected: Expected | null = safe
-    ? { amounts: { GBP: rules.safeFloat }, provisional: false, dataTo: '' }
+    ? { amounts: { GBP: round2(rules.safeFloat + safeMoves) }, provisional: false, dataTo: '' }
     : kind === 'skim'
       ? null
       : tillNow;
@@ -97,23 +103,27 @@ function CashCountScreen() {
 
   const problems: string[] = [];
   if (gbpCounted <= 0) problems.push(kind === 'skim' ? 'Enter what you are taking out.' : 'Enter the count.');
-  if (rules.dualConfirm && !checkedBy) problems.push(`Choose who checked it. ${PROFILE_LABEL[shop.profile]} shops need a second person on every count.`);
-  if (checkedBy && checkedBy === countedBy) problems.push('The person who checks has to be someone other than the person who counted.');
-  if (tol === 'reason' && !provisional && reason.trim().length < 4) problems.push(`The variance is over ${money(rules.reasonAt)}. Say what you think happened.`);
+  if (rules.dualConfirm && !checkedBy) problems.push(`Choose who checked the count. ${PROFILE_LABEL[shop.profile]} shops need a second person.`);
+  if (checkedBy && checkedBy === countedBy) problems.push('The checker must be a different person.');
+  if (tol === 'reason' && !provisional && !blind && reason.trim().length < 4) problems.push(`Variance is over ${money(rules.reasonAt)}. Add a reason.`);
   if (kind === 'skim' && tillNow && gbpCounted > (tillNow.amounts.GBP ?? 0) - rules.tillFloat) {
-    problems.push(`That's more than the till should hold above its float (${money(Math.max(0, (tillNow.amounts.GBP ?? 0) - rules.tillFloat))}). Recount what you took.`);
+    problems.push(`More than the till holds above its float (${money(Math.max(0, (tillNow.amounts.GBP ?? 0) - rules.tillFloat))}). Recount.`);
   }
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
+    const coinages = tenders.filter(t => t !== 'VOUCHER') as Coinage[];
+    const typedOnly = coinages.filter(c => byNote(c) === 0 && (counted[c] ?? 0) > 0);
     const record: CashCount = {
       id: newId('count'),
       siteId: shop.siteId,
       when: now.toISOString(),
       kind,
-      till: safe ? undefined : till,
-      qty: Object.fromEntries(tenders.filter(t => t !== 'VOUCHER').map(t => [t, parsed(t as Coinage)])) as CashCount['qty'],
+      till: safe || tills.length > 1 ? undefined : tills[0],
+      tills: !safe && tills.length > 1 ? tills : undefined,
+      qty: Object.fromEntries(coinages.map(c => [c, parsed(c)])) as CashCount['qty'],
+      totals: typedOnly.length ? Object.fromEntries(typedOnly.map(c => [c, counted[c]])) : undefined,
       vouchers: counted.VOUCHER || undefined,
       countedBy,
       checkedBy: checkedBy || undefined,
@@ -126,15 +136,20 @@ function CashCountScreen() {
 
   const setLine = (c: Coinage, id: string, v: string) =>
     setQty(prev => ({ ...prev, [c]: { ...(prev[c] ?? {}), [id]: v.replace(/[^\d]/g, '') } }));
+  const toggleTill = (t: string) => {
+    const next = tills.includes(t) ? tills.filter(x => x !== t) : [...tills, t];
+    if (next.length) setGroup(shop.tills.filter(x => next.includes(x)));
+  };
+  const activeBtn = { background: 'var(--color-accent-active)', color: 'var(--color-text-on-active)', border: '1px solid var(--color-accent-active)' };
+  const noteTotal = tender === 'VOUCHER' ? 0 : byNote(tender as Coinage);
 
   return (
     <div style={ui.page}>
       <div>
         <Link href="/cash/today" style={{ ...ui.muted, textDecoration: 'none' }}>← Cash today</Link>
         <h1 style={{ ...ui.h1, marginTop: 6 }}>
-          {COUNT_KIND_LABEL[kind]}{safe ? '' : `, ${till}`}
+          {COUNT_KIND_LABEL[kind]}{safe ? '' : `, ${place}`}
         </h1>
-        <p style={ui.lede}>{HOW[kind]}</p>
       </div>
 
       {request && (
@@ -143,7 +158,7 @@ function CashCountScreen() {
         </Notice>
       )}
 
-      {!safe && (
+      {!safe && !grouping && (
         <div role="radiogroup" aria-label="Till" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {shop.tills.map(t => (
             <button
@@ -152,16 +167,30 @@ function CashCountScreen() {
               role="radio"
               aria-checked={t === till}
               onClick={() => setTill(t)}
-              style={{ ...ui.ghostBtn, ...(t === till ? { background: 'var(--color-accent-active)', color: 'var(--color-text-on-active)', border: '1px solid var(--color-accent-active)' } : {}) }}
+              style={{ ...ui.ghostBtn, ...(t === till ? activeBtn : {}) }}
             >
               {t}
             </button>
           ))}
         </div>
       )}
+      {grouping && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div role="group" aria-label="Tills counted together" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {shop.tills.map(t => (
+              <button key={t} type="button" aria-pressed={tills.includes(t)} onClick={() => toggleTill(t)} style={{ ...ui.ghostBtn, ...(tills.includes(t) ? activeBtn : {}) }}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <span style={ui.muted}>
+            Select the tills you are counting. A {money(rules.tillFloat)} float stays in each.
+          </span>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
-        <section style={ui.card} aria-label="Count by note and coin">
+        <section style={ui.card} aria-label="Count">
           {tenders.length > 1 && (
             <div role="tablist" aria-label="Tender" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--color-border-subtle)', paddingBottom: 8 }}>
               {tenders.map(t => (
@@ -182,17 +211,42 @@ function CashCountScreen() {
                     fontWeight: t === tender ? 700 : 500,
                   }}
                 >
-                  {TENDER_LABEL[t]} · {money(counted[t] ?? 0, t)}
+                  {TENDER_LABEL[t]} {money(counted[t] ?? 0, t)}
                 </button>
               ))}
             </div>
           )}
           {tender === 'VOUCHER' ? (
             <label style={ui.field}>
-              <span style={ui.fieldLabel}>Total value of vouchers in the till</span>
+              <span style={ui.fieldLabel}>Vouchers in the till</span>
               <input style={ui.input} inputMode="decimal" value={vouchers} onChange={e => setVouchers(e.target.value.replace(/[^\d.]/g, ''))} />
             </label>
           ) : (
+            <>
+            <label style={ui.field} htmlFor="count-total">
+              <span style={ui.fieldLabel}>
+                {kind === 'skim' ? 'Total taken out' : 'Total counted'}{tenders.length > 1 ? `, ${TENDER_LABEL[tender].toLowerCase()}` : ''}
+              </span>
+              <input
+                id="count-total"
+                inputMode="decimal"
+                placeholder="0.00"
+                aria-describedby="count-total-hint"
+                readOnly={noteTotal > 0}
+                value={noteTotal > 0 ? noteTotal.toFixed(2) : typed[tender as Coinage] ?? ''}
+                onChange={e => setTyped(prev => ({ ...prev, [tender]: e.target.value.replace(/[^\d.]/g, '') }))}
+                style={{ ...ui.input, fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums', minHeight: 44, background: noteTotal > 0 ? 'var(--color-bg-surface)' : '#ffffff' }}
+              />
+              <span id="count-total-hint" style={ui.muted}>
+                {noteTotal > 0 ? 'Totalled from notes and coins.' : 'Or count notes and coins below.'}
+              </span>
+            </label>
+            {noteTotal > 0 && (
+              <button type="button" style={{ ...ui.ghostBtn, alignSelf: 'flex-start' }} onClick={() => setQty(prev => ({ ...prev, [tender]: {} }))}>
+                Clear notes and coins
+              </button>
+            )}
+            <h2 style={{ ...ui.h2, fontSize: 13, marginTop: 4 }}>Notes and coins (optional)</h2>
             <table style={ui.table}>
               <thead>
                 <tr>
@@ -222,36 +276,45 @@ function CashCountScreen() {
                 })}
               </tbody>
             </table>
+            </>
           )}
         </section>
 
         <section style={{ ...ui.card, position: 'sticky', top: 12 }} aria-label="Result">
           <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Row label={kind === 'skim' ? 'Taking out' : 'Counted'} value={money(gbpCounted)} strong />
-            {expected && <Row label={safe ? 'Agreed safe float' : 'Expected from the till data'} value={money(expected.amounts.GBP ?? 0)} />}
-            {expected && (
+            {blind && expected && (
+              <p style={ui.muted}>Blind count. Expected cash shows after saving.</p>
+            )}
+            {expected && !blind && (
+              <Row
+                label={safe ? (safeMoves ? 'Expected in the safe' : 'Agreed safe float') : tills.length > 1 ? `Expected, ${tills.length} tills` : 'Expected'}
+                value={money(expected.amounts.GBP ?? 0)}
+              />
+            )}
+            {expected && !blind && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={ui.fieldLabel}>Variance</span>
-                {gbpCounted > 0 ? <VarianceText variance={gbpVariance} rules={rules} provisional={provisional} /> : <span style={ui.muted}>Shows as you count</span>}
+                {gbpCounted > 0 ? <VarianceText variance={gbpVariance} rules={rules} provisional={provisional} /> : <span style={ui.muted}>–</span>}
               </div>
             )}
-            {expected && gbpCounted > 0 && tenders.filter(t => t !== 'GBP').map(t => (
+            {expected && !blind && gbpCounted > 0 && tenders.filter(t => t !== 'GBP').map(t => (
               <div key={t} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={ui.fieldLabel}>{TENDER_LABEL[t]}: {money(counted[t] ?? 0, t)} of {money(expected.amounts[t] ?? 0, t)}</span>
-                <span style={ui.pill('neutral')}>{money(round2((counted[t] ?? 0) - (expected.amounts[t] ?? 0)), t)}</span>
+                <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(round2((counted[t] ?? 0) - (expected.amounts[t] ?? 0)), t)}</span>
               </div>
             ))}
             {kind === 'skim' && tillNow && (
               <p style={ui.muted}>
-                {till} should hold {money(tillNow.amounts.GBP ?? 0)} now. After this skim: {money(round2((tillNow.amounts.GBP ?? 0) - gbpCounted))}.
+                {till} expected now: {money(tillNow.amounts.GBP ?? 0)}. After skim: {money(round2((tillNow.amounts.GBP ?? 0) - gbpCounted))}.
               </p>
             )}
             {kind === 'cash-out' && (
-              <p style={ui.muted}>To bank from this till: {money(Math.max(0, round2(gbpCounted - rules.tillFloat)))}. The {money(rules.tillFloat)} float stays in.</p>
+              <Row label="To bank" value={money(Math.max(0, round2(gbpCounted - rules.tillFloat * tills.length)))} />
             )}
-            {provisional && expected && (
+            {provisional && expected && !blind && (
               <Notice tone="warn">
-                Till data runs to {expected.dataTo}. Save the count now: the expected cash and the variance update when the data arrives.
+                Till data runs to {expected.dataTo}. Expected cash updates when the rest arrives.
               </Notice>
             )}
           </div>
@@ -266,7 +329,7 @@ function CashCountScreen() {
             allowNone
           />
           {rules.dualConfirm && <RuleNote ruleId="cash-second-person" lead="Needs a second person" />}
-          {(tol !== 'ok' || reason) && expected && !provisional && (
+          {(tol !== 'ok' || reason) && expected && !provisional && !blind && (
             <label style={ui.field}>
               <span style={ui.fieldLabel}>{tol === 'reason' ? 'Reason (required)' : 'Reason (optional)'}</span>
               <textarea style={{ ...ui.input, minHeight: 64 }} value={reason} onChange={e => setReason(e.target.value)} />

@@ -8,7 +8,7 @@ import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import {
   Corrected, CorrectionControl, CorrectionTrail, NoShop, Notice, Stat, VarianceText,
 } from '@/components/Pret/cash/CashUi';
-import { PROFILE_LABEL, WEEKDAY, dayPhrase, money, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
+import { WEEKDAY, dayPhrase, money, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
 import {
   COUNT_KIND_LABEL,
   REQUEST_LABEL,
@@ -16,16 +16,21 @@ import {
   TASK_STATUS_PILL,
   cashTasksFor,
   corrected,
+  countPlace,
   countedOf,
   dayOf,
   expectedForCount,
   exposureFor,
+  isMovement,
   nowMinute,
   timeOf,
   tillDataTo,
   todaysCounts,
 } from '@/components/Pret/cashStore';
 import { hmLabel } from '@/components/Pret/cashFixtures';
+import { useDunkinCash, useOperatorCash } from '@/components/Pret/cashOperators';
+import { paidOutSummary, paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
+import DunkinToday, { PaidOutStat } from '@/components/Pret/cash/DunkinToday';
 
 export default function CashTodayPage() {
   return (
@@ -38,8 +43,13 @@ export default function CashTodayPage() {
 function CashToday() {
   const cash = useCashShop();
   const params = useSearchParams();
+  const operators = useOperatorCash();
+  const dunkin = useDunkinCash();
+  const [notes] = usePaidOutNotes();
   const { shop, rules } = cash;
   if (!shop) return <NoShop />;
+  if (dunkin) return <DunkinToday />;
+  const paidOuts = paidOutSummary(paidOutsFor(shop, notes));
 
   const now = new Date();
   const data = { counts: cash.counts, closes: cash.closes, collections: cash.collections, requests: cash.requests, rules, corrections: cash.corrections };
@@ -66,26 +76,21 @@ function CashToday() {
   return (
     <div style={ui.page}>
       <div>
-        <h1 style={ui.h1}>Cash today at {shop.name}</h1>
-        <p style={ui.lede}>
-          {shop.tills.length} tills, open {shop.open} to {shop.close}. {PROFILE_LABEL[shop.profile]} rules: {rules.spotChecksPerDay} spot checks a day,
-          flag over {money(rules.flagAt)}, reason over {money(rules.reasonAt)}
-          {rules.dualConfirm ? ', every count checked by a second person' : ''}.
-        </p>
+        <h1 style={ui.h1}>Cash today</h1>
       </div>
 
       {savedCount && (
         <Notice tone="good">
-          Saved: {COUNT_KIND_LABEL[savedCount.kind]}{savedCount.till ? ` of ${savedCount.till}` : ''} at {timeOf(savedCount.when)}, counted by {savedCount.countedBy}
+          Saved: {COUNT_KIND_LABEL[savedCount.kind]}{countPlace(savedCount) ? `, ${countPlace(savedCount)}` : ''} at {timeOf(savedCount.when)}, counted by {savedCount.countedBy}
           {savedCount.checkedBy ? ` and checked by ${savedCount.checkedBy}` : ''}.
         </Notice>
       )}
-      {closedNow && <Notice tone="good">Day closed and banked. The bags are in the safe until the collector calls.</Notice>}
+      {closedNow && <Notice tone="good">Day closed. Bags are in the safe for collection.</Notice>}
 
       {requests.map(r => (
         <Notice key={r.id} tone="warn">
-          <strong>Support Centre: {REQUEST_LABEL[r.kind]}.</strong> {r.note} ({r.by}, {timeOf(r.when)}
-          {r.forDay ? `, collector due ${dayPhrase(dayOf(r.forDay, now), now)}` : ''})
+          <strong>{REQUEST_LABEL[r.kind]}</strong>, requested by {r.by} at {timeOf(r.when)}
+          {r.forDay ? `, collector due ${dayPhrase(dayOf(r.forDay, now), now)}` : ''}. {r.note}
         </Notice>
       ))}
 
@@ -93,30 +98,31 @@ function CashToday() {
         <Stat
           label="Cash in the safe"
           value={`${money(exposure.total)} of ${money(exposure.limit)}`}
-          sub={`Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}, skims ${money(exposure.skims)}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`}
-          tone={safePct > 1 ? 'bad' : safePct > 0.8 ? 'warn' : 'neutral'}
+          sub={`Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}, skims ${money(exposure.skims)}${exposure.movements ? `, cash in and out ${money(exposure.movements)}` : ''}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`}
+          tone={safePct > 0.8 ? 'warn' : 'neutral'}
         />
         <Stat
           label="Bags waiting for collection"
           value={exposure.bags.length ? `${exposure.bags.length} bags` : 'None'}
           sub={
             exposure.oldestDay !== undefined
-              ? `Oldest from ${dayPhrase(exposure.oldestDay, now)} (${-exposure.oldestDay} days). Next collection ${nextCollection}.`
+              ? `Oldest ${-exposure.oldestDay} ${exposure.oldestDay === -1 ? 'day' : 'days'}. Next collection ${nextCollection}.`
               : `Next collection ${nextCollection}.`
           }
-          tone={exposure.oldestDay !== undefined && exposure.oldestDay <= -3 ? 'bad' : 'neutral'}
+          tone={exposure.oldestDay !== undefined && exposure.oldestDay <= -3 ? 'warn' : 'neutral'}
         />
         <Stat
           label="Till data"
           value={`Up to ${hmLabel(Math.max(0, tillDataTo(shop, now)))}`}
-          sub={lag > 20 ? `${lag} minutes behind. Count anyway: expected cash updates when the data arrives.` : `${lag} minutes behind.`}
+          sub={lag > 20 ? `${lag} minutes behind. Expected cash updates when it arrives.` : `${lag} minutes behind.`}
           tone={lag > 20 ? 'warn' : 'neutral'}
         />
+        <PaidOutStat summary={paidOuts} />
       </div>
 
       <section style={ui.card} aria-labelledby="tasks-h">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <h2 id="tasks-h" style={ui.h2}>Today&apos;s cash tasks</h2>
+          <h2 id="tasks-h" style={ui.h2}>Tasks</h2>
           <span style={ui.muted}>
             {open.length ? `${open.length} to do${overdue.length ? `, ${overdue.length} overdue` : ''}` : 'All done'}
           </span>
@@ -125,11 +131,15 @@ function CashToday() {
           {tasks.map(t => (
             <li key={t.id} style={{ ...ui.listRow, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 320px' }}>
-                <span style={{ ...ui.pill(TASK_STATUS_PILL[t.status]), minWidth: 74, textAlign: 'center' }}>{TASK_STATUS_LABEL[t.status]}</span>
+                {t.status === 'overdue' || t.status === 'due' ? (
+                  <span style={{ ...ui.pill(TASK_STATUS_PILL[t.status]), minWidth: 74, textAlign: 'center' }}>{TASK_STATUS_LABEL[t.status]}</span>
+                ) : (
+                  <span style={{ ...ui.muted, minWidth: 74, textAlign: 'center', fontWeight: 600 }}>{TASK_STATUS_LABEL[t.status]}</span>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                  <span style={{ fontWeight: 600 }}>{t.label}</span>
+                  <span style={{ fontWeight: 600, color: t.status === 'done' ? 'var(--color-text-secondary)' : undefined }}>{t.label}</span>
                   <span style={ui.muted}>
-                    {t.status === 'done' ? `Done ${t.doneAt}, ${t.doneBy}` : `By ${hmLabel(t.due)}${t.detail ? `. ${t.detail}` : ''}`}
+                    {t.status === 'done' ? `${t.doneAt}, ${t.doneBy}` : `By ${hmLabel(t.due)}${t.detail ? `. ${t.detail}` : ''}`}
                   </span>
                 </div>
               </div>
@@ -142,16 +152,22 @@ function CashToday() {
           ))}
         </ul>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/cash/count?kind=handover" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Add a handover count</Link>
-          <Link href="/cash/count?kind=spot-check" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Add a spot check</Link>
-          <Link href="/cash/count?kind=skim" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Skim a till</Link>
+          <Link href="/cash/count?kind=handover" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Handover count</Link>
+          <Link href="/cash/count?kind=spot-check" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Spot check</Link>
+          <Link href="/cash/count?kind=skim" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Skim</Link>
+          {operators && (
+            <>
+              <Link href="/cash/count?kind=cash-out" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Early cash-out</Link>
+              <Link href="/cash/movements" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Cash in or out</Link>
+            </>
+          )}
         </div>
       </section>
 
       <section style={ui.card} aria-labelledby="counts-h">
-        <h2 id="counts-h" style={ui.h2}>Counts so far today</h2>
+        <h2 id="counts-h" style={ui.h2}>Counts today</h2>
         {today.length === 0 ? (
-          <p style={ui.muted}>Nothing counted yet today.</p>
+          <p style={ui.muted}>No counts yet.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={ui.table}>
@@ -162,7 +178,7 @@ function CashToday() {
                   <th style={ui.thNum}>Counted</th>
                   <th style={ui.thNum}>Expected</th>
                   <th style={ui.th}>Variance</th>
-                  <th style={ui.th}>Counted by, checked by</th>
+                  <th style={ui.th}>Counted by</th>
                   <th style={ui.th}><span className="sr-only">Correct</span></th>
                 </tr>
               </thead>
@@ -178,26 +194,33 @@ function CashToday() {
                     <tr key={c.id}>
                       <td style={ui.td}>{timeOf(c.when)}</td>
                       <td style={ui.td}>
-                        {COUNT_KIND_LABEL[c.kind]}{c.till ? `, ${c.till}` : ''}
-                        {c.reason && <div style={ui.muted}>Reason: {c.reason}</div>}
+                        {COUNT_KIND_LABEL[c.kind]}{countPlace(c) ? `, ${countPlace(c)}` : ''}
+                        {c.category && <div style={ui.muted}>{c.category}</div>}
+                        {c.reason && <div style={ui.muted}>{isMovement(c.kind) ? 'Note' : 'Reason'}: {c.reason}</div>}
                         <CorrectionTrail recordId={c.id} corrections={cash.corrections} />
                       </td>
                       <td style={ui.tdNum}>
-                        <Corrected show={c.kind === 'skim' ? `${money(gbp)} taken out` : money(gbp)} isCorrected={isCorr} />
+                        <Corrected
+                          show={c.kind === 'skim' ? `${money(gbp)} taken out` : c.kind === 'paid-out' ? `${money(gbp)} out` : c.kind === 'paid-in' || c.kind === 'change-in' ? `${money(gbp)} in` : money(gbp)}
+                          isCorrected={isCorr}
+                        />
                         {others.map(t => (
                           <div key={t} style={ui.muted}>{TENDER_LABEL[t]} {money(counted[t] ?? 0, t)}</div>
                         ))}
                       </td>
-                      <td style={ui.tdNum}>{expGbp === undefined ? 'Not applicable' : money(expGbp)}</td>
+                      <td style={ui.tdNum}>{expGbp === undefined ? '–' : money(expGbp)}</td>
                       <td style={ui.td}>
                         {expGbp === undefined ? (
-                          <span style={ui.muted}>None</span>
+                          <span style={ui.muted}>–</span>
                         ) : (
                           <VarianceText variance={round2(gbp - expGbp)} rules={rules} provisional={exp?.provisional} />
                         )}
-                        {exp?.provisional && <div style={ui.muted}>Till data runs to {exp.dataTo}. Expected updates when it arrives.</div>}
+                        {exp?.provisional && <div style={ui.muted}>Till data to {exp.dataTo}</div>}
                       </td>
-                      <td style={ui.td}>{c.countedBy}{c.checkedBy ? `, ${c.checkedBy}` : ', nobody'}</td>
+                      <td style={ui.td}>
+                        {c.countedBy}
+                        {c.checkedBy && <div style={ui.muted}>Checked by {c.checkedBy}</div>}
+                      </td>
                       <td style={ui.td}>
                         <CorrectionControl
                           recordId={c.id}

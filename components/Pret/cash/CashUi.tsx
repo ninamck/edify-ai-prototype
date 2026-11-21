@@ -18,14 +18,29 @@ export function NoShop() {
   return (
     <div style={ui.page}>
       <div style={ui.card}>
-        <h1 style={ui.h1}>Cash is counted shop by shop</h1>
+        <h1 style={ui.h1}>Choose a shop</h1>
         <p style={ui.lede}>
-          Switch to a shop to see its cash day. To see every shop at once, open the{' '}
+          Cash is recorded per shop. For all shops, go to the{' '}
           <Link href="/support-centre/cash" style={{ color: 'var(--color-accent-active)', fontWeight: 700 }}>
             Support Centre cash overview
           </Link>
           .
         </p>
+      </div>
+    </div>
+  );
+}
+
+/** Shown on pages the current demo set-up doesn't have. */
+export function OperatorOnly({ setUp = 'Pub' }: { setUp?: string }) {
+  return (
+    <div style={ui.page}>
+      <div style={ui.card}>
+        <h1 style={ui.h1}>Not available in this set-up</h1>
+        <p style={ui.lede}>
+          Set Cash features to {setUp} in demo controls on the home page.
+        </p>
+        <Link href="/cash/today" style={{ color: 'var(--color-accent-active)', fontWeight: 700 }}>Back to cash today</Link>
       </div>
     </div>
   );
@@ -53,26 +68,33 @@ export function Notice({ tone = 'neutral', children }: { tone?: keyof typeof TON
   );
 }
 
+/** A headline figure. Any tone but neutral fills the card. */
 export function Stat({ label, value, sub, tone = 'neutral' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: keyof typeof TONE }) {
   const t = TONE[tone];
   return (
-    <div style={{ ...ui.card, gap: 4, background: t.bg, border: `1px solid ${t.border}`, flex: '1 1 200px', minWidth: 0 }}>
+    <div
+      style={{
+        ...ui.card, gap: 4, flex: '1 1 200px', minWidth: 0,
+        ...(tone === 'neutral' ? {} : { background: t.bg, border: `1px solid ${t.border}` }),
+      }}
+    >
       <span style={ui.fieldLabel}>{label}</span>
-      <span style={{ fontSize: 20, fontWeight: 700, color: t.fg, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-      {sub && <span style={{ fontSize: 12, color: tone === 'neutral' ? 'var(--color-text-secondary)' : t.fg }}>{sub}</span>}
+      <span style={{ fontSize: 20, fontWeight: 700, color: tone === 'neutral' ? 'var(--color-text-primary)' : t.fg, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+      {sub && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{sub}</span>}
     </div>
   );
 }
 
-/** Variance as words and a pill, so it never relies on colour alone. */
+/** Variance amount; a pill with a word only when it needs attention, so it never relies on colour alone. */
 export function VarianceText({ variance, rules, provisional, tender = 'GBP' }: { variance: number; rules: CashRules; provisional?: boolean; tender?: Tender }) {
   if (provisional) {
-    return <span style={ui.pill('neutral')}>{signedMoney(variance, tender)} so far, waiting for till data</span>;
+    return <span style={{ color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{signedMoney(variance, tender)} provisional</span>;
   }
   const tol = toleranceOf(variance, rules);
+  if (tol === 'ok') return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{signedMoney(variance, tender)}</span>;
   return (
-    <span style={ui.pill(TOLERANCE_PILL[tol])}>
-      {signedMoney(variance, tender)} · {TOLERANCE_LABEL[tol]}
+    <span style={{ ...ui.pill(TOLERANCE_PILL[tol]), fontVariantNumeric: 'tabular-nums' }}>
+      {signedMoney(variance, tender)} {TOLERANCE_LABEL[tol]}
     </span>
   );
 }
@@ -129,7 +151,7 @@ export function CorrectionControl({
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--color-border)', borderRadius: 10, background: 'var(--color-bg-surface)', minWidth: 260 }}>
-      <span style={ui.fieldLabel}>Correct {label.toLowerCase()}. The original stays on record.</span>
+      <span style={ui.fieldLabel}>Correct {label.toLowerCase()}. The original is kept.</span>
       <label style={ui.field}>
         <span style={ui.fieldLabel}>New value</span>
         <input

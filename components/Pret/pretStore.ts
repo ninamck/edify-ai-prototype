@@ -78,13 +78,16 @@ export function usePretState<T>(key: string, seed: T): [T, (next: T | ((prev: T)
   return [value, set];
 }
 
+/** Demo setup, not walkthrough changes: survives "Reset walkthrough". */
+const KEEP_ON_RESET = new Set(['cash-audience']);
+
 /** Clears every saved walkthrough change so the next session starts clean. */
 export function resetPretWalkthrough() {
   try {
     const keys: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
-      if (k?.startsWith(PREFIX)) keys.push(k);
+      if (k?.startsWith(PREFIX) && !KEEP_ON_RESET.has(k.slice(PREFIX.length))) keys.push(k);
     }
     for (const k of keys) window.localStorage.removeItem(k);
   } catch {

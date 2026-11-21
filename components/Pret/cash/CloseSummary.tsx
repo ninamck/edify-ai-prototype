@@ -1,8 +1,9 @@
 'use client';
 
 import * as ui from '../supportCentreUi';
-import { money, round2, TENDER_LABEL, type CashRules, type DayClose, type Tender } from '../cashFixtures';
+import { bagLabel, cashShop, money, round2, TENDER_LABEL, type CashRules, type DayClose, type Tender } from '../cashFixtures';
 import { corrected, type Correction } from '../cashStore';
+import { declarationsFor, openTabsFor, tabsTotal, useCashAudience, useOperatorCash } from '../cashOperators';
 import { whenLabel } from '../countStore';
 import { Corrected, CorrectionControl, CorrectionTrail, VarianceText } from './CashUi';
 
@@ -18,6 +19,11 @@ export default function CloseSummary({
   me: string;
   rules: CashRules;
 }) {
+  const operators = useOperatorCash();
+  const pret = useCashAudience()[0] === 'pret';
+  const shop = cashShop(close.siteId);
+  const declared = operators && shop ? declarationsFor(shop, close) : [];
+  const carried = shop ? close.tabsCarried ?? tabsTotal(openTabsFor(shop, close.day)) : 0;
   const val = <T extends string | number>(field: string, original: T) => corrected(close.id, field, original, corrections);
   const fix = (field: string, label: string, current: string | number, kind: 'money' | 'text', buttonText: string) =>
     onCorrect ? (
@@ -33,20 +39,20 @@ export default function CloseSummary({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         <Figure label="Cash takings" value={money(close.takingsCash)} />
         <Figure label="Card takings" value={money(close.takingsCard)} />
-        <Figure label="Joy of Pret" value={`${close.joyItems} items, ${money(close.joyValue)}`} />
+        <Figure label={pret ? 'Joy of Pret' : 'Promotions and giveaways'} value={`${close.joyItems} items, ${money(close.joyValue)}`} />
         <Figure label="Waste" value={money(close.waste)} />
         <Figure label="Voids" value={money(close.voids)} />
         <Figure label="Discounts" value={money(close.discounts)} />
       </div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={ui.fieldLabel}>Cash variance for the day</span>
+        <span style={ui.fieldLabel}>Day variance</span>
         <VarianceText variance={close.variance} rules={rules} />
       </div>
       {close.varianceReason && <p style={{ ...ui.muted, color: 'var(--color-text-primary)' }}>Reason: {close.varianceReason}</p>}
       {close.missing.length > 0 && (
         <p style={{ margin: 0, fontSize: 13 }}>
-          <span style={ui.pill('warn')}>Closed with tasks open</span> {close.missing.join(', ')}. {close.missingReason}
+          <span style={ui.pill('warn')}>Tasks left open</span> {close.missing.join(', ')}. {close.missingReason}
         </p>
       )}
 
@@ -76,6 +82,33 @@ export default function CloseSummary({
         </table>
       </div>
 
+      {declared.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={ui.table}>
+            <caption style={{ ...ui.fieldLabel, textAlign: 'left', paddingBottom: 6 }}>Declarations</caption>
+            <thead>
+              <tr>
+                <th style={ui.th}>Payment type</th>
+                <th style={ui.thNum}>Expected</th>
+                <th style={ui.thNum}>Declared</th>
+                <th style={ui.th}>Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {declared.map(d => (
+                <tr key={d.id}>
+                  <td style={ui.td}>{d.label}</td>
+                  <td style={ui.tdNum}>{money(d.expected)}</td>
+                  <td style={ui.tdNum}>{money(d.declared)}</td>
+                  <td style={ui.td}><VarianceText variance={round2(d.declared - d.expected)} rules={rules} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p style={{ ...ui.muted, marginTop: 6 }}>Open tabs carried forward: {money(carried)}.</p>
+        </div>
+      )}
+
       <div style={{ overflowX: 'auto' }}>
         <table style={ui.table}>
           <caption style={{ ...ui.fieldLabel, textAlign: 'left', paddingBottom: 6 }}>Banking</caption>
@@ -93,8 +126,8 @@ export default function CloseSummary({
               const value = val(`bankValue-${i}`, b.value);
               return (
                 <tr key={b.bagNo}>
-                  <td style={ui.td}>{i === 0 ? 'First banking' : 'Second banking'}</td>
-                  <td style={ui.td}><Corrected show={bagNo} isCorrected={bagNo !== b.bagNo} /></td>
+                  <td style={ui.td}>{i === 0 ? 'Bag 1' : 'Bag 2'}</td>
+                  <td style={ui.td}><Corrected show={bagLabel(bagNo)} isCorrected={bagNo !== b.bagNo} /></td>
                   <td style={ui.tdNum}>
                     <Corrected show={money(value)} isCorrected={value !== b.value} />
                     {b.foreign && (Object.keys(b.foreign) as Tender[]).map(t => (

@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import { NoShop, Notice } from '@/components/Pret/cash/CashUi';
+import { control } from '@/components/Pret/cash/DayRangePicker';
 import { WEEKDAY, at, money, round2 } from '@/components/Pret/cashFixtures';
-import { CHANGE_BAGS, dayOf, newId, type ChangeOrder } from '@/components/Pret/cashStore';
+import { CHANGE_BAGS, changeOrderValue, dayOf, newId, type ChangeOrder } from '@/components/Pret/cashStore';
 import { whenLabel } from '@/components/Pret/countStore';
 
 /** Next collection day, as a day offset from today (1 at the earliest). */
@@ -18,23 +20,24 @@ function nextCollectionDay(days: number[], now: Date): number {
   return 7;
 }
 
-const orderValue = (o: ChangeOrder) =>
-  Object.entries(o.bags).reduce((s, [id, q]) => s + q * (CHANGE_BAGS.find(b => b.id === id)?.bagValue ?? 0), 0);
-
 export default function CashChangePage() {
   const cash = useCashShop();
   const { shop, rules, me } = cash;
   const [bags, setBags] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (!shop) return <NoShop />;
   const now = new Date();
   const deliverDay = nextCollectionDay(rules.collectionDays, now);
   const lines = CHANGE_BAGS.map(b => ({ ...b, qty: Math.max(0, Math.floor(Number(bags[b.id]) || 0)) }));
   const total = round2(lines.reduce((s, l) => s + l.qty * l.bagValue, 0));
-  const orders = cash.changeOrders.filter(o => o.siteId === shop.siteId).slice().reverse();
-  const saved = savedId ? orders.find(o => o.id === savedId) : undefined;
+  const open = cash.changeOrders.filter(o => o.siteId === shop.siteId && !o.receivedAt).sort((a, b) => dayOf(a.deliverOn, now) - dayOf(b.deliverOn, now));
+
+  const receive = (o: ChangeOrder) => {
+    cash.setChangeOrders(prev => prev.map(x => (x.id === o.id ? { ...x, receivedAt: new Date().toISOString(), receivedBy: me.name } : x)));
+    setNotice(`${money(changeOrderValue(o))} of change marked received.`);
+  };
 
   const submit = () => {
     if (total <= 0) return;
@@ -48,7 +51,7 @@ export default function CashChangePage() {
       note: note.trim() || undefined,
     };
     cash.setChangeOrders(prev => [...prev, order]);
-    setSavedId(order.id);
+    setNotice(`Change ordered: ${money(total)}, arriving ${whenLabel(order.deliverOn)}.`);
     setBags({});
     setNote('');
   };
@@ -56,25 +59,42 @@ export default function CashChangePage() {
   return (
     <div style={ui.page}>
       <div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <h1 style={ui.h1}>Order change</h1>
-          <span style={ui.pill('neutral')}>Proposed addition: RFI CM035, not on the sheet</span>
-        </div>
-        <p style={ui.lede}>
-          Order coins and small notes so the tills don&apos;t run short. The change comes with the next collection,{' '}
-          {deliverDay === 1 ? 'tomorrow' : `on ${WEEKDAY[(now.getDay() + deliverDay) % 7]}`}, and the cost comes out of the next banking.
-        </p>
-      </div>
+        <h1 style={ui.h1}>Order change</h1>      </div>
 
-      {saved && <Notice tone="good">Change ordered: {money(orderValue(saved))}, arriving {whenLabel(saved.deliverOn)}.</Notice>}
+      {notice && <Notice tone="good">{notice}</Notice>}
+
+      {open.length > 0 && (
+        <section aria-labelledby="open-h" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <h2 id="open-h" style={ui.h2}>On its way</h2>
+          <div style={ui.card}>
+          <ul className="row-list" style={ui.rowList}>
+            {open.map(o => {
+              const late = dayOf(o.deliverOn, now) < 0;
+              return (
+                <li key={o.id} style={{ ...ui.listRow, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 360px' }}>
+                    <span><strong>{money(changeOrderValue(o))}</strong> {late ? <strong>was due {whenLabel(o.deliverOn)}</strong> : `arrives ${whenLabel(o.deliverOn)}`}</span>
+                    <span style={ui.muted}>
+                      {Object.entries(o.bags).map(([id, q]) => `${q} × ${CHANGE_BAGS.find(b => b.id === id)?.label ?? id}`).join(', ')}.
+                      {' '}Ordered {whenLabel(o.when)} by {o.by}{o.note ? `. ${o.note}` : ''}
+                    </span>
+                  </span>
+                  <button type="button" style={control} onClick={() => receive(o)}>Mark received</button>
+                </li>
+              );
+            })}
+          </ul>
+          </div>
+        </section>
+      )}
 
       <section style={ui.card} aria-labelledby="order-h">
-        <h2 id="order-h" style={ui.h2}>What do you need?</h2>
+        <h2 id="order-h" style={ui.h2}>New order</h2>
         <table style={ui.table}>
           <thead>
             <tr>
               <th style={ui.th}>Change</th>
-              <th style={ui.th}>How many</th>
+              <th style={ui.th}>Bags</th>
               <th style={ui.thNum}>Value</th>
             </tr>
           </thead>
@@ -84,7 +104,7 @@ export default function CashChangePage() {
                 <td style={ui.td}>{l.label} <span style={ui.muted}>({money(l.bagValue)})</span></td>
                 <td style={ui.td}>
                   <input
-                    aria-label={`How many: ${l.label}`}
+                    aria-label={`Bags of ${l.label}`}
                     inputMode="numeric"
                     style={{ ...ui.input, width: 80 }}
                     value={bags[l.id] ?? ''}
@@ -112,35 +132,16 @@ export default function CashChangePage() {
           disabled={total <= 0}
           onClick={submit}
         >
-          Order {money(total)} of change
+          Place order, {money(total)}
         </button>
+        <p style={ui.muted}>
+          Arrives with the next collection, {deliverDay === 1 ? 'tomorrow' : WEEKDAY[(now.getDay() + deliverDay) % 7]}.
+        </p>
       </section>
 
-      <section style={ui.card} aria-labelledby="orders-h">
-        <h2 id="orders-h" style={ui.h2}>Orders</h2>
-        {orders.length === 0 ? (
-          <p style={ui.muted}>No change ordered yet.</p>
-        ) : (
-          <ul className="row-list" style={ui.rowList}>
-            {orders.map(o => {
-              const value = orderValue(o);
-              const arrived = dayOf(o.deliverOn, now) < 0;
-              return (
-                <li key={o.id} style={ui.listRow}>
-                  <span>
-                    <strong>{money(value)}</strong> ordered {whenLabel(o.when)} by {o.by}
-                    <span style={{ ...ui.muted, display: 'block' }}>
-                      {Object.entries(o.bags).map(([id, q]) => `${q} × ${CHANGE_BAGS.find(b => b.id === id)?.label ?? id}`).join(', ')}
-                      {o.note ? `. ${o.note}` : ''}
-                    </span>
-                  </span>
-                  <span style={ui.pill(arrived ? 'good' : 'neutral')}>{arrived ? `Arrived ${whenLabel(o.deliverOn)}` : `Arrives ${whenLabel(o.deliverOn)}`}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <Link href="/cash/history?view=change" style={{ alignSelf: 'flex-start', color: 'var(--color-text-primary)', fontWeight: 600, fontSize: 13 }}>
+        Past orders are in History
+      </Link>
     </div>
   );
 }
