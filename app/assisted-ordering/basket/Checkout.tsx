@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { CalendarDays, ChevronDown, StickyNote } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, Dialog, useDismiss } from './ui';
-import { cutOffUrgency, formatCutOffLabel, formatLongDate, formatMoney, formatShortDate, weekdayShort } from './format';
-import { lineStatus, needsReason, orderFigure, shortFrom } from './logic';
+import { formatCutOffLabel, formatLongDate, formatMoney, formatShortDate, weekdayShort } from './format';
+import { freshPastCutOff, lineStatus, needsReason, orderFigure, shortFrom } from './logic';
 import { APPROVAL_LIMIT, deliveryOptions } from './fixtures';
 import { CardHeader, MovMeter } from './SupplierCard';
 import SendPanel from './SendPanel';
@@ -14,7 +14,7 @@ import type { SupplierSummary } from './types';
 
 function orderProblem(order: ActiveOrder, now: Date): string | null {
   if (!order.deliveryDate) return 'Choose a delivery date.';
-  if (order.cutOffAt && cutOffUrgency(order.cutOffAt, now) === 'passed') return 'Past the cut-off. Pick a later date.';
+  if (freshPastCutOff(order, now).length > 0) return 'Fresh lines closed at the cut-off. Pick a later date.';
   return null;
 }
 
@@ -126,13 +126,17 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
       </table>
       <div className={s.cardFooter}>
         <div className={s.footerButtons}>
-          <DatePicker
-            order={order}
-            supplier={supplier}
-            today={fixtures.today}
-            now={now}
-            onChange={(date) => basket.setDeliveryDate(order.id, date)}
-          />
+          {order.addOnFor ? (
+            <span className={s.help} style={{ margin: 0 }}>Arrives {formatLongDate(order.addOnFor)}</span>
+          ) : (
+            <DatePicker
+              order={order}
+              supplier={supplier}
+              today={fixtures.today}
+              now={now}
+              onChange={(date) => basket.setDeliveryDate(order.id, date)}
+            />
+          )}
           <Button size="sm" onClick={() => setCutOffsOpen(true)}>Cut-off times</Button>
           {!noteOpen && (
             <Button size="sm" variant="ghost" onClick={() => setNoteOpen(true)}>

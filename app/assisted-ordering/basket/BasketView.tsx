@@ -32,7 +32,8 @@ function BetaBadge() {
   );
 }
 
-function FirstCutOff({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
+function FirstCutOff({ orders: all, now }: { orders: ActiveOrder[]; now: Date }) {
+  const orders = all.filter((o) => !o.addOnFor);
   const passed = orders.find((o) => o.cutOffAt && cutOffUrgency(o.cutOffAt, now) === 'passed');
   if (passed) {
     return (

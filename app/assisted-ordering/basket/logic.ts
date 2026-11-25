@@ -1,5 +1,5 @@
 import type { BasketLine, BasketOrder } from './types';
-import { formatShortDate, plural, trimNumber, weekdayShort } from './format';
+import { cutOffUrgency, formatShortDate, plural, trimNumber, weekdayShort } from './format';
 
 export function orderFigure(quantity: number, line: Pick<BasketLine, 'orderUnit' | 'orderUnitPlural'>): string {
   return `${trimNumber(quantity)} ${quantity === 1 ? line.orderUnit : line.orderUnitPlural}`;
@@ -110,6 +110,12 @@ export function needOverWindow(line: BasketLine): number {
 export function lastOrdersText(line: BasketLine): string {
   if (line.lastOrders.every((o) => o.quantity === 0)) return 'None';
   return line.lastOrders.map((o) => trimNumber(o.quantity)).join(' · ');
+}
+
+/** Lines that can't go on a delivery whose cut-off has passed. Frozen lines still can. */
+export function freshPastCutOff(order: { cutOffAt: Date | null; activeLines: BasketLine[] }, now: Date): BasketLine[] {
+  if (!order.cutOffAt || cutOffUrgency(order.cutOffAt, now) !== 'passed') return [];
+  return order.activeLines.filter((l) => !l.frozen);
 }
 
 export function deliveryNote(order: Pick<BasketOrder, 'movedFrom'>): string | null {

@@ -21,23 +21,6 @@ export const APPROVAL_LIMIT = 200;
 /** Typical use by weekday, Sunday first. Fridays and Saturdays run busiest. */
 const WEEKDAY_SHAPE = [1.1, 0.8, 0.85, 0.9, 1, 1.3, 1.5];
 
-const QUARTER_HOUR = 15 * 60 * 1000;
-
-function clockFrom(date: Date): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
-/** A cut-off clock time relative to now, so the demo always has one urgent and one passed. */
-function relativeClock(now: Date, offsetMs: number, round: 'up' | 'down'): string {
-  const shifted = now.getTime() + offsetMs;
-  const rounded = round === 'up'
-    ? Math.ceil(shifted / QUARTER_HOUR) * QUARTER_HOUR
-    : Math.floor(shifted / QUARTER_HOUR) * QUARTER_HOUR;
-  const date = new Date(rounded);
-  if (isoDate(date) !== isoDate(now)) return round === 'up' ? '23:45' : '00:15';
-  return clockFrom(date);
-}
-
 export function cutOffFor(supplier: SupplierSummary, deliveryDate: string): Date {
   const [hours, minutes] = supplier.cutOffTime.split(':').map(Number);
   const date = parseIsoDate(addDays(deliveryDate, -supplier.leadTimeDays));
@@ -220,17 +203,13 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
 
 const ALL_DAYS_BUT_SUNDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function suppliersFor(now: Date): SupplierSummary[] {
+function suppliersFor(): SupplierSummary[] {
   const suppliers: SupplierSummary[] = [
     {
-      id: 'sup-bfl', name: 'BFL chilled', currency: 'GBP', minimum: 150,
-      categories: ['Bread', 'Dairy', 'Fruit and veg', 'Meat', 'Fillings'], deliveryDays: ALL_DAYS_BUT_SUNDAY,
-      cutOffTime: relativeClock(now, 2 * 60 * 60 * 1000, 'up'), leadTimeDays: 2,
-    },
-    {
-      id: 'sup-bfl-ambient', name: 'BFL ambient and frozen', currency: 'GBP', minimum: 100,
-      categories: ['Drinks', 'Snacks', 'Bakery', 'Packaging', 'Coffee bar'], deliveryDays: ['Mon', 'Wed', 'Fri'],
-      cutOffTime: relativeClock(now, -60 * 60 * 1000, 'down'), leadTimeDays: 2,
+      id: 'sup-bfl', name: 'BFL', currency: 'GBP', minimum: 150,
+      categories: ['Bread', 'Dairy', 'Fruit and veg', 'Meat', 'Fillings', 'Bakery', 'Drinks', 'Snacks', 'Packaging', 'Coffee bar'],
+      deliveryDays: ALL_DAYS_BUT_SUNDAY,
+      cutOffTime: '14:00', leadTimeDays: 2,
     },
   ];
   if (isMultiCurrencyDemo) {
@@ -246,17 +225,11 @@ function suppliersFor(now: Date): SupplierSummary[] {
 const COUNT_UNIT_PLURAL: Record<string, string> = { each: 'units' };
 const PACK_PLURAL: Record<string, string> = { box: 'boxes' };
 
-/** Chilled lines go on the chilled drop; drinks, snacks, frozen and packaging on the other. */
-function bflSupplierFor(item: PretCatalogueItem): string {
-  if (item.area === 'Freezer' || item.area === 'Dry store' || item.area === 'Front counter') return 'sup-bfl-ambient';
-  if (item.kind === 'drink') return 'sup-bfl-ambient';
-  return 'sup-bfl';
-}
-
 function pretCatalogueProduct(item: PretCatalogueItem): CatalogueProduct {
   return {
     productId: item.id,
-    supplierId: bflSupplierFor(item),
+    supplierId: 'sup-bfl',
+    frozen: item.area === 'Freezer',
     name: item.name,
     orderUnit: item.packUnit,
     orderUnitPlural: PACK_PLURAL[item.packUnit] ?? `${item.packUnit}s`,
@@ -290,7 +263,7 @@ export type Fixtures = Omit<BasketFixtures, 'orders'> & { orders: FixtureOrder[]
 
 export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE, inputs: BasketInputs = {}): Fixtures {
   const today = isoDate(now);
-  const suppliers = suppliersFor(now);
+  const suppliers = suppliersFor();
   const demandChange: DemandChange = site.spoke
     ? { name: "King's Cross rail strike", date: addDays(today, 2), percent: 60 }
     : { name: 'Victoria Palace matinee', date: addDays(today, 2), percent: 150 };
@@ -339,14 +312,12 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
       { ...product('pret-avocado-hass'), suggested: 2, onHand: null, daily: 22, last: [2, 2, 3, 2] },
       { ...product('pret-wiltshire-ham-750g'), suggested: 1, onHand: 3, daily: 0.8, last: [1, 0, 1, 0], startsRemoved: true, recentRemovals: { removed: 2, of: 4 } },
       { ...product('pret-alt-milk-oat'), suggested: 0, startQuantity: 1, onHand: 4, daily: 1.4, last: [0, 1, 0, 0], addedByYou: true, lastChangedBy: 'Sam Okafor' },
-    ], { dateEstimated: false }),
-    order('sup-bfl-ambient', [
       { ...product('pret-coca-cola-330ml'), suggested: 2, onHand: 30, daily: 16, last: [2, 2, 2, 1] },
       { ...product('pret-crisps-salt'), suggested: 2, onHand: 20, daily: 12, last: [2, 1, 2, 2] },
       { ...product('pret-croissant-plain'), suggested: 2, onHand: 40, daily: 30, last: [2, 2, 2, 2], incoming: [{ inDays: 1, quantity: 36, orderedDaysAgo: 2 }] },
       { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 5, daily: 1.6, last: [1, 1, 1, 1] },
-      { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1], forMinimum: true },
-    ]),
+      { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1] },
+    ], { dateEstimated: false }),
     ...(isMultiCurrencyDemo
       ? [order('sup-secondcup-central', [
           { ...product('espresso'), suggested: 6, onHand: 4, daily: 1.2, last: [6, 5, 6, 6] },
@@ -414,6 +385,7 @@ export function lineFromProduct(item: CatalogueProduct, today: string, now: Date
     packSize: item.packSize,
     stockUnit: item.stockUnit,
     unitPrice: item.unitPrice,
+    frozen: item.frozen,
     suggested: 0,
     onHand: null,
     stockWeak: false,

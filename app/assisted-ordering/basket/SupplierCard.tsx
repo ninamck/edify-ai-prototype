@@ -1,17 +1,25 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Clock, Plus, TriangleAlert } from 'lucide-react';
+import { Clock, Plus, Snowflake, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button } from './ui';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
-import { deliveryNote } from './logic';
+import { deliveryNote, freshPastCutOff } from './logic';
 import { ProductSearch } from './ProductSearch';
 import type { ActiveOrder, BasketState } from './useBasket';
+import type { CatalogueProduct } from './types';
 import BasketLineRow from './BasketLineRow';
 
 export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
   if (!order.cutOffAt) return null;
+  if (order.addOnFor) {
+    return (
+      <span className={s.cardMetaItem}>
+        <Snowflake size={13} aria-hidden /> Frozen only · cut-off was {formatCutOffLabel(order.cutOffAt, now)}
+      </span>
+    );
+  }
   const urgency = cutOffUrgency(order.cutOffAt, now);
   const closes = closesIn(order.cutOffAt, now);
   const label = `${formatCutOffLabel(order.cutOffAt, now)}${closes ? ` · closes in ${closes}` : ''}`;
@@ -29,7 +37,8 @@ export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
 }
 
 export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Date; action?: ReactNode }) {
-  const urgency = order.cutOffAt ? cutOffUrgency(order.cutOffAt, now) : 'normal';
+  const urgency = order.cutOffAt && !order.addOnFor ? cutOffUrgency(order.cutOffAt, now) : 'normal';
+  const fresh = freshPastCutOff(order, now);
   const moved = deliveryNote(order);
   return (
     <div className={s.cardHeader}>
@@ -47,7 +56,12 @@ export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Da
           )}
           {order.builtByYou && <span>· Built by you</span>}
         </div>
-        {urgency === 'passed' && <div className={s.cardNote}>Pick a later delivery date at checkout.</div>}
+        {urgency === 'passed' && fresh.length > 0 && (
+          <div className={s.cardNote}>Fresh lines closed at the cut-off. Pick a later delivery date at checkout. Frozen lines can still go.</div>
+        )}
+        {order.addOnFor && (
+          <div className={s.cardNoteQuiet}>These join the order Edify sent at the cut-off.</div>
+        )}
         {moved && <div className={s.cardNoteQuiet}>{moved}</div>}
       </div>
       <div className={s.cardSide}>
@@ -88,10 +102,44 @@ export function MovMeter({ order }: { order: ActiveOrder }) {
   );
 }
 
+function FrozenAddOn({ order, basket, closedOn }: { order: ActiveOrder; basket: BasketState; closedOn: string }) {
+  const [adding, setAdding] = useState(false);
+  const { fixtures } = basket;
+  const frozen = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId && p.frozen);
+  if (frozen.length === 0) return null;
+  const addOn = basket.visibleOrders.find((o) => o.addOnFor === closedOn && o.supplierId === order.supplierId);
+  const day = formatShortDate(closedOn);
+  return (
+    <div className={s.cardSearch}>
+      <div className={s.cardNoteQuiet} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <span>Frozen lines can still go on {day}&apos;s delivery.</span>
+        <Button size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+          <Snowflake size={14} aria-hidden /> Add frozen to {day}
+        </Button>
+      </div>
+      {adding && (
+        <ProductSearch
+          title={`Add frozen to ${day}`}
+          placeholder={`Search ${order.supplierName}'s frozen products`}
+          products={frozen}
+          suppliers={fixtures.suppliers}
+          inBasket={(productId) => !!addOn?.activeLines.some((l) => l.productId === productId)}
+          onAdd={(item) => basket.addFrozenAddOn(item, closedOn)}
+          onClose={() => setAdding(false)}
+          showAllWhenEmpty
+          autoFocus
+        />
+      )}
+    </div>
+  );
+}
+
 export default function SupplierCard({ order, basket, now }: { order: ActiveOrder; basket: BasketState; now: Date }) {
   const [adding, setAdding] = useState(false);
   const { fixtures } = basket;
-  const products = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId);
+  const products = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId && (!order.addOnFor || p.frozen));
+  const addOnFor = order.addOnFor;
+  const onAdd = addOnFor ? (item: CatalogueProduct) => basket.addFrozenAddOn(item, addOnFor) : basket.addProduct;
 
   return (
     <section className={s.card} aria-label={order.supplierName}>
@@ -105,6 +153,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
         )}
       />
       <MovMeter order={order} />
+      {order.movedFrom && !order.addOnFor && <FrozenAddOn order={order} basket={basket} closedOn={order.movedFrom} />}
 
       {adding && (
         <div className={s.cardSearch}>
@@ -114,7 +163,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
             products={products}
             suppliers={fixtures.suppliers}
             inBasket={basket.inBasket}
-            onAdd={basket.addProduct}
+            onAdd={onAdd}
             onClose={() => setAdding(false)}
             showAllWhenEmpty
             autoFocus

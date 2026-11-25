@@ -7,7 +7,7 @@ import {
 import { personFor } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
-import { formatTime, toBase } from './format';
+import { formatShortDate, formatTime, toBase } from './format';
 import { needsReason, orderFigure } from './logic';
 import type { BasketLine, BasketOrder, CatalogueProduct } from './types';
 
@@ -187,6 +187,39 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     [visibleOrders],
   );
 
+  /** Frozen lines for a delivery whose cut-off has passed go on their own add-on order. */
+  const addFrozenAddOn = useCallback((item: CatalogueProduct, deliveryDate: string) => {
+    const supplier = fixtures.suppliers.find((s) => s.id === item.supplierId);
+    if (!supplier) return;
+    const line = { ...lineFromProduct(item, fixtures.today, now), id: `line-added-addon-${item.productId}` };
+    setOverrides((prev) => ({ ...prev, [line.id]: 1 }));
+    setRemoved((prev) => {
+      const next = new Set(prev);
+      next.delete(line.id);
+      return next;
+    });
+    const id = `ord-addon-${supplier.id}-${deliveryDate}`;
+    setBuiltOrders((prev) => {
+      const current = prev.find((o) => o.id === id);
+      if (current) {
+        if (current.lines.some((l) => l.id === line.id)) return prev;
+        return prev.map((o) => (o.id === id ? { ...o, lines: [...o.lines, line] } : o));
+      }
+      return [...prev, {
+        id,
+        supplierId: supplier.id,
+        supplierName: `${supplier.name} frozen add-on`,
+        currency: supplier.currency,
+        minimum: 0,
+        deliveryDate,
+        cutOffAt: cutOffFor(supplier, deliveryDate),
+        addOnFor: deliveryDate,
+        lines: [line],
+      }];
+    });
+    showToast(`${item.name} added to ${supplier.name}'s ${formatShortDate(deliveryDate)} delivery`);
+  }, [fixtures, now, showToast]);
+
   const addProduct = useCallback((item: CatalogueProduct) => {
     const line = lineFromProduct(item, fixtures.today, now);
     setOverrides((prev) => ({ ...prev, [line.id]: 1 }));
@@ -346,6 +379,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     setLineReasons,
     inBasket,
     addProduct,
+    addFrozenAddOn,
     clearBasket,
     setDeliveryDate,
     setNote,

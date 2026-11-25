@@ -48,6 +48,8 @@ export type BasketLine = {
   stockUnit: string;
   /** Per order unit, in the supplier's currency. */
   unitPrice: number;
+  /** Frozen lines can still go on a delivery after its cut-off; fresh lines can't. */
+  frozen?: boolean;
   /** Edify's suggestion, in order units. Zero for lines the user added. */
   suggested: number;
   /** Stock units on hand. Null when nobody knows. */
@@ -103,6 +105,8 @@ export type BasketOrder = {
   builtByYou?: boolean;
   /** Orders over the site's limit wait for an approver. */
   needsApproval?: boolean;
+  /** Frozen lines added to a delivery whose cut-off has passed. */
+  addOnFor?: string;
   lines: BasketLine[];
 };
 
@@ -123,6 +127,7 @@ export type CatalogueProduct = {
   packSize: number;
   stockUnit: string;
   unitPrice: number;
+  frozen?: boolean;
 };
 
 export type SupplierSummary = {

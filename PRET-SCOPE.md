@@ -106,7 +106,7 @@ Notes:
 As Pret King's Cross, open **Ordering** (`/assisted-ordering`).
 
 1. At the top: orders due today and when each closes, and a line saying when the order was worked out, from stock at what time, and which forecast it's based on.
-2. Each supplier card shows how long until it closes ("closes in 2h 10m"). Each line shows the pack ("Tray of 8 loaves · £x") in whole packs.
+2. BFL is one order with Pret's 14:00 cut-off, two days before delivery (ORD-016). Before 14:00 the card counts down ("closes in 2h 10m"). After 14:00 the order moves to the next delivery, and the card offers **Add frozen to** the delivery that just closed, because frozen lines can still go on after cut-off and fresh lines can't (ORD-006). Each line shows the pack ("Tray of 8 loaves · £x") in whole packs.
 3. Expand Bread - Fosters Bloomer. **How we got to N** reads like a sum: need until the next delivery, minus on hand, minus coming, plus safety stock, rounded up to whole packs. **Used, last 3 Wednesdays** shows the three figures and "about N a day". For lines the shop makes, a line says what tomorrow's production uses.
 
 Decisions on the walk:
@@ -158,6 +158,8 @@ Notes:
 | What size of change should need a reason? | Natalia | Working group |
 | Which lines does a Spoke order direct beyond drinks? | Natalia (Nina to ask, from the 10 Nov call) | Working group |
 | What safety stock rule does Pret use today? | Natalia | Working group |
+| Does BFL deliver chilled, ambient and frozen to a shop as one drop with one cut-off, or as separate drops? The prototype assumes one | Natalia | Working group |
+| How late after cut-off can a shop add frozen lines? | Natalia | Working group |
 
 ## Segment 3: Counting and units
 

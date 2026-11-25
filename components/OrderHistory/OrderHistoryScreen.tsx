@@ -31,18 +31,18 @@ interface Order {
 }
 
 const MOCK_ORDERS: Order[] = [
-  { id: '1',  poNumber: 'PRT-048191', supplier: 'BFL ambient and frozen',    dateOrdered: '7 Apr 2026',  deliveryDate: '9 Apr 2026',  items: 4,  total: 842.00,  status: 'Sent' },
-  { id: '2',  poNumber: 'PRT-048190', supplier: 'BFL chilled',               dateOrdered: '6 Apr 2026',  deliveryDate: '8 Apr 2026',  items: 6,  total: 1230.50, status: 'Confirmed' },
-  { id: '3',  poNumber: 'PRT-048189', supplier: 'BFL chilled',               dateOrdered: '5 Apr 2026',  deliveryDate: '7 Apr 2026',  items: 9,  total: 576.20,  status: 'Delivered' },
-  { id: '4',  poNumber: 'PRT-048188', supplier: 'BFL chilled',               dateOrdered: '4 Apr 2026',  deliveryDate: '6 Apr 2026',  items: 12, total: 2104.80, status: 'Partial' },
-  { id: '5',  poNumber: 'PRT-048187', supplier: 'BFL ambient and frozen',    dateOrdered: '3 Apr 2026',  deliveryDate: '5 Apr 2026',  items: 3,  total: 390.00,  status: 'Delivered' },
-  { id: '6',  poNumber: 'PRT-048186', supplier: 'BFL ambient and frozen',    dateOrdered: '2 Apr 2026',  deliveryDate: '4 Apr 2026',  items: 5,  total: 678.40,  status: 'Delivered' },
-  { id: '7',  poNumber: 'PRT-048185', supplier: 'BFL chilled',               dateOrdered: '1 Apr 2026',  deliveryDate: '3 Apr 2026',  items: 7,  total: 1445.90, status: 'Delivered' },
-  { id: '8',  poNumber: 'PRT-048184', supplier: 'BFL chilled',               dateOrdered: '31 Mar 2026', deliveryDate: '2 Apr 2026',  items: 8,  total: 920.00,  status: 'Cancelled' },
-  { id: '9',  poNumber: 'PRT-048183', supplier: 'BFL chilled',               dateOrdered: '29 Mar 2026', deliveryDate: '31 Mar 2026', items: 11, total: 1388.60, status: 'Delivered' },
-  { id: '10', poNumber: 'PRT-048182', supplier: 'BFL ambient and frozen',    dateOrdered: '27 Mar 2026', deliveryDate: '29 Mar 2026', items: 4,  total: 512.30,  status: 'Delivered' },
-  { id: '11', poNumber: 'PRT-048181', supplier: 'BFL ambient and frozen',    dateOrdered: '25 Mar 2026', deliveryDate: '27 Mar 2026', items: 2,  total: 210.00,  status: 'Cancelled' },
-  { id: '12', poNumber: 'PRT-048180', supplier: 'BFL chilled',               dateOrdered: '24 Mar 2026', deliveryDate: '26 Mar 2026', items: 6,  total: 1190.75, status: 'Delivered' },
+  { id: '1',  poNumber: 'PRT-048191', supplier: 'BFL',                       dateOrdered: '7 Apr 2026',  deliveryDate: '9 Apr 2026',  items: 4,  total: 842.00,  status: 'Sent' },
+  { id: '2',  poNumber: 'PRT-048190', supplier: 'BFL',                       dateOrdered: '6 Apr 2026',  deliveryDate: '8 Apr 2026',  items: 6,  total: 1230.50, status: 'Confirmed' },
+  { id: '3',  poNumber: 'PRT-048189', supplier: 'BFL',                       dateOrdered: '5 Apr 2026',  deliveryDate: '7 Apr 2026',  items: 9,  total: 576.20,  status: 'Delivered' },
+  { id: '4',  poNumber: 'PRT-048188', supplier: 'BFL',                       dateOrdered: '4 Apr 2026',  deliveryDate: '6 Apr 2026',  items: 12, total: 2104.80, status: 'Partial' },
+  { id: '5',  poNumber: 'PRT-048187', supplier: 'BFL',                       dateOrdered: '3 Apr 2026',  deliveryDate: '5 Apr 2026',  items: 3,  total: 390.00,  status: 'Delivered' },
+  { id: '6',  poNumber: 'PRT-048186', supplier: 'BFL',                       dateOrdered: '2 Apr 2026',  deliveryDate: '4 Apr 2026',  items: 5,  total: 678.40,  status: 'Delivered' },
+  { id: '7',  poNumber: 'PRT-048185', supplier: 'BFL',                       dateOrdered: '1 Apr 2026',  deliveryDate: '3 Apr 2026',  items: 7,  total: 1445.90, status: 'Delivered' },
+  { id: '8',  poNumber: 'PRT-048184', supplier: 'BFL',                       dateOrdered: '31 Mar 2026', deliveryDate: '2 Apr 2026',  items: 8,  total: 920.00,  status: 'Cancelled' },
+  { id: '9',  poNumber: 'PRT-048183', supplier: 'BFL',                       dateOrdered: '29 Mar 2026', deliveryDate: '31 Mar 2026', items: 11, total: 1388.60, status: 'Delivered' },
+  { id: '10', poNumber: 'PRT-048182', supplier: 'BFL',                       dateOrdered: '27 Mar 2026', deliveryDate: '29 Mar 2026', items: 4,  total: 512.30,  status: 'Delivered' },
+  { id: '11', poNumber: 'PRT-048181', supplier: 'BFL',                       dateOrdered: '25 Mar 2026', deliveryDate: '27 Mar 2026', items: 2,  total: 210.00,  status: 'Cancelled' },
+  { id: '12', poNumber: 'PRT-048180', supplier: 'BFL',                       dateOrdered: '24 Mar 2026', deliveryDate: '26 Mar 2026', items: 6,  total: 1190.75, status: 'Delivered' },
 ];
 
 const STATUS_BADGE_VARIANT: Record<OrderStatus, 'info' | 'success' | 'warning' | 'error' | 'default'> = {
