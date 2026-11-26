@@ -280,6 +280,10 @@ function suppliersFor(): SupplierSummary[] {
   return suppliers;
 }
 
+export function bflSupplier(): SupplierSummary {
+  return suppliersFor()[0];
+}
+
 const COUNT_UNIT_PLURAL: Record<string, string> = { each: 'units' };
 const PACK_PLURAL: Record<string, string> = { box: 'boxes' };
 
