@@ -25,21 +25,31 @@ function dayLabel(date: string, today: string): string {
 
 const tenth = (n: number) => trimNumber(Math.round(n * 10) / 10);
 
-/** What covers each day's use: stock first, then this order. Stock units. */
-type DayCover = { day: UseDay; stock: number; order: number; short: number; later: boolean };
+/** What covers each day's use: stock on hand first, then deliveries already ordered, then this order. Stock units. */
+type DayCover = { day: UseDay; stock: number; arriving: number; order: number; short: number; later: boolean };
 
 function coverDays(line: BasketLine, deliveryDate: string | null, quantity: number): DayCover[] {
-  let stock = line.onHand ?? line.workings?.onHand ?? 0;
+  let stock = Math.max(0, line.onHand ?? line.workings?.onHand ?? 0);
+  let arriving = 0;
   let order = 0;
   const until = line.workings?.needUntil;
   return line.forecast.map((day) => {
-    stock += line.incoming.filter((d) => d.date === day.date).reduce((sum, d) => sum + d.quantity, 0);
+    arriving += line.incoming.filter((d) => d.date === day.date).reduce((sum, d) => sum + d.quantity, 0);
     if (day.date === deliveryDate) order += quantity * line.packSize;
-    const fromStock = Math.min(Math.max(stock, 0), day.quantity);
+    const fromStock = Math.min(stock, day.quantity);
     stock -= fromStock;
-    const fromOrder = Math.min(order, day.quantity - fromStock);
+    const fromArriving = Math.min(arriving, day.quantity - fromStock);
+    arriving -= fromArriving;
+    const fromOrder = Math.min(order, day.quantity - fromStock - fromArriving);
     order -= fromOrder;
-    return { day, stock: fromStock, order: fromOrder, short: day.quantity - fromStock - fromOrder, later: !!until && day.date >= until };
+    return {
+      day,
+      stock: fromStock,
+      arriving: fromArriving,
+      order: fromOrder,
+      short: day.quantity - fromStock - fromArriving - fromOrder,
+      later: !!until && day.date >= until,
+    };
   });
 }
 
@@ -50,6 +60,7 @@ function CoverBar({ cover, direction }: { cover: DayCover; direction: 'up' | 'ac
     ? [{ key: 'later', value: cover.day.quantity, className: s.coverLater }]
     : [
         { key: 'stock', value: cover.stock, className: s.coverStock },
+        { key: 'arriving', value: cover.arriving, className: s.coverArriving },
         { key: 'order', value: cover.order, className: s.coverOrder },
         { key: 'short', value: cover.short > SHORT_EPSILON ? cover.short : 0, className: s.coverShort },
       ];
@@ -85,13 +96,22 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
   const plan = line.production;
 
   const legend = [
-    current.some((d) => d.stock > 0) && { key: 'stock', label: line.incoming.length ? 'On hand and arriving' : 'On hand', className: s.coverStock },
+    current.some((d) => d.stock > 0) && { key: 'stock', label: 'On hand', className: s.coverStock },
+    current.some((d) => d.arriving > 0) && { key: 'arriving', label: 'Already ordered', className: s.coverArriving },
     current.some((d) => d.order > 0) && { key: 'order', label: 'This order', className: s.coverOrder },
     firstShort && { key: 'short', label: 'Short', className: s.coverShort },
   ].filter((x): x is { key: string; label: string; className: string } => !!x);
 
   const markers = (date: string) => (
     <>
+      {line.incoming
+        .filter((d) => d.date === date)
+        .map((d) => (
+          <span key={`in-${d.orderedOn}`} className={s.coverArrival}>
+            <span className={cx(s.coverMarker, s.coverMarkerArriving)}>+{tenth(d.quantity)} arriving</span>
+            <span className={s.barSub}>{weekdayShort(d.orderedOn)}&apos;s order</span>
+          </span>
+        ))}
       {date === firstShort && <span className={cx(s.coverMarker, s.coverMarkerBad)}>Runs out</span>}
       {date === deliveryDate && <span className={cx(s.coverMarker, s.coverMarkerOrder)}>This order</span>}
       {date === until && <span className={s.coverMarker}>Next order</span>}
@@ -203,7 +223,7 @@ function Workings({ line, quantity }: { line: BasketLine; quantity: number }) {
         {w.coming > 0 && (
           <>
             {sign('−', 'minus')}
-            <SumChip value={f(w.coming)} label="coming" swatch={s.coverStock} />
+            <SumChip value={f(w.coming)} label="already ordered" swatch={s.coverArriving} />
           </>
         )}
         {sign('+', 'plus')}
@@ -258,7 +278,7 @@ function OnHandDetail({ line, deliveryDate, today, onCount }: { line: BasketLine
           )}
         </p>
       )}
-      {line.incoming.map((d) => (
+      {line.forecast.length === 0 && line.incoming.map((d) => (
         <p key={`in-${d.date}`} className={s.whyP}>
           <span className={s.keyFact}>+ {stockFigure(d.quantity, line)} arriving {weekdayShort(d.date)}</span>{' '}
           · from {weekdayShort(d.orderedOn)}&apos;s order
