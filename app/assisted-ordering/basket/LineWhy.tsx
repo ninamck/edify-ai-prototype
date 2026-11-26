@@ -27,72 +27,120 @@ function differsFromUsual(day: UseDay): boolean {
   return day.usual > 0 && Math.abs(day.quantity - day.usual) / day.usual >= 0.1;
 }
 
-function barClass(day: UseDay, today: string): string {
-  if (day.date === today) return cx(s.bar, s.barToday);
-  return cx(s.bar, differsFromUsual(day) && s.barChanged);
+const tenth = (n: number) => trimNumber(Math.round(n * 10) / 10);
+
+/** What covers each day's use: stock first, then this order. Stock units. */
+type DayCover = { day: UseDay; stock: number; order: number; short: number; later: boolean };
+
+function coverDays(line: BasketLine, deliveryDate: string | null, quantity: number): DayCover[] {
+  let stock = line.onHand ?? line.workings?.onHand ?? 0;
+  let order = 0;
+  const until = line.workings?.needUntil;
+  return line.forecast.map((day) => {
+    stock += line.incoming.filter((d) => d.date === day.date).reduce((sum, d) => sum + d.quantity, 0);
+    if (day.date === deliveryDate) order += quantity * line.packSize;
+    const fromStock = Math.min(Math.max(stock, 0), day.quantity);
+    stock -= fromStock;
+    const fromOrder = Math.min(order, day.quantity - fromStock);
+    order -= fromOrder;
+    return { day, stock: fromStock, order: fromOrder, short: day.quantity - fromStock - fromOrder, later: !!until && day.date >= until };
+  });
 }
 
-/** "0.6 bags" from stock units. */
-function packFigure(line: BasketLine, single: number): string {
-  return orderFigure(Math.round((single / line.packSize) * 10) / 10, line);
+const SHORT_EPSILON = 0.005;
+
+function CoverBar({ cover, direction }: { cover: DayCover; direction: 'up' | 'across' }) {
+  const parts = cover.later
+    ? [{ key: 'later', value: cover.day.quantity, className: s.coverLater }]
+    : [
+        { key: 'stock', value: cover.stock, className: s.coverStock },
+        { key: 'order', value: cover.order, className: s.coverOrder },
+        { key: 'short', value: cover.short > SHORT_EPSILON ? cover.short : 0, className: s.coverShort },
+      ];
+  return (
+    <>
+      {parts
+        .filter((p) => p.value > 0)
+        .map((p) => (
+          <span key={p.key} className={cx(s.coverPart, p.className, direction === 'across' && s.coverPartAcross)} style={{ flexGrow: p.value }} />
+        ))}
+    </>
+  );
 }
 
-/** "9.6 kg", or nothing when the pack and stock units say the same thing. */
-function stockAside(line: BasketLine, single: number): string | null {
-  return sameUnits(line) ? null : stockFigure(single, line);
-}
-
-function UsualNote({ line, day }: { line: BasketLine; day: UseDay }) {
-  if (!differsFromUsual(day)) return null;
-  return <span className={s.barUsual}>usually {packFigure(line, day.usual)}</span>;
-}
-
-function ForecastDays({ line, today, layout }: { line: BasketLine; today: string; layout: Layout }) {
+function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: BasketLine; deliveryDate: string | null; today: string; layout: Layout; quantity: number }) {
+  const days = coverDays(line, deliveryDate, quantity);
   const busiest = Math.max(...line.forecast.map((d) => d.quantity));
-  const scale = (day: UseDay) => (busiest > 0 ? Math.max(6, (day.quantity / busiest) * 100) : 6);
+  const scale = (day: UseDay) => (busiest > 0 ? Math.max(8, (day.quantity / busiest) * 100) : 8);
+  const until = line.workings?.needUntil;
+  const firstShort = days.find((d) => !d.later && d.short > SHORT_EPSILON)?.day.date;
+  const current = days.filter((d) => !d.later);
 
-  if (layout === 'rows') {
-    return (
-      <ul className={s.dayRows}>
-        {line.forecast.map((day) => {
-          const aside = stockAside(line, day.quantity);
-          return (
-            <li key={day.date} className={s.dayRow}>
-              <span className={s.barLabel}>{dayLabel(day.date, today)}</span>
-              <span aria-hidden className={s.dayRowTrack}>
-                <span className={cx(barClass(day, today), s.barRow)} style={{ width: `${scale(day)}%` }} />
-              </span>
-              <span className={s.dayRowValue}>
-                <span className={s.barValue}>{packFigure(line, day.quantity)}</span>
-                {aside && ` · ${aside}`}
-              </span>
-              {differsFromUsual(day) && (
-                <span className={s.dayRowUsual}><UsualNote line={line} day={day} /></span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
+  const legend = [
+    current.some((d) => d.stock > 0) && { key: 'stock', label: line.incoming.length ? 'On hand and arriving' : 'On hand', className: s.coverStock },
+    current.some((d) => d.order > 0) && { key: 'order', label: 'This order', className: s.coverOrder },
+    firstShort && { key: 'short', label: 'Short', className: s.coverShort },
+    days.some((d) => d.later) && { key: 'later', label: 'Next order covers', className: s.coverLater },
+  ].filter((x): x is { key: string; label: string; className: string } => !!x);
+
+  const markers = (date: string) => (
+    <>
+      {date === firstShort && <span className={cx(s.coverMarker, s.coverMarkerBad)}>Runs out</span>}
+      {date === deliveryDate && <span className={cx(s.coverMarker, s.coverMarkerOrder)}>This order</span>}
+      {date === until && <span className={s.coverMarker}>Next order</span>}
+    </>
+  );
+  const usual = (day: UseDay) => differsFromUsual(day) && <span className={s.barSub}>usually {tenth(day.usual)}</span>;
 
   return (
-    <ul className={s.bars}>
-      {line.forecast.map((day) => {
-        const aside = stockAside(line, day.quantity);
-        return (
-          <li key={day.date} className={s.barCol}>
-            <span aria-hidden className={s.barArea}>
-              <span className={barClass(day, today)} style={{ height: `${scale(day)}%` }} />
-            </span>
-            <span className={s.barLabel}>{dayLabel(day.date, today)}</span>
-            <span className={s.barValue}>{packFigure(line, day.quantity)}</span>
-            {aside && <span className={s.barSub}>{aside}</span>}
-            <UsualNote line={line} day={day} />
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <div className={s.coverHead}>
+        <span>Expected use each day, in {line.stockUnit}</span>
+        <ul className={s.coverLegend}>
+          {legend.map((item) => (
+            <li key={item.key}>
+              <span aria-hidden className={cx(s.coverSwatch, item.className)} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {layout === 'rows' ? (
+        <ul className={s.dayRows}>
+          {days.map((cover) => (
+            <li key={cover.day.date} className={s.dayRow}>
+              <span className={s.barLabel}>{dayLabel(cover.day.date, today)}</span>
+              <span aria-hidden className={s.dayRowTrack}>
+                <span className={s.coverRow} style={{ width: `${scale(cover.day)}%` }}>
+                  <CoverBar cover={cover} direction="across" />
+                </span>
+              </span>
+              <span className={cx(s.dayRowValue, s.barValue)}>{tenth(cover.day.quantity)}</span>
+              <span className={s.dayRowMarkers}>
+                {markers(cover.day.date)}
+                {usual(cover.day)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className={s.bars}>
+          {days.map((cover) => (
+            <li key={cover.day.date} className={s.barCol}>
+              <span aria-hidden className={s.barArea}>
+                <span className={s.coverCol} style={{ height: `${scale(cover.day)}%` }}>
+                  <CoverBar cover={cover} direction="up" />
+                </span>
+              </span>
+              <span className={s.barLabel}>{dayLabel(cover.day.date, today)}</span>
+              <span className={s.barValue}>{tenth(cover.day.quantity)}</span>
+              {usual(cover.day)}
+              {markers(cover.day.date)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -115,24 +163,51 @@ function UsedRows({ line, across }: { line: BasketLine; across: boolean }) {
   );
 }
 
+function SumChip({ value, label, swatch, result }: { value: string; label: string; swatch?: string; result?: boolean }) {
+  return (
+    <span className={cx(s.sumChip, result && s.sumChipResult)}>
+      <span className={s.sumValue}>
+        {swatch && <span aria-hidden className={cx(s.coverSwatch, swatch)} />}
+        {value}
+      </span>
+      <span className={s.sumLabel}>{label}</span>
+    </span>
+  );
+}
+
 function Workings({ line, quantity }: { line: BasketLine; quantity: number }) {
   const w = line.workings;
   if (!w) return null;
   const f = (n: number) => stockFigure(n, line);
   const packs = line.rule ? line.rule.from : w.packs;
+  const sign = (text: string, spoken: string) => (
+    <span className={s.sumSign}>
+      <span aria-hidden>{text}</span>
+      <span className={s.srOnly}>{spoken}</span>
+    </span>
+  );
   return (
     <>
-      <p className={s.whyP}>
-        Need until {weekdayLong(w.needUntil)}&apos;s delivery <span className={s.keyFact}>{f(w.need)}</span>, minus{' '}
-        {trimNumber(w.onHand)} on hand{w.onHandGuessed ? ' (a guess, no recent count)' : ''}
-        {w.coming > 0 ? `, minus ${trimNumber(w.coming)} already coming` : ''}, plus {trimNumber(w.safety)} safety stock.{' '}
-        That&apos;s {f(w.units)},{' '}
-        {w.units === 0
-          ? 'so nothing to order.'
-          : sameUnits(line)
-            ? `so ${orderFigure(packs, line)}.`
-            : `rounded up to ${orderFigure(packs, line)} of ${trimNumber(line.packSize)}.`}
-      </p>
+      <div className={s.sum}>
+        <SumChip value={f(w.need)} label={`use until ${weekdayLong(w.needUntil)}'s delivery`} />
+        {sign('−', 'minus')}
+        <SumChip value={f(w.onHand)} label={w.onHandGuessed ? 'on hand, a guess' : 'on hand'} swatch={s.coverStock} />
+        {w.coming > 0 && (
+          <>
+            {sign('−', 'minus')}
+            <SumChip value={f(w.coming)} label="already coming" swatch={s.coverStock} />
+          </>
+        )}
+        {sign('+', 'plus')}
+        <SumChip value={f(w.safety)} label="safety stock" />
+        {sign('=', 'equals')}
+        <SumChip
+          value={w.units === 0 ? 'Nothing' : orderFigure(packs, line)}
+          label={w.units === 0 ? 'to order' : sameUnits(line) ? 'to order' : `${f(w.units)}, rounded up to full ${line.orderUnitPlural}`}
+          swatch={w.units === 0 ? undefined : s.coverOrder}
+          result
+        />
+      </div>
       {line.rule && (
         <p className={s.whyP}>
           Your rule &ldquo;{line.rule.name}&rdquo; adds {orderFigure(line.rule.to - line.rule.from, line)}: {orderFigure(line.rule.to, line)}.
@@ -152,9 +227,8 @@ function ProductionNote({ line }: { line: BasketLine }) {
   const inRecipe = recipeFigure(line.production.quantity, line);
   return (
     <p className={s.whyP}>
-      {line.production.where} {line.production.where.endsWith('plan') ? 'uses' : 'use'}{' '}
-      <span className={s.keyFact}>{stockFigure(line.production.quantity, line)}</span>
-      {inRecipe ? ` (${inRecipe})` : ''}. It&apos;s in the need above.
+      Includes {stockFigure(line.production.quantity, line)}
+      {inRecipe ? ` (${inRecipe})` : ''} for {line.production.where.charAt(0).toLowerCase() + line.production.where.slice(1)}.
     </p>
   );
 }
@@ -205,7 +279,7 @@ function OnHandDetail({ line, deliveryDate, today, onCount }: { line: BasketLine
           <Link href="/receive" className={s.actionLink}>Chase it</Link>
         </p>
       ))}
-      {runsOut && deliveryDate && (
+      {runsOut && deliveryDate && line.forecast.length === 0 && (
         <p className={cx(s.whyP, s.keyText)}>
           Runs out {runsOut === today ? 'today' : weekdayShort(runsOut)} at the forecast rate, before this order arrives {weekdayShort(deliveryDate)}.
         </p>
@@ -238,15 +312,13 @@ function EachDayWhy({
   const alone = layout === 'columns' && stock !== ordered;
   return (
     <div className={s.eachDay}>
-      {line.workings && (
-        <WhyBox title={`How we got to ${orderFigure(line.suggested, line)}`}>
+      {(line.workings || line.forecast.length > 0) && (
+        <WhyBox title={line.workings ? `How we got to ${orderFigure(line.suggested, line)}` : 'Expected use each day'}>
+          {line.forecast.length > 0 && (
+            <CoverChart line={line} deliveryDate={deliveryDate} today={today} layout={layout} quantity={quantity} />
+          )}
           <Workings line={line} quantity={quantity} />
           <ProductionNote line={line} />
-        </WhyBox>
-      )}
-      {line.forecast.length > 0 && (
-        <WhyBox title="Expected use each day">
-          <ForecastDays line={line} today={today} layout={layout} />
         </WhyBox>
       )}
       <div className={cx(s.whyPair, layout === 'columns' && !alone && s.whyPairTwo)}>
@@ -313,7 +385,7 @@ export default function LineWhy({
           </div>
           <div className={s.glanceBox}>
             <div className={s.glanceLabel}>Need</div>
-            <div className={s.glanceValue}>{line.forecast.length ? stockFigure(needOverWindow(line), line) : 'Not known'}</div>
+            <div className={s.glanceValue}>{line.workings ? stockFigure(line.workings.need, line) : line.forecast.length ? stockFigure(needOverWindow(line), line) : 'Not known'}</div>
           </div>
           <div className={s.glanceBox}>
             <div className={s.glanceLabel}>Used, last 3 {weekdayShort(today)}</div>
