@@ -13,6 +13,8 @@ export type Delivery = {
   date: string;
   quantity: number;
   orderedOn: string;
+  /** Part of Edify's everyday ordering, so it doesn't need calling out on the row. */
+  routine?: boolean;
 };
 
 export type PastOrder = {
@@ -86,6 +88,8 @@ export type BasketLine = {
   counted?: { at: string; by: string };
   /** A late delivery that has now arrived. */
   arrived?: { quantity: number; at: string };
+  /** The shop took this off an order Edify placed, so that delivery brings none. */
+  leftOff?: { orderedOn: string; date: string };
 };
 
 export type BasketOrder = {

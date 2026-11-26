@@ -4,7 +4,7 @@ import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
 import { pretProduct } from '@/components/Pret/pretUnits';
 import { addDays, formatTime, isoDate, parseIsoDate } from './format';
 import type {
-  BasketFixtures, BasketLine, BasketOrder, CatalogueProduct, DemandChange, ForecastTile, SupplierSummary,
+  BasketFixtures, BasketLine, BasketOrder, CatalogueProduct, Delivery, DemandChange, ForecastTile, SupplierSummary,
 } from './types';
 
 export type BasketSite = { id: string; name: string; spoke: boolean };
@@ -70,7 +70,7 @@ function lastFour(today: string, quantities: number[]) {
   return quantities.map((quantity, index) => ({ date: addDays(today, -7 * (quantities.length - index)), quantity }));
 }
 
-type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' | 'overdue' | 'stockAsOf' | 'stockSource' | 'stockWeak' | 'lastUse' | 'dailyAverage'> & {
+type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' | 'overdue' | 'stockAsOf' | 'stockSource' | 'stockWeak' | 'lastUse' | 'dailyAverage' | 'leftOff'> & {
   daily: number;
   last: number[];
   incoming?: { inDays: number; quantity: number; orderedDaysAgo: number }[];
@@ -79,6 +79,8 @@ type LineSpec = Omit<BasketLine, 'id' | 'forecast' | 'lastOrders' | 'incoming' |
   stockSource?: 'live' | 'stocktake';
   stockDaysOld?: number;
   startQuantity?: number;
+  /** The shop took it off the last order Edify placed. */
+  leftOff?: boolean;
 };
 
 export type FixtureLine = BasketLine & { startQuantity: number };
@@ -113,7 +115,47 @@ type LineCtx = {
   demand: DemandChange | null;
   inputs: BasketInputs;
   spoke: boolean;
+  /** Deliveries after today and before this one. Edify has already ordered them. */
+  pipeline: string[];
+  leadTimeDays: number;
 };
+
+/**
+ * What Edify ordered for the deliveries already on their way: enough to reach
+ * the delivery after each, plus safety stock. Worked out from the stock it
+ * planned on, so a late delivery leaves a real gap.
+ */
+function alreadyOrdered(
+  line: Pick<BasketLine, 'forecast'>, onHand: number, late: number, daily: number, known: Delivery[], ctx: LineCtx, skip?: string,
+): Delivery[] {
+  const deliveries = known.filter((d) => !ctx.pipeline.includes(d.date));
+  const safety = Math.max(1, Math.round(daily * 0.5));
+  let stock = onHand + late;
+  let unseen = late;
+  for (const day of line.forecast) {
+    if (day.date >= ctx.deliveryDate) break;
+    const index = ctx.pipeline.indexOf(day.date);
+    const given = known.find((d) => d.date === day.date);
+    if (given) {
+      deliveries.push(given);
+      stock += given.quantity;
+    } else if (index >= 0 && day.date !== skip) {
+      const next = ctx.pipeline[index + 1] ?? ctx.deliveryDate;
+      const need = line.forecast.filter((d) => d.date >= day.date && d.date < next).reduce((sum, d) => sum + d.quantity, 0);
+      const quantity = Math.ceil(Math.max(0, need - stock + safety));
+      if (quantity > 0) {
+        deliveries.push({ date: day.date, quantity, orderedOn: addDays(day.date, -ctx.leadTimeDays), routine: true });
+        stock += quantity;
+      }
+    }
+    if (index >= 0) {
+      stock = Math.max(0, stock - unseen);
+      unseen = 0;
+    }
+    stock = Math.max(0, stock - day.quantity);
+  }
+  return deliveries.sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /**
  * Edify's suggestion: what the shop will use until the delivery after this
@@ -133,7 +175,7 @@ function workOut(line: Pick<BasketLine, 'packSize' | 'forecast' | 'incoming' | '
 }
 
 function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
-  const { daily, last, incoming = [], overdue = [], stockDaysOld = 0, startQuantity, ...rest } = spec;
+  const { daily, last, incoming = [], overdue = [], stockDaysOld = 0, startQuantity, leftOff, ...rest } = spec;
   const stockAsOf = new Date(ctx.now);
   if (stockDaysOld > 0) stockAsOf.setDate(stockAsOf.getDate() - stockDaysOld);
   else stockAsOf.setMinutes(stockAsOf.getMinutes() - 12);
@@ -175,7 +217,14 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
     recipePerCount: item?.recipePerCount,
     counted: counted ? { at: counted.at, by: counted.by } : undefined,
     arrived: arrivedAt ? { quantity: lateQuantity, at: arrivedAt } : undefined,
+    leftOff: leftOff && ctx.pipeline.length ? { orderedOn: addDays(ctx.pipeline[0], -ctx.leadTimeDays), date: ctx.pipeline[0] } : undefined,
   };
+  base.incoming = alreadyOrdered(
+    base,
+    (spec.onHand ?? Math.round(daily * 1.5)) + (arrivedAt ? lateQuantity : 0),
+    arrivedAt ? 0 : lateQuantity,
+    daily, base.incoming, ctx, leftOff ? ctx.pipeline[0] : undefined,
+  );
 
   const fixed = spec.forMinimum || spec.addedByYou;
   const workings = fixed ? undefined : workOut(base, daily, ctx);
@@ -279,9 +328,13 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
     const delivery = pickDelivery(supplier, today, now);
     const nextDelivery =
       deliveryOptions(supplier, today, 10).find((o) => o.date > delivery.deliveryDate)?.date ?? addDays(delivery.deliveryDate, 1);
+    const pipeline: string[] = [];
+    for (let date = addDays(today, 1); date < delivery.deliveryDate; date = addDays(date, 1)) {
+      if (deliversOn(supplier, date)) pipeline.push(date);
+    }
     const ctx: LineCtx = {
       today, now, coverEnd: addDays(delivery.deliveryDate, 5), deliveryDate: delivery.deliveryDate, nextDelivery,
-      demand: demandChange, inputs, spoke: site.spoke,
+      demand: demandChange, inputs, spoke: site.spoke, pipeline, leadTimeDays: supplier.leadTimeDays,
     };
     const lines = specs
       .filter((spec) => !(site.spoke && HUB_ONLY.has(spec.productId)))
@@ -315,7 +368,7 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
       { ...product('pret-coca-cola-330ml'), suggested: 2, onHand: 30, daily: 16, last: [2, 2, 2, 1] },
       { ...product('pret-crisps-salt'), suggested: 2, onHand: 20, daily: 12, last: [2, 1, 2, 2] },
       { ...product('pret-croissant-plain'), suggested: 2, onHand: 40, daily: 30, last: [2, 2, 2, 2], incoming: [{ inDays: 1, quantity: 36, orderedDaysAgo: 2 }] },
-      { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 5, daily: 1.6, last: [1, 1, 1, 1] },
+      { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 3, daily: 1.6, last: [1, 1, 1, 1], leftOff: true },
       { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1] },
     ], { dateEstimated: false }),
     ...(isMultiCurrencyDemo

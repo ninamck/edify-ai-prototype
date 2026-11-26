@@ -264,6 +264,12 @@ function OnHandDetail({ line, deliveryDate, today, onCount }: { line: BasketLine
           <span className={s.keyFact}>+ {stockFigure(line.arrived.quantity, line)} arrived</span> · the late delivery came in, so the suggestion went down.
         </p>
       )}
+      {line.leftOff && (
+        <p className={s.whyP}>
+          <span className={s.keyFact}>None arriving {weekdayShort(line.leftOff.date)}</span> · it was taken off{' '}
+          {weekdayLong(line.leftOff.orderedOn)}&apos;s order.
+        </p>
+      )}
       {line.overdue.map((d) => (
         <p key={`late-${d.date}`} className={s.whyP}>
           <span className={s.keyFact}>{stockFigure(d.quantity, line)} due {weekdayShort(d.date)}, not arrived</span>{' '}
@@ -281,7 +287,7 @@ function OnHandDetail({ line, deliveryDate, today, onCount }: { line: BasketLine
 }
 
 function hasStockToAct(line: BasketLine, deliveryDate: string | null): boolean {
-  return line.incoming.length > 0 || line.overdue.length > 0 || line.stockWeak || line.onHand === null || !!runsOutOn(line, deliveryDate);
+  return line.incoming.length > 0 || line.overdue.length > 0 || !!line.leftOff || line.stockWeak || line.onHand === null || !!runsOutOn(line, deliveryDate);
 }
 
 function EachDayWhy({

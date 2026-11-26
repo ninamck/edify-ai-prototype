@@ -76,8 +76,9 @@ export function lineStatus(line: BasketLine, quantity: number, deliveryDate: str
   const runsOut = runsOutOn(line, deliveryDate);
   if (runsOut) return { kind: 'badge', text: runsOut === today ? 'Runs out today' : `Runs out ${weekdayShort(runsOut)}` };
   if (!stockKnown(line) && !line.addedByYou) return { kind: 'strong', text: 'Stock unknown' };
-  if (line.incoming.length > 0) {
-    const next = line.incoming[0];
+  const notable = line.incoming.filter((d) => !d.routine);
+  if (notable.length > 0) {
+    const next = notable[0];
     return { kind: 'quiet', text: `${stockFigure(next.quantity, line)} arriving ${weekdayShort(next.date)}` };
   }
   return null;
@@ -146,7 +147,7 @@ export function lastUseText(line: BasketLine): string {
 export function aboutADay(line: BasketLine): string | null {
   if (!line.dailyAverage) return null;
   const n = line.dailyAverage < 2 ? trimNumber(line.dailyAverage) : String(Math.round(line.dailyAverage));
-  return `About ${n} ${line.stockUnit} a day`;
+  return `About ${stockFigure(Number(n), line)} a day`;
 }
 
 /** "160 slices" when a loaf is used as 16 slices. */
