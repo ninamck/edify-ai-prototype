@@ -396,6 +396,20 @@
   color: var(--muted);
 }
 .cardFoot:has(> .textLink:only-child) { justify-content: flex-end; }
+.clearedBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 14px 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--navy);
+}
+.clearedTitle { font-size: 14px; font-weight: 700; }
+.clearedText { margin-top: 2px; font-size: 13px; font-weight: 500; }
 
 .cardSide { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .cardTotal { font-size: 16px; font-weight: 700; white-space: nowrap; }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Clock, Plus, Snowflake, TriangleAlert } from 'lucide-react';
+import { Clock, Plus, RotateCcw, Snowflake, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, Dialog } from './ui';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
@@ -134,20 +134,32 @@ function FrozenAddOn({ order, basket, closedOn }: { order: ActiveOrder; basket: 
   );
 }
 
+function ClearedBanner({ order, basket }: { order: ActiveOrder; basket: BasketState }) {
+  const original = basket.fixtures.orders.find((o) => o.id === order.id);
+  if (!original || !basket.cleared.has(order.id)) return null;
+  const count = original.lines.filter((l) => !l.addedByYou).length;
+  const suggestions = count === 1 ? '1 suggestion' : `${count} suggestions`;
+  return (
+    <div className={s.clearedBanner} role="status">
+      <div>
+        <div className={s.clearedTitle}>You cleared Edify&apos;s {suggestions}</div>
+        <div className={s.clearedText}>
+          {order.lines.length === 0
+            ? `Nothing is going to ${order.supplierName} yet. Add what you need, or bring them back.`
+            : `Only what you added is going to ${order.supplierName}.`}
+        </div>
+      </div>
+      <Button size="sm" onClick={() => basket.restoreSuggestions(order)}>
+        <RotateCcw size={14} aria-hidden /> Bring back {suggestions}
+      </Button>
+    </div>
+  );
+}
+
 function SuggestionsControl({ order, basket }: { order: ActiveOrder; basket: BasketState }) {
   const [confirming, setConfirming] = useState(false);
   const fromEdify = basket.fixtures.orders.some((o) => o.id === order.id);
-  if (!fromEdify) return null;
-  if (basket.cleared.has(order.id)) {
-    return (
-      <div className={s.cardFoot}>
-        <span>
-          {order.lines.length === 0 ? "Edify's suggestions are cleared. Add what you need above." : "Edify's suggestions are cleared. What you added stays."}
-        </span>
-        <button type="button" className={s.textLink} onClick={() => basket.restoreSuggestions(order)}>Bring them back</button>
-      </div>
-    );
-  }
+  if (!fromEdify || basket.cleared.has(order.id)) return null;
   return (
     <div className={s.cardFoot}>
       <button type="button" className={s.textLink} onClick={() => setConfirming(true)}>Clear Edify&apos;s suggestions</button>
@@ -194,6 +206,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
         )}
       />
       <MovMeter order={order} />
+      <ClearedBanner order={order} basket={basket} />
       {order.movedFrom && !order.addOnFor && <FrozenAddOn order={order} basket={basket} closedOn={order.movedFrom} />}
 
       {adding && (
