@@ -1,6 +1,6 @@
 # Pret prep: walkthrough guide
 
-This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities (production forecast, suggested order, and counting with sensible units) plus cash management and the tasks and checklists each shop works through. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
+This branch (`prep/pret-scope`) is a private Pret version of the AI prototype covering Natalia's top three priorities (production forecast, suggested order, and counting with sensible units) plus cash management, the tasks and checklists each shop works through, and a kitchen TV. It lives on this machine only. Never push it: the remote pushes to both the ninamck and edify-systems GitHub accounts.
 
 Each segment below is a set of workflows to walk as the person doing the job. The decision and note slots are empty on purpose. They get filled in when Nina walks each segment live, and those notes become the spreadsheet update and the engineering handover (see `PRET-CONSOLIDATE.md`).
 
@@ -590,6 +590,65 @@ Notes:
 | Which tasks must work offline, and for how long? | Natalia, with Dave on the build | Before handover |
 | Which day plan changes can Edify make on its own, and which need a manager to accept? | Natalia, with Nina | Day plan walk |
 
+## Segment 6: Kitchen TV
+
+**What Pret wants:** a 120-inch screen on the kitchen wall that the team can read from across the room without touching it. It tells them what to make right now, how sales are going, which cleaning is due and how the kitchen is keeping up, and it changes with the time of day.
+
+The screen has the same four zones all day: **Make now** on the left, **Sales** top right, **Kitchen** below it and **Cleaning** along the bottom. They never move, so the team learns where to look. What changes is how much room each one gets. An alert band drops in under the header only when something needs the team now: a recall, late work, a new on-demand job or a cleaning duty that's due.
+
+It's for Pret Victoria Hub, which is both a shop and the Hub kitchen for King's Cross. The text is never smaller than 2.8% of the screen height, and every status has an icon and a word as well as a colour.
+
+### Workflow 6.1: Open the screen
+
+1. Open **Production**, then **Productivity**, and press **Open kitchen TV**. It opens `/kitchen-tv` in a new tab. On the TV itself, open `/kitchen-tv` and press **Full screen**.
+2. The screen fills the window at any size and keeps its 16:9 shape.
+3. Press **D** to show the demo controls. They set the clock, jump to each part of the day and make things happen. They aren't part of the product, and they're hidden when you start.
+
+### Workflow 6.2: Walk the day
+
+Use the jump buttons in the demo controls. Each part of the day is set by Victoria Hub's opening hours and its two rushes (breakfast 07:30 to 09:30, lunch 12:00 to 14:00).
+
+1. **Getting ready, 06:00.** Kitchen gets the most room: 3 of 18 batches done, 20 minutes ahead, the P1 and P2 runs as bars, what's on the benches now and when the Hub run to King's Cross leaves. Sales shows today's forecast against last Thursday. Make now shows the first hot batch for 07:00.
+2. **Breakfast rush, 08:15.** Make now takes 60% of the width: the hot shelf top-ups for the next batch, biggest first, with how low each one is. Sales shows pace against forecast and the day by hour. Cleaning shrinks to one line, and anything that isn't food safety waits for the rush to end.
+3. **Clean and prep for lunch, 10:05.** Cleaning becomes the main zone: what's done and by whom, what's due, and the food safety checks marked. The catering order for 24 club sandwiches, which came in at 09:50, sits in Make now with its ready-by time. The fridge temperatures are due, so the alert band shows them.
+4. **Lunch rush, 12:58.** Tuna & sweetcorn sold out at 12:52, so Make now leads with 10 more, ready by 13:07, then the hot shelf for 13:00. Sales and Kitchen compress to their headline numbers.
+5. **Afternoon, 15:10.** Sales gets the most room: pace for the day, how breakfast and lunch went, what sold out and which hot items to stop making because the shelf already covers the rest of the day.
+6. **Closing down, 17:30.** Cleaning comes back as the main zone with the closing checks and a reminder to log today's waste. Sales shows how the day went and tomorrow's forecast. The header says when the shop closes.
+
+### Workflow 6.3: Make things happen
+
+From the lunch rush, press each trigger in turn. **Reset** puts the day back.
+
+1. **King's Cross asks for more.** A second tile appears in Make now: 14 sandwiches for King's Cross, ready in 25 minutes. The alert band says so for the first five minutes.
+2. **Leah sends a recall.** A red band takes over the top of the screen for 45 minutes: Egg & Cress sandwiches, and what to do with them.
+3. **Sales 18% ahead.** From now on the shop sells 18% over forecast. Press **+10 min** a few times and watch the pace climb.
+4. **Fridge temps missed.** Move the clock on 10 minutes. The last fridge check turns late and the band goes red, because it's food safety.
+5. **Tuna sold out.** Press it at any time to move the sold-out earlier in the day.
+
+Press **Play** to watch the screen move a minute a second and change part of the day on its own.
+
+Kitchen pace is team-level only. Who is slow on what stays on the manager's Productivity page. Sales show as items and percentages, never pounds.
+
+Decisions on the walk:
+
+- Should the team see sales pace at all, and is items against forecast the right measure, or does Pret want pounds?
+- Team figures only, or should the screen call out a good shift by name?
+- Which cleaning may interrupt a rush? Today only food safety does.
+- Display only, or should the team be able to tick a job done on a touch screen?
+- Do the six parts of the day suit every shop, or do airports and stations need their own?
+- Is the alert band enough, or does a recall need a sound as well?
+
+Notes:
+
+### Open questions for segment 6
+
+| Question | Who answers | By when |
+| --- | --- | --- |
+| Which kitchens get a screen first, and what hardware drives it (smart TV browser, stick or small PC)? | Natalia, with Pret IT | Before the build plan |
+| Does Pret's kitchen rota exist anywhere Edify can read, or do cleaning duties all come from checklists? | Natalia | Working group |
+| Is there wifi at the kitchen wall, and what should the screen show when it drops? | Pret IT, with Dave | Before the build plan |
+| Who decides what goes on the screen in each part of the day: the Support Centre, or each shop? | Natalia, with Nina | After first feedback |
+
 ## Known limitations
 
 These are prototype shortcuts. None of them is a product decision.
@@ -619,3 +678,8 @@ These are prototype shortcuts. None of them is a product decision.
 - The day plan's sales figures come from the forecast's fixed demo date. The home screen briefing is still the old written one.
 - Asking on the Rules page doesn't create task schedules. Ask on the home screen instead.
 - The offline switch is a demo control. Answers save to the browser either way.
+- Kitchen pace on the TV replays yesterday's batches on today's clock.
+- The kitchen rota on the TV (bench clean downs, presses, bins, floor) is demo data. Fridge, opening and closing checks come from the checklist schedules.
+- TV sales run on the forecast's fixed demo date, like the day plan.
+- What you trigger on the TV stays on the TV. It doesn't reach the day plan, the hot line screen or the Hub's plan.
+- The hot shelf on the TV is replayed from an empty morning each time, so it won't match a hot line screen you've been playing with.

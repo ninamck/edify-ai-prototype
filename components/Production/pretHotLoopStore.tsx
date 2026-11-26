@@ -432,6 +432,56 @@ function buildSnapshot(state: SimState, playing: boolean): PretHotLoopSnapshot {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Any time of day (the kitchen TV)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** An empty shelf just before service, nothing sold yet. */
+function morningState(): SimState {
+  const zero = () => Object.fromEntries(PRET_HOT_ITEMS.map(cfg => [cfg.recipeId, 0])) as Record<RecipeId, number>;
+  return {
+    nowMin: PRET_HOT_SERVICE_START_MIN - 1,
+    holder: [],
+    cooking: [],
+    sellCarry: zero(),
+    soldByRecipe: zero(),
+    wasteTotal: 0,
+    soldTotal: 0,
+    lastDropWindow: Object.fromEntries(PRET_HOT_ITEMS.map(cfg => [cfg.recipeId, -1])),
+    seq: 0,
+  };
+}
+
+export type HotLineAt = PretHotLoopSnapshot & {
+  /** Forecast units still to sell from now to the end of service, per item. */
+  remainingDemand: Record<RecipeId, number>;
+  /** Units held and still sellable, per item. */
+  heldByRecipe: Record<RecipeId, number>;
+  soldByRecipe: Record<RecipeId, number>;
+};
+
+/**
+ * The hot line replayed from an empty morning shelf up to `min`, so any time
+ * of day can be shown without stepping the live loop.
+ */
+export function hotLineAt(min: number): HotLineAt {
+  let s = morningState();
+  const target = Math.min(min, PRET_HOT_SERVICE_END_MIN + WASTE_GRACE_MIN);
+  while (s.nowMin < target) s = advance(s, 1);
+  if (min > s.nowMin) s = { ...s, nowMin: min };
+  const remainingDemand: Record<RecipeId, number> = {};
+  const heldByRecipe: Record<RecipeId, number> = {};
+  for (const cfg of PRET_HOT_ITEMS) {
+    let left = 0;
+    for (let w = windowStart(Math.max(s.nowMin, PRET_HOT_SERVICE_START_MIN)); w < PRET_HOT_SERVICE_END_MIN; w += PRET_HOT_BATCH_INTERVAL_MIN) {
+      left += demandForWindow(cfg.recipeId, w);
+    }
+    remainingDemand[cfg.recipeId] = Math.round(left);
+    heldByRecipe[cfg.recipeId] = heldOf(s, cfg.recipeId);
+  }
+  return { ...buildSnapshot(s, false), remainingDemand, heldByRecipe, soldByRecipe: { ...s.soldByRecipe } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Hook
 // ─────────────────────────────────────────────────────────────────────────────
 

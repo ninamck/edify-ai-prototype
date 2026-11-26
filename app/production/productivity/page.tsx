@@ -32,6 +32,7 @@ import {
   ListChecks,
   TrendingUp,
   Rows3,
+  Tv,
 } from 'lucide-react';
 import {
   Bar,
@@ -182,6 +183,14 @@ export default function ProductivityPage() {
           {summary.batchCount} batch{summary.batchCount === 1 ? '' : 'es'} · {summary.totalUnits} units ·{' '}
           {multiDay ? `${dates.length} days` : formatHumanDate(dates[0])}
         </div>
+        <a
+          href="/kitchen-tv"
+          target="_blank"
+          rel="noopener"
+          style={{ ...pillStyle(false), display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
+        >
+          <Tv size={13} aria-hidden /> Open kitchen TV
+        </a>
       </div>
 
       {/* ─── Body ────────────────────────────────────────────────── */}
