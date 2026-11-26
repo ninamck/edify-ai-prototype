@@ -161,18 +161,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border, #d9d7d4);
-  background: var(--color-bg-hover, #f4f3f1);
-  color: var(--navy);
+  padding: 2px 8px;
+  border-radius: 100px;
+  border: 1px solid var(--color-border-subtle, #ecebe9);
+  background: var(--color-bg-surface, #fff);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
 }
 
-.badgeWarn { background: var(--warn-bg); border-color: var(--warn-border); }
+.badgeWarn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--navy); }
 .badgeOk { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
 .badgeMuted { color: var(--muted); }
 
