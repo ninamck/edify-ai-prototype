@@ -25,7 +25,13 @@ Sheet: Pret_Edify_Requirements_1_1_Edify_draft_response, Work Packages tab. The 
 | --- | --- | --- |
 | SUG-002, UX-003 | Coming in, about N a day, used on the last 3 same weekdays, and the sum behind the number | Replace "past orders" wording with "use on the last three same weekdays" |
 | SUG-004, ORD-007 | Edify's figure stays visible after a change; reason needed at 50% or more; Send blocked without it | Add the threshold decided on the walk |
-| SUG-010, SUG-012 | Save for later, come back, see what changed since | Note single-person drafts only; shared drafts stay Priority 2 |
+| ORD-007 | Review approvals: a line over 3 times Edify's figure waits for the shop manager unless the manager placed it, with a countdown to cut-off. If nobody approves, those lines go at Edify's figure and the rest goes | Replace the money limit in Edify's approval rules with Pret's rule; confirm the 3 times figure with Natalia |
+| SUG-010, SUG-012 | Save for later, come back, see what changed since | None |
+| SUG-015 | Two people in one order: who else is in it, "Ade changed this at 14:12" on the line, and a choice of both figures when two people change the same line; checkout waits for the choice | Replace "single-person drafts only": SUG-015 is P0 Must |
+| SUG-005, SUG-016 | Not built: the order goes at cut-off without anyone pressing Send | Add as still to show; Pret picks which version goes (latest draft or Edify's) |
+| ORD-006 | Frozen lines added after cut-off go on the order that just closed, listed under it as additions with their own BFL status | Confirm with Natalia how late BFL takes them and whether they're separate orders |
+| ORD-018, ORD-020, SC-001 | Support Centre Orders: every shop's next order (not started, draft, being edited, waiting for approval) and last order (acknowledged, waiting, failed), exceptions first, with nudge and send again | Add allocations and short supply (ORD-011, ORD-023) as still to show |
+| ORD-019 | Says cancel or move depends on BFL; not built | Mark "depends on BFL's interface"; Dave and Gio to confirm |
 | SUG-011, SUG-013, SUG-014 | "Worked out at… from stock at…", recalculates on return | Note the stamp and the forecast it's based on |
 | ORD-003 | Pack contents on every line, whole packs only | None |
 | ORD-017 | "Closes in 2h 10m" per supplier and an orders-due-today list | Note reminder shows in the order; notifications still to build |
@@ -96,7 +102,12 @@ An outline for Nina to approve before it's written in full. It carries the busin
    - A quick count replaces the estimate. A late delivery that arrives adds to on hand.
    - Lines that work out at zero are left off.
 5. **Reasons and checkout.** Reason needed at 50% or more of Edify's figure, Send blocked until given, Edify vs You kept on the placed order.
-6. **Drafts.** Save, come back, recalculate, list what changed. One person per draft for now.
+6. **Drafts, approvals and Support Centre Orders.** Save, come back, recalculate, list what changed.
+   - Two people can be in one order. Nobody is locked out, because a lock left open at 13:55 stops the order going.
+   - Each person sees who else is in it, and which lines the other person changed and when.
+   - If both change the same line, the second save doesn't overwrite: Edify shows both figures and asks which goes. Checkout waits until every clash is settled.
+   - **Approvals.** A line over 3 times Edify's figure waits for the shop manager. A manager's or Hub kitchen leader's own order never waits. At cut-off, unapproved lines go at Edify's figure, the rest goes, and the approver is told.
+   - **Support Centre Orders.** One row per shop: the next order and its state, what changed from Edify, the last order and BFL's answer, and what needs someone. Failed sends retry, then tell supply chain.
 7. **Count tasks.**
    - Three sources: Edify when stock looks wrong, the count plan's key lines each morning, and Support Centre one-offs.
    - Three types: count, stock check, recall check.

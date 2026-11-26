@@ -152,6 +152,50 @@ Decisions on the walk:
 
 Notes:
 
+### Workflow 2.5: Priya and Ade are in the same order
+
+As Pret King's Cross, open **Ordering** in the evening, after the 14:00 cut-off.
+
+1. Under the due list, **Sat 28 Nov's order went at 2pm today** shows the PO, BFL's answer and what went. Frozen products in **Add** can still go on it (ORD-006).
+2. At the top: "Ade Okoro is in this order too". Crisps - Salt says "Ade changed this at…" (SUG-015).
+3. Change any quantity. About eight seconds later Ade changes the same line. Edify doesn't overwrite either figure: the line shows both and asks which goes to BFL, and Checkout waits until Priya chooses.
+
+Decisions on the walk:
+
+- Nobody is locked out of an order, because a lock left open at 13:55 would stop it going. Is "show both and choose" right for Pret?
+- Who places orders in a Pret shop: the manager only, or team members too?
+
+Notes:
+
+### Workflow 2.6: Marta approves Luis's order
+
+Switch to Pret Heathrow T5 and open **Review approvals** (`/approvals`).
+
+1. Luis sent two lines over 3 times Edify's figure: Coca-Cola 8 cases against 2, Still Water 10 against 3. The card says when it goes to BFL and what the extra costs.
+2. If nobody approves by cut-off, those two lines go at Edify's figure and the rest goes as it is, so the shop still gets its delivery. Marta is told either way.
+3. Press **Approve** or **Use Edify's figures**. The order moves to Reviewed. Switch to Pret King's Cross: Priya has nothing waiting, because a manager's own orders never wait.
+
+Decisions on the walk:
+
+- Is 3 times Edify's figure the right line? Edify's current rules use money, which doesn't fit Pret.
+
+Notes:
+
+### Workflow 2.7: Leah checks every shop's order
+
+As All sites, open **Support Centre**, then **Orders** (`/support-centre/orders`).
+
+1. One row per shop, the ones that need someone first: Islington hasn't started and its last order failed after three tries, Heathrow is waiting for Marta, King's Cross has two people in it (ORD-020, SC-001).
+2. Open Heathrow: the held lines, what happens at cut-off and **Nudge Marta**. Open Islington: BFL's timeline and **Send to BFL again** (ORD-018). Open the Hub: the frozen addition made after cut-off because the Spokes' forecast went up.
+3. Approve as Marta (workflow 2.6) and come back: Heathrow no longer needs anyone.
+
+Decisions on the walk:
+
+- Does Support Centre need to cancel or move a sent order (ORD-019)? That depends on BFL's interface.
+- Allocations and short supply (ORD-011, ORD-023) aren't shown yet. Do they belong in this view?
+
+Notes:
+
 ### Open questions for segment 2
 
 | Question | Who answers | By when |
@@ -160,7 +204,9 @@ Notes:
 | Which lines does a Spoke order direct beyond drinks? | Natalia (Nina to ask, from the 10 Nov call) | Working group |
 | What safety stock rule does Pret use today? | Natalia | Working group |
 | Does BFL deliver chilled, ambient and frozen to a shop as one drop with one cut-off, or as separate drops? The prototype assumes one | Natalia | Working group |
-| How late after cut-off can a shop add frozen lines? | Natalia | Working group |
+| How late after cut-off can a shop add frozen lines, and does BFL take them as separate orders linked to the first? | Natalia | Working group |
+| At cut-off, which version goes without anyone pressing Send: the latest draft or Edify's? (SUG-005, SUG-016) | Natalia | Working group |
+| Can BFL's interface cancel, move or amend a sent order, and does it acknowledge? | Dave and Gio, with BFL | Before the build plan |
 
 ## Segment 3: Counting and units
 
