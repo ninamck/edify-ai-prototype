@@ -259,14 +259,15 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
   };
 }
 
-const ALL_DAYS_BUT_SUNDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Pret's documents give "order day 1 for day 3" and imply weekend deliveries (GO025); BFL's real days and cut-off are still to confirm. */
+const EVERY_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function suppliersFor(): SupplierSummary[] {
   const suppliers: SupplierSummary[] = [
     {
       id: 'sup-bfl', name: 'BFL', currency: 'GBP', minimum: 150,
       categories: ['Bread', 'Dairy', 'Fruit and veg', 'Meat', 'Fillings', 'Bakery', 'Drinks', 'Snacks', 'Packaging', 'Coffee bar'],
-      deliveryDays: ALL_DAYS_BUT_SUNDAY,
+      deliveryDays: EVERY_DAY,
       cutOffTime: '14:00', leadTimeDays: 2,
     },
   ];

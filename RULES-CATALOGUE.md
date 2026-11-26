@@ -137,7 +137,7 @@ The three levels for "Let Edify do it" are the autonomy setting from the vision 
 | Value | Safe limit and most in one outer bag | By shop type | CAS-011, CAS-019 |
 | Value | Tenders taken | By shop type | CAS-006 |
 | Schedule | Hubs see the approved next-day forecast by 15:00 | Hubs | HUB-005 |
-| Schedule | Order by 14:00 on day 1 for day 3; weekend-closed shops order Friday for Monday and Tuesday | Every shop | ORD-016 |
+| Schedule | Order on day 1 for day 3, every day, by 14:00 (time to confirm with BFL); weekend-closed shops order Friday for Monday and Tuesday | Every shop | ORD-016 |
 | Schedule | Christmas order schedule, 21 December to 2 January | Every shop | ORD-016 |
 | Schedule | Full count on the last Sunday of the month, 36 hours to finish | Every shop | CNT-001 |
 | Schedule | Key lines: six every day, three once a week | Every shop | CNT-001 |

@@ -106,12 +106,12 @@ Notes:
 As Pret King's Cross, open **Ordering** (`/assisted-ordering`).
 
 1. At the top: orders due today and when each closes, and a line saying when the order was worked out, from stock at what time, and which forecast it's based on.
-2. BFL is one order with Pret's 14:00 cut-off, two days before delivery (ORD-016). Before 14:00 the card counts down ("closes in 2h 10m"). After 14:00 the order moves to the next delivery. Frozen lines can still go on the delivery that just closed and fresh lines can't (ORD-006), so there's no separate frozen step: when the manager adds a frozen product, Add offers both days ("Add to Sat 28 Nov · Mon 30 Nov"). It's for what the forecast couldn't see, like a catering order or a binned freezer, so it only shows when someone goes looking. Each line shows the pack ("Tray of 8 loaves · £x") in whole packs.
+2. BFL is one order a day, and each order closes two days before it arrives: "order day 1 for day 3" (GO004). Pret's documents don't give BFL's days or cut-off time (ORD-016 says they come from BFL), so the prototype assumes every day and 14:00 until Natalia confirms. Before 14:00 the card counts down ("closes in 2h 10m"). After 14:00 the order moves to the next delivery. Frozen lines can still go on the delivery that just closed and fresh lines can't (ORD-006), so there's no separate frozen step: when the manager adds a frozen product, Add offers both days ("Add to Sat 28 Nov · Sun 29 Nov"). It's for what the forecast couldn't see, like a catering order or a binned freezer, so it only shows when someone goes looking. Each line shows the pack ("Tray of 8 loaves · £x") in whole packs.
 3. Expand Bread - Fosters Bloomer. **How we got to N** reads like a sum: need until the next delivery, minus on hand, minus coming, plus safety stock, rounded up to whole packs. **Used, last 3 Wednesdays** shows the three figures and "about N a day". For lines the shop makes, tomorrow's bar is marked **From the plan**: tomorrow's use is the production plan, not the forecast. At the Hub the chart covers the Hub shop and its three Spokes, and tomorrow's bar splits into shop and Spokes, linking to the Hub plan's sources.
 
 Decisions on the walk:
 
-- There's one basket. Edify's orders are the starting point, anything added goes onto that supplier's order ("Adding to BFL · arrives Mon 30 Nov"), and **Clear Edify's suggestions** is a quiet link on each order that keeps what the shop added. Do any managers need a blank sheet more prominently than that?
+- There's one basket. Edify's orders are the starting point, anything added goes onto that supplier's order ("Adding to BFL · arrives Sun 29 Nov"), and **Clear Edify's suggestions** is a quiet link on each order that keeps what the shop added. Do any managers need a blank sheet more prominently than that?
 - Does the sum read the way a manager would explain it out loud?
 - Safety stock is half a day's use. Is that Pret's rule?
 
@@ -157,7 +157,7 @@ Notes:
 As Pret King's Cross, open **Ordering** in the evening, after the 14:00 cut-off.
 
 1. Under the title, one line says **Sat 28 Nov's order went at 2pm today** with BFL's answer. Open it for the PO, what went and any frozen additions. It only becomes a full card when something needs the manager: BFL hasn't taken it, or a line went at Edify's figure (Heathrow shows this). Frozen products in **Add** can still go on it (ORD-006).
-2. The sales tiles highlight the days this order covers ("BFL arrives" Monday). Saturday's rail strike doesn't show: it belongs to the order that already went.
+2. The sales tiles highlight the days this order covers ("BFL arrives" Sunday). Saturday's rail strike doesn't show: it belongs to the order that already went.
 3. Next to the title: "Ade Okoro is in this order too". Crisps - Salt says "Ade changed this at…" (SUG-015).
 4. Change any quantity. About eight seconds later Ade changes the same line. Edify doesn't overwrite either figure: the line shows both and asks which goes to BFL, and Checkout waits until Priya chooses.
 
@@ -205,6 +205,7 @@ Notes:
 | Which lines does a Spoke order direct beyond drinks? | Natalia (Nina to ask, from the 10 Nov call) | Working group |
 | What safety stock rule does Pret use today? | Natalia | Working group |
 | Does BFL deliver chilled, ambient and frozen to a shop as one drop with one cut-off, or as separate drops? The prototype assumes one | Natalia | Working group |
+| Which days does BFL deliver, and what time is the cut-off? The prototype assumes every day and 14:00 | Natalia | Working group |
 | How late after cut-off can a shop add frozen lines, and does BFL take them as separate orders linked to the first? | Natalia | Working group |
 | At cut-off, which version goes without anyone pressing Send: the latest draft or Edify's? (SUG-005, SUG-016) | Natalia | Working group |
 | Can BFL's interface cancel, move or amend a sent order, and does it acknowledge? | Dave and Gio, with BFL | Before the build plan |
