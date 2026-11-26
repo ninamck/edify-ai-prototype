@@ -709,8 +709,8 @@
 .coverMarkerOrder { color: var(--cobalt); }
 .coverMarkerBad { color: var(--bad); }
 
-.sum { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin-top: 6px; }
-.sumChip { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border-radius: 7px; background: var(--muted-bg); }
+.sum { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin-top: 6px; }
+.sumChip { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: 7px; background: var(--muted-bg); white-space: nowrap; }
 .sumChipResult { background: var(--cobalt-wash); box-shadow: inset 0 0 0 1px var(--cobalt-light); }
 .sumValue { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sumLabel { font-size: 11px; }

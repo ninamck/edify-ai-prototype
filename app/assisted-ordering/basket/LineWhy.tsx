@@ -181,21 +181,21 @@ function Workings({ line, quantity }: { line: BasketLine; quantity: number }) {
   return (
     <>
       <div className={s.sum}>
-        <SumChip value={f(w.need)} label={`use until ${weekdayLong(w.needUntil)}'s delivery`} />
+        <SumChip value={f(w.need)} label={`use to ${weekdayShort(w.needUntil)}`} />
         {sign('−', 'minus')}
         <SumChip value={f(w.onHand)} label={w.onHandGuessed ? 'on hand, a guess' : 'on hand'} swatch={s.coverStock} />
         {w.coming > 0 && (
           <>
             {sign('−', 'minus')}
-            <SumChip value={f(w.coming)} label="already coming" swatch={s.coverStock} />
+            <SumChip value={f(w.coming)} label="coming" swatch={s.coverStock} />
           </>
         )}
         {sign('+', 'plus')}
-        <SumChip value={f(w.safety)} label="safety stock" />
+        <SumChip value={f(w.safety)} label="safety" />
         {sign('=', 'equals')}
         <SumChip
           value={w.units === 0 ? 'Nothing' : orderFigure(packs, line)}
-          label={w.units === 0 ? 'to order' : sameUnits(line) ? 'to order' : `${f(w.units)}, rounded up to full ${line.orderUnitPlural}`}
+          label={w.units === 0 || sameUnits(line) ? 'to order' : `${f(w.units)}, rounded up`}
           swatch={w.units === 0 ? undefined : s.coverOrder}
           result
         />
