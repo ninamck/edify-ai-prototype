@@ -18,6 +18,10 @@ export type BasketInputs = {
 export const DEFAULT_BASKET_SITE: BasketSite = { id: 'fitzroy-espresso', name: 'Pret Victoria Hub', spoke: false };
 export const APPROVAL_LIMIT = 200;
 
+/** The Victoria Hub makes for three Spokes, about this share of what it makes. Matches the Hub plan's sources. */
+const HUB_SPOKE_COUNT = 3;
+const HUB_SPOKE_SHARE = 0.55;
+
 /** Typical use by weekday, Sunday first. Fridays and Saturdays run busiest. */
 const WEEKDAY_SHAPE = [1.1, 0.8, 0.85, 0.9, 1, 1.3, 1.5];
 
@@ -219,6 +223,19 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
     arrived: arrivedAt ? { quantity: lateQuantity, at: arrivedAt } : undefined,
     leftOff: leftOff && ctx.pipeline.length ? { orderedOn: addDays(ctx.pipeline[0], -ctx.leadTimeDays), date: ctx.pipeline[0] } : undefined,
   };
+
+  const planDay = base.forecast.find((d) => d.date === addDays(ctx.today, 1));
+  const madeHere = item?.kind === 'ingredient' && (!ctx.spoke || spec.productId === 'pret-mature-cheddar-slices' || spec.productId === 'pret-bread-fosters-bloomer');
+  let production: BasketLine['production'];
+  if (madeHere && planDay) {
+    planDay.quantity = Math.max(1, Math.round(planDay.quantity));
+    const spokes = Math.round(planDay.quantity * HUB_SPOKE_SHARE);
+    production = {
+      date: planDay.date,
+      quantity: planDay.quantity,
+      split: ctx.spoke ? undefined : { shop: planDay.quantity - spokes, spokes, spokeCount: HUB_SPOKE_COUNT },
+    };
+  }
   base.incoming = alreadyOrdered(
     base,
     (spec.onHand ?? Math.round(daily * 1.5)) + (arrivedAt ? lateQuantity : 0),
@@ -231,14 +248,6 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
   let suggested = fixed ? spec.suggested : workings!.packs;
   const rule = spec.rule && workings ? { ...spec.rule, from: workings.packs, to: workings.packs + 1 } : undefined;
   if (rule) suggested = rule.to;
-
-  const production =
-    item?.kind === 'ingredient' && (!ctx.spoke || spec.productId === 'pret-mature-cheddar-slices' || spec.productId === 'pret-bread-fosters-bloomer')
-      ? {
-          where: ctx.spoke ? "Tomorrow's in-shop toasties" : "Tomorrow's Hub production plan",
-          quantity: Math.max(1, Math.round(daily * WEEKDAY_SHAPE[parseIsoDate(addDays(ctx.today, 1)).getDay()] * (ctx.spoke ? 0.3 : 0.8))),
-        }
-      : undefined;
 
   return {
     ...base,
@@ -359,7 +368,7 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
       { ...product('pret-sourdough-bread-16mm'), suggested: 3, onHand: 9, daily: 7, last: [3, 2, 3, 3] },
       { ...product('pret-cucumbers'), suggested: 8, onHand: 21, daily: 7, last: [7, 8, 8, 7] },
       { ...product('pret-milk-semi-skimmed'), suggested: 5, onHand: 26, daily: 9, last: [4, 4, 5, 4], rule: { name: 'Extra milk before weekends', from: 4, to: 5, setBy: 'Priya Shah' } },
-      { ...product('pret-coronation-mayo-chef-special-new-pack-size'), suggested: 1, onHand: 3, daily: 1.2, last: [1, 1, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
+      { ...product('pret-coronation-mayo-chef-special-new-pack-size'), suggested: 1, onHand: 3, daily: 1.5, last: [1, 1, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
       { ...product('pret-chicken-breast-uk-sliced'), suggested: 2, onHand: 4, daily: 3.5, last: [2, 2, 1, 2], overdue: [{ daysAgo: 1, quantity: 6, orderedDaysAgo: 4 }] },
       { ...product('pret-mature-cheddar-slices'), suggested: 1, onHand: 5, daily: 2.2, last: [1, 1, 1, 1], priceUp: 12 },
       { ...product('pret-avocado-hass'), suggested: 2, onHand: null, daily: 22, last: [2, 2, 3, 2] },

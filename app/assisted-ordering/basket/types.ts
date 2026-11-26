@@ -79,8 +79,11 @@ export type BasketLine = {
   /** Average daily use, in stock units. */
   dailyAverage: number;
   workings?: Workings;
-  /** Tomorrow's production plan needs this much, in stock units. */
-  production?: { where: string; quantity: number };
+  /**
+   * Tomorrow's use comes from the production plan, not the forecast. At a Hub
+   * the plan is its own shop plus every Spoke's order, so it's split here.
+   */
+  production?: { date: string; quantity: number; split?: { shop: number; spokes: number; spokeCount: number } };
   /** For lines counted in one unit and used in another: 16 slices a loaf. */
   recipeUnit?: string;
   recipePerCount?: number;

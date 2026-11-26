@@ -5,7 +5,7 @@ import Link from 'next/link';
 import s from './basket.module.css';
 import { cx } from './ui';
 import { formatMoney, formatShortDate, formatTime, isoDate, trimNumber, weekdayLong, weekdayShort } from './format';
-import { aboutADay, lastUseText, needOverWindow, orderFigure, recipeFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
+import { aboutADay, lastUseText, needOverWindow, orderFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
 import type { BasketLine, BasketOrder, UseDay } from './types';
 
 type Layout = 'columns' | 'rows';
@@ -64,6 +64,17 @@ function CoverBar({ cover, direction }: { cover: DayCover; direction: 'up' | 'ac
   );
 }
 
+function PlanMarker({ line }: { line: BasketLine }) {
+  const split = line.production?.split;
+  if (!split) return <span className={s.coverMarker}>From the plan</span>;
+  return (
+    <>
+      <Link href="/production/plan" className={cx(s.coverMarker, s.actionLink)}>From the plan</Link>
+      <span className={s.barSub}>Shop {trimNumber(split.shop)} · Spokes {trimNumber(split.spokes)}</span>
+    </>
+  );
+}
+
 function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: BasketLine; deliveryDate: string | null; today: string; layout: Layout; quantity: number }) {
   const until = line.workings?.needUntil;
   const days = coverDays(line, deliveryDate, quantity).filter((d) => !until || d.day.date <= until);
@@ -71,6 +82,7 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
   const scale = (day: UseDay) => (busiest > 0 ? Math.max(8, (day.quantity / busiest) * 100) : 8);
   const firstShort = days.find((d) => !d.later && d.short > SHORT_EPSILON)?.day.date;
   const current = days.filter((d) => !d.later);
+  const plan = line.production;
 
   const legend = [
     current.some((d) => d.stock > 0) && { key: 'stock', label: line.incoming.length ? 'On hand and arriving' : 'On hand', className: s.coverStock },
@@ -83,13 +95,17 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
       {date === firstShort && <span className={cx(s.coverMarker, s.coverMarkerBad)}>Runs out</span>}
       {date === deliveryDate && <span className={cx(s.coverMarker, s.coverMarkerOrder)}>This order</span>}
       {date === until && <span className={s.coverMarker}>Next order</span>}
+      {date === plan?.date && <PlanMarker line={line} />}
     </>
   );
 
   return (
     <>
       <div className={s.coverHead}>
-        <span>Expected use each day, in {line.stockUnit}</span>
+        <span>
+          Expected use each day, in {line.stockUnit}
+          {plan?.split && `, for your shop and ${plan.split.spokeCount} Spokes`}
+        </span>
         <ul className={s.coverLegend}>
           {legend.map((item) => (
             <li key={item.key}>
@@ -214,17 +230,6 @@ function Workings({ line, quantity }: { line: BasketLine; quantity: number }) {
   );
 }
 
-function ProductionNote({ line }: { line: BasketLine }) {
-  if (!line.production) return null;
-  const inRecipe = recipeFigure(line.production.quantity, line);
-  return (
-    <p className={s.whyP}>
-      Includes {stockFigure(line.production.quantity, line)}
-      {inRecipe ? ` (${inRecipe})` : ''} for {line.production.where.charAt(0).toLowerCase() + line.production.where.slice(1)}.
-    </p>
-  );
-}
-
 function readAt(asOf: Date, today: string): string {
   const day = isoDate(asOf);
   return day === today ? `today ${formatTime(asOf)}` : formatShortDate(day);
@@ -316,7 +321,6 @@ function EachDayWhy({
             <CoverChart line={line} deliveryDate={deliveryDate} today={today} layout={layout} quantity={quantity} />
           )}
           <Workings line={line} quantity={quantity} />
-          <ProductionNote line={line} />
         </WhyBox>
       )}
       <div className={cx(s.whyPair, layout === 'columns' && !alone && s.whyPairTwo)}>
