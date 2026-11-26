@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { CalendarClock, Clock, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
-import LastSent from './LastSent';
+import LastSent, { LastSentLine } from './LastSent';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
   closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
@@ -81,23 +81,19 @@ function DueToday({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
 function SinceLastLooked({ basket }: { basket: BasketState }) {
   const { resumedFrom, sinceLastLooked } = basket;
   const [hidden, setHidden] = useState(false);
-  if (!resumedFrom || hidden) return null;
+  if (!resumedFrom || hidden || sinceLastLooked.length === 0) return null;
   const saved = new Date(resumedFrom.savedAt);
   return (
     <section className={cx(s.note, s.callout)} aria-label="Since you last looked" style={{ display: 'block' }}>
       <p style={{ margin: 0 }}>
         <strong>Picked up the order {resumedFrom.savedBy} saved at {formatTime(saved)}.</strong> Your changes are kept.{' '}
-        {sinceLastLooked.length === 0
-          ? 'Nothing Edify suggests has changed since.'
-          : `${sinceLastLooked.length} ${sinceLastLooked.length === 1 ? 'line' : 'lines'} changed since you last looked:`}
+        {sinceLastLooked.length} {sinceLastLooked.length === 1 ? 'line' : 'lines'} changed since you last looked:
       </p>
-      {sinceLastLooked.length > 0 && (
-        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-          {sinceLastLooked.map((c) => (
-            <li key={c.name}>{c.name}: {c.from} to {c.to}, because {c.why}.</li>
-          ))}
-        </ul>
-      )}
+      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+        {sinceLastLooked.map((c) => (
+          <li key={c.name}>{c.name}: {c.from} to {c.to}, because {c.why}.</li>
+        ))}
+      </ul>
       <button
         type="button"
         className={s.textLink}
@@ -113,7 +109,7 @@ function SinceLastLooked({ basket }: { basket: BasketState }) {
 }
 
 function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
-  const { fixtures } = basket;
+  const { fixtures, resumedFrom } = basket;
   const predicted = fixtures.orders.length > 0;
   const today = parseIsoDate(fixtures.today);
   const weekday = today.toLocaleDateString('en-GB', { weekday: 'short' });
@@ -131,14 +127,16 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
               <span className={s.titleDate}> for {formatShortDate(fixtures.today)}</span>
             </h1>
             {predicted && <BetaBadge />}
+            <CoEditing basket={basket} />
           </div>
           <FirstCutOff orders={basket.ordersWithLines} now={now} />
           {predicted && (
             <p className={s.cardNoteQuiet} style={{ margin: '4px 0 0' }}>
+              {resumedFrom && `${resumedFrom.savedBy === basket.personName ? 'Picked up your order' : `Picked up ${resumedFrom.savedBy.split(' ')[0]}'s order`} from ${formatTime(new Date(resumedFrom.savedAt))}. `}
               Edify worked these out at {fixtures.workedOutAt} from stock at {fixtures.stockAt}. Based on {fixtures.forecastSource}.
-              Change anything, or add more to each order.
             </p>
           )}
+          <LastSentLine siteId={basket.siteId} today={fixtures.today} now={now} />
         </div>
       </div>
     </header>
@@ -227,15 +225,10 @@ function CoEditing({ basket }: { basket: BasketState }) {
   return (
     <>
       {basket.coEditors.map((e) => (
-        <div key={e.name} className={s.presence} role="status">
+        <span key={e.name} className={s.presence} role="status">
           <span className={s.presenceAvatar} aria-hidden>{e.name.split(' ').map((p) => p[0]).join('')}</span>
-          <div>
-            <strong>{e.name} is in this order too</strong> · {e.role}, since {formatTime(e.since)}
-            <div className={s.presenceText}>
-              You see each other&apos;s changes as you go. If you both change the same line, Edify asks which figure goes.
-            </div>
-          </div>
-        </div>
+          {e.name} is in this order too
+        </span>
       ))}
     </>
   );
@@ -260,7 +253,6 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <BasketHeader basket={basket} now={now} />
           <div className={s.grid}>
             <div className={s.stack}>
-              <CoEditing basket={basket} />
               <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />

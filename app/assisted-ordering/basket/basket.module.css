@@ -413,28 +413,47 @@
 .clash p { margin: 0; }
 .clashActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .presence {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 2px 10px 2px 2px;
+  border-radius: 999px;
   background: var(--info-bg);
   color: var(--navy);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .presenceAvatar {
   flex-shrink: 0;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--cobalt);
   color: #fff;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
 }
-.presenceText { margin-top: 2px; font-weight: 500; }
+.lastSentLine { margin-top: 4px; }
+.lastSentToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+.lastSentToggle:hover { color: var(--navy); }
+.lastSentToggle:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; border-radius: 4px; }
+.lastSentToggle[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+.lastSentOpen { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 18px; }
 .barNote { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--navy); }
 .lastSent {
   display: flex;

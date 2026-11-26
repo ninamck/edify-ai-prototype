@@ -481,6 +481,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     draft,
     sinceLastLooked,
     resumedFrom,
+    personName: person.name,
     dismissSinceLastLooked: () => setResumeSeen(true),
   };
 }

@@ -147,8 +147,7 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
         {problem && <p className={s.problem}>{problem}</p>}
         {order.needsApproval && (
           <p className={s.help}>
-            Lines over {APPROVAL_MULTIPLE} times Edify&apos;s figure need the shop manager&apos;s approval. If nobody approves by cut-off, they go at
-            Edify&apos;s figure and the rest goes as it is.
+            {`Lines over ${APPROVAL_MULTIPLE} times Edify's figure need the shop manager's approval. If nobody approves by cut-off, they go at Edify's figure and the rest goes as it is.`}
           </p>
         )}
         {noteOpen && (
