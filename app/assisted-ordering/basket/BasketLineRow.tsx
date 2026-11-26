@@ -5,9 +5,9 @@ import { ChevronDown } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, DeleteIconButton, Dialog, QuantityStepper, cx } from './ui';
 import { REASONS, REASON_PROMPTS, editDirection, lastUseText, lineStatus, needsReason, orderFigure, packContents, shortFrom, stockFigure } from './logic';
-import { formatMoney, weekdayLong, weekdayShort } from './format';
+import { formatMoney, formatTime, weekdayLong, weekdayShort } from './format';
 import type { BasketLine, BasketOrder } from './types';
-import type { LineReasons } from './useBasket';
+import type { Clash, LineReasons, OtherChange } from './useBasket';
 import LineWhy from './LineWhy';
 
 type RowProps = {
@@ -25,7 +25,26 @@ type RowProps = {
   onStop: () => void;
   onReasons: (value: LineReasons) => void;
   onCount: (quantity: number) => void;
+  changedBy?: OtherChange;
+  clash?: Clash;
+  onSettle?: (keep: 'mine' | 'theirs') => void;
 };
+
+function ClashChoice({ line, clash, onSettle }: { line: BasketLine; clash: Clash; onSettle: (keep: 'mine' | 'theirs') => void }) {
+  const first = clash.by.split(' ')[0];
+  return (
+    <div className={s.clash} role="alert">
+      <p>
+        <strong>{first} changed this to {orderFigure(clash.theirs, line)} at {formatTime(clash.at)}</strong>, after you set{' '}
+        {orderFigure(clash.mine, line)}. Which should go to BFL?
+      </p>
+      <div className={s.clashActions}>
+        <Button size="sm" onClick={() => onSettle('mine')}>Keep yours, {orderFigure(clash.mine, line)}</Button>
+        <Button size="sm" onClick={() => onSettle('theirs')}>Use {first}&apos;s, {orderFigure(clash.theirs, line)}</Button>
+      </div>
+    </div>
+  );
+}
 
 function QuickCount({ line, open, onClose, onSave }: { line: BasketLine; open: boolean; onClose: () => void; onSave: (quantity: number) => void }) {
   const [value, setValue] = useState('');
@@ -138,6 +157,9 @@ export default function BasketLineRow(props: RowProps) {
           <div className={s.subRow}>
             <span>{packContents(line)} · {formatMoney(line.unitPrice, order.currency)}</span>
             {pills.map((pill) => <Badge key={pill}>{pill}</Badge>)}
+            {props.changedBy && !props.clash && (
+              <span className={s.changedBy}>{props.changedBy.by.split(' ')[0]} changed this at {formatTime(props.changedBy.at)}</span>
+            )}
             {status?.kind === 'badge' && <Badge tone="warn">{status.text}</Badge>}
             {status?.kind === 'strong' && <span className={s.statusStrong}>{status.text}</span>}
             {status?.kind === 'quiet' && <span>{status.text}</span>}
@@ -176,6 +198,8 @@ export default function BasketLineRow(props: RowProps) {
           {formatMoney(subtotal, order.currency)}
         </div>
       </div>
+
+      {props.clash && props.onSettle && <ClashChoice line={line} clash={props.clash} onSettle={props.onSettle} />}
 
       {direction && (
         <div className={s.reasons}>

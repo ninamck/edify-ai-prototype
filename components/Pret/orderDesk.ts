@@ -174,7 +174,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
         lastChange: { by: TEAM_MEMBER.name, at: before(now, minutes(now, -4)) },
         changes: [
-          { name: 'Crisps - Salt', edify: '1 case', now: '2 cases', by: TEAM_MEMBER.name, reason: 'Promotion', money: 21.36 },
+          { name: 'Crisps - Salt', edify: '1 case', now: '2 cases', by: TEAM_MEMBER.name, reason: 'Busy day or event', money: 21.36 },
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {

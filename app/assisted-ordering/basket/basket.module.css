@@ -397,6 +397,45 @@
   color: var(--muted);
 }
 .cardFoot:has(> .textLink:only-child) { justify-content: flex-end; }
+.changedBy { color: var(--cobalt); font-weight: 600; }
+.clash {
+  margin: 0 14px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--navy);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clash p { margin: 0; }
+.clashActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.presence {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--navy);
+  font-size: 13px;
+}
+.presenceAvatar {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cobalt);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.presenceText { margin-top: 2px; font-weight: 500; }
+.barNote { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--navy); }
 .lastSent {
   display: flex;
   flex-direction: column;

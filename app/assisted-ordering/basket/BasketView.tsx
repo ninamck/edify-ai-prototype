@@ -222,6 +222,25 @@ function ManualSuppliers({ basket }: { basket: BasketState }) {
   );
 }
 
+function CoEditing({ basket }: { basket: BasketState }) {
+  if (basket.coEditors.length === 0) return null;
+  return (
+    <>
+      {basket.coEditors.map((e) => (
+        <div key={e.name} className={s.presence} role="status">
+          <span className={s.presenceAvatar} aria-hidden>{e.name.split(' ').map((p) => p[0]).join('')}</span>
+          <div>
+            <strong>{e.name} is in this order too</strong> · {e.role}, since {formatTime(e.since)}
+            <div className={s.presenceText}>
+              You see each other&apos;s changes as you go. If you both change the same line, Edify asks which figure goes.
+            </div>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export default function BasketView({ basket, now }: { basket: BasketState; now: Date }) {
   const { fixtures, visibleOrders, ordersWithLines, basketTotal } = basket;
   const searchRef = useRef<HTMLDivElement>(null);
@@ -241,6 +260,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <BasketHeader basket={basket} now={now} />
           <div className={s.grid}>
             <div className={s.stack}>
+              <CoEditing basket={basket} />
               <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
@@ -279,10 +299,15 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
       <div className={s.actionBar}>
         <div className={s.barInner}>
+          {basket.clashes.length > 0 && (
+            <span className={s.barNote} role="status">
+              Choose which figure goes on {basket.clashes.length} {basket.clashes.length === 1 ? 'line' : 'lines'} before checkout
+            </span>
+          )}
           <div className={s.barRight}>
             <Button onClick={continueShopping}>Continue shopping</Button>
             <Button onClick={basket.saveDraft} disabled={ordersWithLines.length === 0}>Save for later</Button>
-            <Button variant="primary" className={s.barPrimary} onClick={() => basket.setStep('checkout')} disabled={ordersWithLines.length === 0}>
+            <Button variant="primary" className={s.barPrimary} onClick={() => basket.setStep('checkout')} disabled={ordersWithLines.length === 0 || basket.clashes.length > 0}>
               Checkout · {formatMoney(basketTotal)}
             </Button>
           </div>

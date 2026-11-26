@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type PlacedOrder,
 } from '@/components/Pret/basketStore';
+import { baseShopOrders } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
@@ -33,6 +34,13 @@ export type ActiveOrder = BasketOrder & {
 
 export type SinceLastLooked = { name: string; from: string; to: string; why: string };
 
+/** Someone else in the same order: their changes show, and a clash waits for a decision. */
+export type CoEditor = { name: string; role: string; since: Date };
+export type OtherChange = { by: string; at: Date };
+export type Clash = { lineId: string; mine: number; theirs: number; by: string; at: Date };
+
+const CO_EDIT_DELAY_MS = 8000;
+
 function reasonText(r: LineReasons | undefined): string | undefined {
   if (!r) return undefined;
   const parts = [...r.picked, ...(r.other ? [r.other] : [])];
@@ -58,13 +66,38 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     [fixtures],
   );
 
+  const coEditors = useMemo<CoEditor[]>(
+    () => baseShopOrders(now).find((o) => o.siteId === site.id)?.next.editors.filter((e) => e.name !== person.name) ?? [],
+    [now, site.id, person.name],
+  );
+  /** What the other person had already changed when you opened the order. */
+  const [seededOthers] = useState(() => {
+    const shop = baseShopOrders(now).find((o) => o.siteId === site.id);
+    const others = new Set(coEditors.map((e) => e.name));
+    const quantities: Record<string, number> = {};
+    const lineReasons: Record<string, LineReasons> = {};
+    const changes: Record<string, OtherChange> = {};
+    for (const change of shop?.next.changes ?? []) {
+      if (!others.has(change.by)) continue;
+      const line = fixtures.orders.flatMap((o) => o.lines).find((l) => l.name === change.name);
+      if (!line) continue;
+      quantities[line.id] = Number.parseInt(change.now, 10);
+      if (change.reason) lineReasons[line.id] = { picked: [change.reason] };
+      changes[line.id] = { by: change.by, at: shop?.next.lastChange?.at ?? now };
+    }
+    return { quantities, lineReasons, changes };
+  });
+  const [otherChanges, setOtherChanges] = useState<Record<string, OtherChange>>(seededOthers.changes);
+  const [clashes, setClashes] = useState<Clash[]>([]);
+  const [firstEdit, setFirstEdit] = useState<string | null>(null);
+
   const [step, setStep] = useState<Step>('basket');
   /** Orders where the shop cleared Edify's suggestions. Lines they added stay. */
   const [cleared, setCleared] = useState<Set<string>>(() => new Set());
-  const [overrides, setOverrides] = useState<Record<string, number>>(() => resumedFrom?.overrides ?? {});
+  const [overrides, setOverrides] = useState<Record<string, number>>(() => ({ ...seededOthers.quantities, ...resumedFrom?.overrides }));
   const [removed, setRemoved] = useState<Set<string>>(() => (resumedFrom ? new Set(resumedFrom.removed) : startRemoved));
   const [stopped, setStopped] = useState<Set<string>>(() => new Set(resumedFrom?.stopped ?? []));
-  const [reasons, setReasons] = useState<Record<string, LineReasons>>(() => resumedFrom?.reasons ?? {});
+  const [reasons, setReasons] = useState<Record<string, LineReasons>>(() => ({ ...seededOthers.lineReasons, ...resumedFrom?.reasons }));
   const [resumeSeen, setResumeSeen] = useState(false);
   /** Lines you haven't touched follow Edify's latest suggestion; lines you changed keep your figure. */
   const quantities = useMemo(() => ({ ...startQuantities, ...overrides }), [startQuantities, overrides]);
@@ -137,7 +170,48 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     const next = Math.max(0, Math.round(quantity));
     setOverrides((prev) => ({ ...prev, [lineId]: next }));
     if (next === 0) setRemoved((prev) => new Set(prev).add(lineId));
+    setFirstEdit((prev) => prev ?? lineId);
   }, []);
+
+  const quantitiesRef = useRef(quantities);
+  useEffect(() => {
+    quantitiesRef.current = quantities;
+  }, [quantities]);
+
+  // In the walkthrough, the other person changes the line you changed first, a few seconds later.
+  const otherName = coEditors[0]?.name;
+  const lineNames = useRef<Record<string, string>>({});
+  useEffect(() => {
+    for (const order of fixtures.orders) for (const line of order.lines) lineNames.current[line.id] = line.name;
+  }, [fixtures]);
+  useEffect(() => {
+    if (!otherName || !firstEdit) return;
+    const timer = setTimeout(() => {
+      const mine = quantitiesRef.current[firstEdit] ?? 0;
+      const theirs = mine + 1;
+      const at = new Date();
+      setOtherChanges((prev) => ({ ...prev, [firstEdit]: { by: otherName, at } }));
+      setClashes((prev) => [...prev.filter((c) => c.lineId !== firstEdit), { lineId: firstEdit, mine, theirs, by: otherName, at }]);
+      const name = lineNames.current[firstEdit];
+      if (name) showToast(`${otherName.split(' ')[0]} changed ${name} after you did. Choose which figure goes.`);
+    }, CO_EDIT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [otherName, firstEdit, showToast]);
+
+  const settleClash = useCallback((lineId: string, keep: 'mine' | 'theirs') => {
+    const clash = clashes.find((c) => c.lineId === lineId);
+    if (!clash) return;
+    setClashes((prev) => prev.filter((c) => c.lineId !== lineId));
+    if (keep === 'theirs') {
+      setOverrides((prev) => ({ ...prev, [lineId]: clash.theirs }));
+    } else {
+      setOtherChanges((prev) => {
+        const next = { ...prev };
+        delete next[lineId];
+        return next;
+      });
+    }
+  }, [clashes]);
 
   const removeLine = useCallback((order: BasketOrder, line: BasketLine) => {
     if (line.addedByYou && line.id.startsWith('line-added-')) {
@@ -363,6 +437,10 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
 
   return {
     siteId: site.id,
+    coEditors,
+    otherChanges,
+    clashes,
+    settleClash,
     fixtures,
     step,
     setStep,

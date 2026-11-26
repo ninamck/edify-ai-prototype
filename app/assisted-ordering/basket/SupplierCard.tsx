@@ -230,6 +230,9 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
             onStop={() => basket.stopSuggesting(line)}
             onReasons={(value) => basket.setLineReasons(line.id, value)}
             onCount={(n) => basket.recordCount(line, n)}
+            changedBy={basket.otherChanges[line.id]}
+            clash={basket.clashes.find((c) => c.lineId === line.id)}
+            onSettle={(keep) => basket.settleClash(line.id, keep)}
           />
         ))}
       </ul>
