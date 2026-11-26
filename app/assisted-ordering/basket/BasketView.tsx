@@ -273,7 +273,8 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                 </>
               ) : (
                 <p className={cx(s.note, s.callout)}>
-                  Your {basket.predictiveCount} predictive orders are saved. Switch back to Predictive orders any time today.
+                  {basket.predictiveCount === 1 ? 'Your predictive order is saved.' : `Your ${basket.predictiveCount} predictive orders are saved.`}{' '}
+                  Switch back to Predictive orders any time today.
                 </p>
               )}
 
