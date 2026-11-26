@@ -41,6 +41,10 @@ export type Clash = { lineId: string; mine: number; theirs: number; by: string; 
 
 const CO_EDIT_DELAY_MS = 8000;
 
+/** Pret's rule: a line over 3 times Edify's figure needs the shop manager's approval, unless they placed it. */
+export const APPROVAL_MULTIPLE = 3;
+const APPROVER_ROLES = new Set(['Shop manager', 'Hub kitchen leader']);
+
 function reasonText(r: LineReasons | undefined): string | undefined {
   if (!r) return undefined;
   const parts = [...r.picked, ...(r.other ? [r.other] : [])];
@@ -159,9 +163,11 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
       const deliveryDate = order.id in dates ? dates[order.id] : order.deliveryDate;
       const supplier = fixtures.suppliers.find((s) => s.id === order.supplierId);
       const cutOffAt = deliveryDate && supplier ? cutOffFor(supplier, deliveryDate) : order.cutOffAt;
-      return { ...order, activeLines, total, deliveryDate, cutOffAt };
+      const needsApproval = !APPROVER_ROLES.has(person.role)
+        && activeLines.some((l) => !l.addedByYou && (quantities[l.id] ?? 0) > APPROVAL_MULTIPLE * l.suggested);
+      return { ...order, activeLines, total, deliveryDate, cutOffAt, needsApproval };
     });
-  }, [cleared, suggestedOrders, builtOrders, removed, stopped, quantities, dates, fixtures]);
+  }, [cleared, suggestedOrders, builtOrders, removed, stopped, quantities, dates, fixtures, person.role]);
 
   const ordersWithLines = visibleOrders.filter((o) => o.activeLines.length > 0);
   const basketTotal = ordersWithLines.reduce((sum, o) => sum + toBase(o.total, o.currency), 0);

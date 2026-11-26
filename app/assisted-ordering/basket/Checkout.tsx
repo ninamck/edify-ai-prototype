@@ -6,10 +6,10 @@ import s from './basket.module.css';
 import { Badge, Button, Dialog, useDismiss } from './ui';
 import { formatCutOffLabel, formatLongDate, formatMoney, formatShortDate, weekdayShort } from './format';
 import { freshPastCutOff, lineStatus, needsReason, orderFigure, shortFrom } from './logic';
-import { APPROVAL_LIMIT, deliveryOptions } from './fixtures';
+import { deliveryOptions } from './fixtures';
 import { CardHeader, MovMeter } from './SupplierCard';
 import SendPanel from './SendPanel';
-import type { ActiveOrder, BasketState } from './useBasket';
+import { APPROVAL_MULTIPLE, type ActiveOrder, type BasketState } from './useBasket';
 import type { SupplierSummary } from './types';
 
 function orderProblem(order: ActiveOrder, now: Date): string | null {
@@ -146,7 +146,10 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
         </div>
         {problem && <p className={s.problem}>{problem}</p>}
         {order.needsApproval && (
-          <p className={s.help}>Orders over {formatMoney(APPROVAL_LIMIT)} go to an approver before they reach {order.supplierName}.</p>
+          <p className={s.help}>
+            Lines over {APPROVAL_MULTIPLE} times Edify&apos;s figure need the shop manager&apos;s approval. If nobody approves by cut-off, they go at
+            Edify&apos;s figure and the rest goes as it is.
+          </p>
         )}
         {noteOpen && (
           <div className={s.noteField}>
