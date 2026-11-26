@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { CalendarClock, Clock, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
-import { Badge, Button, Dialog, cx, useDismiss } from './ui';
+import { Badge, Button, cx, useDismiss } from './ui';
 import {
   closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
   formatTime, isoDate, parseIsoDate, relativeDayName,
@@ -112,7 +112,8 @@ function SinceLastLooked({ basket }: { basket: BasketState }) {
 }
 
 function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
-  const { fixtures, mode } = basket;
+  const { fixtures } = basket;
+  const predicted = fixtures.orders.length > 0;
   const today = parseIsoDate(fixtures.today);
   const weekday = today.toLocaleDateString('en-GB', { weekday: 'short' });
   return (
@@ -125,38 +126,19 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
         <div style={{ minWidth: 0 }}>
           <div className={s.titleRow}>
             <h1 className={s.title}>
-              {mode === 'predictive' ? 'Predictive orders' : 'Your basket'}
+              Your orders
               <span className={s.titleDate}> for {formatShortDate(fixtures.today)}</span>
             </h1>
-            {mode === 'predictive' && <BetaBadge />}
+            {predicted && <BetaBadge />}
           </div>
-          {mode === 'predictive' && <FirstCutOff orders={basket.ordersWithLines} now={now} />}
-          {mode === 'predictive' && (
+          <FirstCutOff orders={basket.ordersWithLines} now={now} />
+          {predicted && (
             <p className={s.cardNoteQuiet} style={{ margin: '4px 0 0' }}>
-              Worked out at {fixtures.workedOutAt} from stock at {fixtures.stockAt}. Based on {fixtures.forecastSource}.
+              Edify worked these out at {fixtures.workedOutAt} from stock at {fixtures.stockAt}. Based on {fixtures.forecastSource}.
+              Change anything, or add more to each order.
             </p>
           )}
         </div>
-      </div>
-      <div className={s.tabs} role="tablist" aria-label="Start from">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'predictive'}
-          className={cx(s.tab, mode === 'predictive' && s.tabActive)}
-          onClick={() => basket.switchMode('predictive')}
-        >
-          Predictive orders <span className={s.tabCount}>{basket.predictiveCount}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'manual'}
-          className={cx(s.tab, mode === 'manual' && s.tabActive)}
-          onClick={() => basket.switchMode('manual')}
-        >
-          Order manually
-        </button>
       </div>
     </header>
   );
@@ -187,11 +169,13 @@ function SalesForecastStrip({ tiles, today }: { tiles: ForecastTile[]; today: st
 function ManualSuppliers({ basket }: { basket: BasketState }) {
   const [browsing, setBrowsing] = useState<string | null>(null);
   const { fixtures } = basket;
-  const supplier = fixtures.suppliers.find((sup) => sup.id === browsing);
+  const others = fixtures.suppliers.filter((sup) => !basket.visibleOrders.some((o) => o.supplierId === sup.id && !o.addOnFor));
+  const supplier = others.find((sup) => sup.id === browsing);
+  if (others.length === 0) return null;
   return (
     <section className={s.card} aria-labelledby="your-suppliers">
       <div style={{ padding: '14px 14px 0' }}>
-        <h2 id="your-suppliers" className={s.sectionTitle}>Your suppliers</h2>
+        <h2 id="your-suppliers" className={s.sectionTitle}>Order from another supplier</h2>
       </div>
       <table className={s.table}>
         <thead>
@@ -202,7 +186,7 @@ function ManualSuppliers({ basket }: { basket: BasketState }) {
           </tr>
         </thead>
         <tbody>
-          {fixtures.suppliers.map((sup) => (
+          {others.map((sup) => (
             <tr key={sup.id}>
               <td className={s.supplierName}>{sup.name}</td>
               <td className={s.categoriesCol}>
@@ -238,11 +222,10 @@ function ManualSuppliers({ basket }: { basket: BasketState }) {
 }
 
 export default function BasketView({ basket, now }: { basket: BasketState; now: Date }) {
-  const { fixtures, mode, visibleOrders, ordersWithLines, basketTotal } = basket;
-  const [confirmClear, setConfirmClear] = useState(false);
+  const { fixtures, visibleOrders, ordersWithLines, basketTotal } = basket;
   const searchRef = useRef<HTMLDivElement>(null);
   const demand = fixtures.demandChange;
-  const cards = visibleOrders.filter((o) => o.lines.length > 0);
+  const cards = visibleOrders.filter((o) => o.lines.length > 0 || basket.cleared.has(o.id));
 
   const continueShopping = () => {
     const input = searchRef.current?.querySelector('input');
@@ -257,24 +240,15 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <BasketHeader basket={basket} now={now} />
           <div className={s.grid}>
             <div className={s.stack}>
-              {mode === 'predictive' ? (
-                <>
-                  <SinceLastLooked basket={basket} />
-                  <DueToday orders={ordersWithLines} now={now} />
-                  <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} />
-                  {demand && (
-                    <p className={s.note}>
-                      <CalendarClock size={16} aria-hidden />
-                      <span>
-                        Your orders allow for {demand.name} on {formatShortDate(demand.date)}, {demand.percent}% of a normal day.
-                      </span>
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className={cx(s.note, s.callout)}>
-                  {basket.predictiveCount === 1 ? 'Your predictive order is saved.' : `Your ${basket.predictiveCount} predictive orders are saved.`}{' '}
-                  Switch back to Predictive orders any time today.
+              <SinceLastLooked basket={basket} />
+              <DueToday orders={ordersWithLines} now={now} />
+              <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} />
+              {demand && (
+                <p className={s.note}>
+                  <CalendarClock size={16} aria-hidden />
+                  <span>
+                    Your orders allow for {demand.name} on {formatShortDate(demand.date)}, {demand.percent}% of a normal day.
+                  </span>
                 </p>
               )}
 
@@ -284,8 +258,9 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
               <div ref={searchRef}>
                 <ProductSearch
+                  title="Add to your orders"
                   placeholder="Search every supplier's products"
-                  label="Search every supplier's products"
+                  label="Search every supplier's products. Each product goes on its supplier's order."
                   products={fixtures.catalogue}
                   suppliers={fixtures.suppliers}
                   inBasket={basket.inBasket}
@@ -293,7 +268,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                 />
               </div>
 
-              {mode === 'manual' && <ManualSuppliers basket={basket} />}
+              <ManualSuppliers basket={basket} />
             </div>
             <SendPanel orders={ordersWithLines} total={basketTotal} />
           </div>
@@ -302,7 +277,6 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
       <div className={s.actionBar}>
         <div className={s.barInner}>
-          <Button onClick={() => setConfirmClear(true)} disabled={ordersWithLines.length === 0}>Clear basket</Button>
           <div className={s.barRight}>
             <Button onClick={continueShopping}>Continue shopping</Button>
             <Button onClick={basket.saveDraft} disabled={ordersWithLines.length === 0}>Save for later</Button>
@@ -313,23 +287,6 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
         </div>
       </div>
 
-      <Dialog open={confirmClear} onClose={() => setConfirmClear(false)} title="Clear basket?">
-        <p className={s.dialogBody}>
-          This sets today&apos;s suggested orders aside and removes everything you added. You can bring the suggestions back with Predictive orders, but not what you added.
-        </p>
-        <div className={s.dialogActions}>
-          <Button onClick={() => setConfirmClear(false)}>Cancel</Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              basket.clearBasket();
-              setConfirmClear(false);
-            }}
-          >
-            Clear basket
-          </Button>
-        </div>
-      </Dialog>
     </>
   );
 }

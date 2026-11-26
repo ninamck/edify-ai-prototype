@@ -76,8 +76,8 @@ export function ProductSearch({
                     {supplier?.name} · {formatMoney(item.unitPrice, supplier?.currency)} per {item.orderUnit}
                   </div>
                 </div>
-                <Button size="sm" onClick={() => onAdd(item)} disabled={added} aria-label={added ? `${item.name} is in your basket` : `Add ${item.name}`}>
-                  {added ? 'In basket' : 'Add'}
+                <Button size="sm" onClick={() => onAdd(item)} disabled={added} aria-label={added ? `${item.name} is on your ${supplier?.name ?? ''} order` : `Add ${item.name}`}>
+                  {added ? 'Added' : 'Add'}
                 </Button>
               </li>
             );

@@ -111,6 +111,7 @@ As Pret King's Cross, open **Ordering** (`/assisted-ordering`).
 
 Decisions on the walk:
 
+- There's one basket. Edify's orders are the starting point, anything added goes onto that supplier's order ("Adding to BFL · arrives Mon 30 Nov"), and **Clear Edify's suggestions** is a quiet link on each order that keeps what the shop added. Do any managers need a blank sheet more prominently than that?
 - Does the sum read the way a manager would explain it out loud?
 - Safety stock is half a day's use. Is that Pret's rule?
 

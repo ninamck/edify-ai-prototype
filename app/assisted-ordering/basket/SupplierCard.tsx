@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Clock, Plus, Snowflake, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
-import { Badge, Button } from './ui';
+import { Badge, Button, Dialog } from './ui';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
 import { deliveryNote, freshPastCutOff } from './logic';
 import { ProductSearch } from './ProductSearch';
@@ -134,12 +134,53 @@ function FrozenAddOn({ order, basket, closedOn }: { order: ActiveOrder; basket: 
   );
 }
 
+function SuggestionsControl({ order, basket }: { order: ActiveOrder; basket: BasketState }) {
+  const [confirming, setConfirming] = useState(false);
+  const fromEdify = basket.fixtures.orders.some((o) => o.id === order.id);
+  if (!fromEdify) return null;
+  if (basket.cleared.has(order.id)) {
+    return (
+      <div className={s.cardFoot}>
+        <span>
+          {order.lines.length === 0 ? "Edify's suggestions are cleared. Add what you need above." : "Edify's suggestions are cleared. What you added stays."}
+        </span>
+        <button type="button" className={s.textLink} onClick={() => basket.restoreSuggestions(order)}>Bring them back</button>
+      </div>
+    );
+  }
+  return (
+    <div className={s.cardFoot}>
+      <button type="button" className={s.textLink} onClick={() => setConfirming(true)}>Clear Edify&apos;s suggestions</button>
+      <Dialog open={confirming} onClose={() => setConfirming(false)} title={`Clear Edify's suggestions from ${order.supplierName}?`}>
+        <p className={s.dialogBody}>
+          The lines Edify suggested come off this order. Anything you added stays. You can bring the suggestions back any time before cut-off.
+        </p>
+        <div className={s.dialogActions}>
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              basket.clearSuggestions(order);
+              setConfirming(false);
+            }}
+          >
+            Clear suggestions
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
 export default function SupplierCard({ order, basket, now }: { order: ActiveOrder; basket: BasketState; now: Date }) {
   const [adding, setAdding] = useState(false);
   const { fixtures } = basket;
   const products = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId && (!order.addOnFor || p.frozen));
   const addOnFor = order.addOnFor;
   const onAdd = addOnFor ? (item: CatalogueProduct) => basket.addFrozenAddOn(item, addOnFor) : basket.addProduct;
+  const addingTo = order.deliveryDate
+    ? `Adding to ${order.supplierName} · arrives ${formatShortDate(order.deliveryDate)}`
+    : `Adding to ${order.supplierName}`;
 
   return (
     <section className={s.card} aria-label={order.supplierName}>
@@ -158,7 +199,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
       {adding && (
         <div className={s.cardSearch}>
           <ProductSearch
-            title={`Add from ${order.supplierName}`}
+            title={addingTo}
             placeholder={`Search ${order.supplierName}'s products`}
             products={products}
             suppliers={fixtures.suppliers}
@@ -199,6 +240,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
           />
         ))}
       </ul>
+      <SuggestionsControl order={order} basket={basket} />
     </section>
   );
 }

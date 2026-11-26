@@ -12,7 +12,6 @@ import { needsReason, orderFigure } from './logic';
 import type { BasketLine, BasketOrder, CatalogueProduct } from './types';
 
 export type Step = 'basket' | 'checkout' | 'sent';
-export type Mode = 'predictive' | 'manual';
 export type LineReasons = { picked: string[]; other?: string };
 
 export type SentSummary = {
@@ -60,7 +59,8 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   );
 
   const [step, setStep] = useState<Step>('basket');
-  const [mode, setMode] = useState<Mode>('predictive');
+  /** Orders where the shop cleared Edify's suggestions. Lines they added stay. */
+  const [cleared, setCleared] = useState<Set<string>>(() => new Set());
   const [overrides, setOverrides] = useState<Record<string, number>>(() => resumedFrom?.overrides ?? {});
   const [removed, setRemoved] = useState<Set<string>>(() => (resumedFrom ? new Set(resumedFrom.removed) : startRemoved));
   const [stopped, setStopped] = useState<Set<string>>(() => new Set(resumedFrom?.stopped ?? []));
@@ -117,10 +117,10 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     [fixtures, addedLines],
   );
 
-  /** Orders on screen right now. Predictive orders are set aside in manual mode. */
+  /** Orders on screen right now: Edify's, with anything the shop added. */
   const visibleOrders = useMemo<ActiveOrder[]>(() => {
-    const source = mode === 'predictive' ? [...suggestedOrders, ...builtOrders] : builtOrders;
-    return source.map((order) => {
+    return [...suggestedOrders, ...builtOrders].map((raw) => {
+      const order = cleared.has(raw.id) ? { ...raw, lines: raw.lines.filter((l) => l.addedByYou) } : raw;
       const activeLines = order.lines.filter((l) => !removed.has(l.id) && !stopped.has(l.id) && (quantities[l.id] ?? 0) > 0);
       const total = activeLines.reduce((sum, l) => sum + (quantities[l.id] ?? 0) * l.unitPrice, 0);
       const deliveryDate = order.id in dates ? dates[order.id] : order.deliveryDate;
@@ -128,11 +128,10 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
       const cutOffAt = deliveryDate && supplier ? cutOffFor(supplier, deliveryDate) : order.cutOffAt;
       return { ...order, activeLines, total, deliveryDate, cutOffAt };
     });
-  }, [mode, suggestedOrders, builtOrders, removed, stopped, quantities, dates, fixtures]);
+  }, [cleared, suggestedOrders, builtOrders, removed, stopped, quantities, dates, fixtures]);
 
   const ordersWithLines = visibleOrders.filter((o) => o.activeLines.length > 0);
   const basketTotal = ordersWithLines.reduce((sum, o) => sum + toBase(o.total, o.currency), 0);
-  const predictiveCount = fixtures.orders.length;
 
   const setQuantity = useCallback((lineId: string, quantity: number) => {
     const next = Math.max(0, Math.round(quantity));
@@ -229,16 +228,18 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
       return next;
     });
 
-    const existing = mode === 'predictive' ? fixtures.orders.find((o) => o.supplierId === item.supplierId) : undefined;
+    const existing = fixtures.orders.find((o) => o.supplierId === item.supplierId);
+    const arrives = existing && (existing.id in dates ? dates[existing.id] : existing.deliveryDate);
+    const orderName = existing ? `${existing.supplierName}'s ${arrives ? `${formatShortDate(arrives)} ` : ''}order` : '';
     const matchingFixture = existing?.lines.find((l) => l.productId === item.productId);
-    if (existing && matchingFixture) {
+    if (existing && matchingFixture && !cleared.has(existing.id)) {
       undoRemove(matchingFixture);
-      showToast(`${item.name} is back in your ${existing.supplierName} order`);
+      showToast(`${item.name} is back in ${orderName}`);
       return;
     }
     if (existing) {
       setAddedLines((prev) => ({ ...prev, [existing.id]: [...(prev[existing.id] ?? []), line] }));
-      showToast(`${item.name} added to your ${existing.supplierName} order`);
+      showToast(`${item.name} added to ${orderName}`);
       return;
     }
     const supplier = fixtures.suppliers.find((s) => s.id === item.supplierId);
@@ -252,16 +253,21 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
       return [...prev, { ...newOrderFor(supplier, fixtures.today, now), lines: [line] }];
     });
     showToast(`${item.name} added to a new ${supplier.name} order`);
-  }, [fixtures, mode, now, showToast, undoRemove]);
+  }, [fixtures, cleared, dates, now, showToast, undoRemove]);
 
-  const clearBasket = useCallback(() => {
-    setMode('manual');
-    setBuiltOrders([]);
-    setAddedLines({});
-    showToast('Basket cleared');
+  const clearSuggestions = useCallback((order: BasketOrder) => {
+    setCleared((prev) => new Set(prev).add(order.id));
+    showToast(`Edify's suggestions cleared from ${order.supplierName}. What you added stays.`);
   }, [showToast]);
 
-  const switchMode = useCallback((next: Mode) => setMode(next), []);
+  const restoreSuggestions = useCallback((order: BasketOrder) => {
+    setCleared((prev) => {
+      const next = new Set(prev);
+      next.delete(order.id);
+      return next;
+    });
+    showToast(`Edify's suggestions are back in ${order.supplierName}`);
+  }, [showToast]);
 
   const setDeliveryDate = useCallback((orderId: string, date: string | null) => {
     setDates((prev) => ({ ...prev, [orderId]: date }));
@@ -343,7 +349,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
 
   const startAgain = useCallback(() => {
     setStep('basket');
-    setMode('predictive');
+    setCleared(new Set());
     setOverrides({});
     setRemoved(startRemoved);
     setStopped(new Set());
@@ -359,8 +365,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     fixtures,
     step,
     setStep,
-    mode,
-    switchMode,
+    cleared,
     quantities,
     removed,
     stopped,
@@ -368,7 +373,6 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     visibleOrders,
     ordersWithLines,
     basketTotal,
-    predictiveCount,
     notes,
     sent,
     toast,
@@ -380,7 +384,8 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     inBasket,
     addProduct,
     addFrozenAddOn,
-    clearBasket,
+    clearSuggestions,
+    restoreSuggestions,
     setDeliveryDate,
     setNote,
     placeOrders,
