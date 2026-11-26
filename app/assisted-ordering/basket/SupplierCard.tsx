@@ -5,7 +5,7 @@ import { Clock, Plus, RotateCcw, Snowflake, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, Dialog } from './ui';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
-import { deliveryNote, freshPastCutOff } from './logic';
+import { freshPastCutOff } from './logic';
 import { ProductSearch } from './ProductSearch';
 import type { ActiveOrder, BasketState } from './useBasket';
 import type { CatalogueProduct } from './types';
@@ -39,7 +39,6 @@ export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
 export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Date; action?: ReactNode }) {
   const urgency = order.cutOffAt && !order.addOnFor ? cutOffUrgency(order.cutOffAt, now) : 'normal';
   const fresh = freshPastCutOff(order, now);
-  const moved = deliveryNote(order);
   return (
     <div className={s.cardHeader}>
       <div style={{ minWidth: 0 }}>
@@ -49,6 +48,7 @@ export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Da
           {order.deliveryDate ? (
             <span>
               {order.cutOffAt && urgency === 'normal' && '· '}Arrives {formatShortDate(order.deliveryDate)}
+              {order.movedFrom && !order.addOnFor && ', the next delivery'}
               {order.dateEstimated && ' (estimated)'}
             </span>
           ) : (
@@ -62,7 +62,6 @@ export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Da
         {order.addOnFor && (
           <div className={s.cardNoteQuiet}>These join the order Edify sent at the cut-off.</div>
         )}
-        {moved && <div className={s.cardNoteQuiet}>{moved}</div>}
       </div>
       <div className={s.cardSide}>
         {action}

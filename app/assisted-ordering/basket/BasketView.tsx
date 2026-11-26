@@ -6,9 +6,10 @@ import s from './basket.module.css';
 import LastSent, { LastSentLine } from './LastSent';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
-  closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
+  addDays, closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
   formatTime, isoDate, parseIsoDate, relativeDayName,
 } from './format';
+import { deliveryOptions } from './fixtures';
 import { ProductSearch } from './ProductSearch';
 import SupplierCard from './SupplierCard';
 import SendPanel from './SendPanel';
@@ -143,14 +144,32 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
   );
 }
 
-function SalesForecastStrip({ tiles, today }: { tiles: ForecastTile[]; today: string }) {
+/** Each day an order covers, from its delivery until the supplier's next delivery, with what to say on the tile. */
+function coveredDays(basket: BasketState): Map<string, string> {
+  const { fixtures } = basket;
+  const days = new Map<string, string>();
+  for (const order of basket.visibleOrders) {
+    if (order.addOnFor || !order.deliveryDate || order.lines.length === 0) continue;
+    const supplier = fixtures.suppliers.find((sup) => sup.id === order.supplierId);
+    if (!supplier) continue;
+    const next = deliveryOptions(supplier, fixtures.today, 14).find((o) => o.date > order.deliveryDate!)?.date;
+    if (!next) continue;
+    for (let date = order.deliveryDate; date < next; date = addDays(date, 1)) {
+      days.set(date, date === order.deliveryDate ? `${order.supplierName} arrives` : `Covered by ${order.supplierName}`);
+    }
+  }
+  return days;
+}
+
+function SalesForecastStrip({ tiles, today, covered }: { tiles: ForecastTile[]; today: string; covered: Map<string, string> }) {
   return (
-    <ul className={s.strip} aria-label="Sales forecast">
-      {tiles.map((tile, index) => {
-        const name = relativeDayName(tile.date, today);
-        const label = index === 0 ? `${name} · ${formatShortDate(tile.date)}` : name;
+    <ul className={s.strip} aria-label="Sales forecast. The days your orders cover are highlighted">
+      {tiles.map((tile) => {
+        const label = relativeDayName(tile.date, today);
+        const cover = covered.get(tile.date);
         return (
-          <li key={tile.date} className={cx(s.tile, index === 0 && s.tileHero)}>
+          <li key={tile.date} className={cx(s.tile, cover ? s.tileHero : s.tileQuiet)}>
+            {cover && <div className={s.tileCover}>{cover}</div>}
             <div className={s.tileLabel}>{label}</div>
             <div className={s.tileAmount}>{tile.amount === null ? 'No forecast' : formatMoneyRounded(tile.amount)}</div>
             <div className={s.tileChange}>
@@ -238,6 +257,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
   const { fixtures, visibleOrders, ordersWithLines, basketTotal } = basket;
   const searchRef = useRef<HTMLDivElement>(null);
   const demand = fixtures.demandChange;
+  const covered = coveredDays(basket);
   const cards = visibleOrders.filter((o) => o.lines.length > 0 || basket.cleared.has(o.id));
 
   const continueShopping = () => {
@@ -256,8 +276,8 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
               <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
-              <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} />
-              {demand && (
+              <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} covered={covered} />
+              {demand && covered.has(demand.date) && (
                 <p className={s.note}>
                   <CalendarClock size={16} aria-hidden />
                   <span>

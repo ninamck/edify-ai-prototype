@@ -1,5 +1,5 @@
-import type { BasketLine, BasketOrder } from './types';
-import { cutOffUrgency, formatShortDate, plural, trimNumber, weekdayShort } from './format';
+import type { BasketLine } from './types';
+import { cutOffUrgency, plural, trimNumber, weekdayShort } from './format';
 
 export function orderFigure(quantity: number, line: Pick<BasketLine, 'orderUnit' | 'orderUnitPlural'>): string {
   return `${trimNumber(quantity)} ${quantity === 1 ? line.orderUnit : line.orderUnitPlural}`;
@@ -117,11 +117,6 @@ export function lastOrdersText(line: BasketLine): string {
 export function freshPastCutOff(order: { cutOffAt: Date | null; activeLines: BasketLine[] }, now: Date): BasketLine[] {
   if (!order.cutOffAt || cutOffUrgency(order.cutOffAt, now) !== 'passed') return [];
   return order.activeLines.filter((l) => !l.frozen);
-}
-
-export function deliveryNote(order: Pick<BasketOrder, 'movedFrom'>): string | null {
-  if (!order.movedFrom) return null;
-  return `Moved from ${formatShortDate(order.movedFrom)}: its cut-off has passed.`;
 }
 
 export function linesLabel(count: number): string {
