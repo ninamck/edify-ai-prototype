@@ -362,6 +362,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   }, [startRemoved]);
 
   return {
+    siteId: site.id,
     fixtures,
     step,
     setStep,

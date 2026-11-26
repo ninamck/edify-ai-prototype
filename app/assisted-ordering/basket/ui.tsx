@@ -31,9 +31,9 @@ export function Button({ variant = 'outline', size = 'md', className, type = 'bu
   );
 }
 
-export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'ok' | 'muted'; children: ReactNode }) {
+export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'ok' | 'bad' | 'muted'; children: ReactNode }) {
   return (
-    <span className={cx(s.badge, tone === 'warn' && s.badgeWarn, tone === 'ok' && s.badgeOk, tone === 'muted' && s.badgeMuted)}>
+    <span className={cx(s.badge, tone === 'warn' && s.badgeWarn, tone === 'ok' && s.badgeOk, tone === 'bad' && s.badgeBad, tone === 'muted' && s.badgeMuted)}>
       {children}
     </span>
   );

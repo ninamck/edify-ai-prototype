@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { CalendarClock, Clock, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
+import LastSent from './LastSent';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
   closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
@@ -242,6 +243,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
             <div className={s.stack}>
               <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
+              <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
               <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} />
               {demand && (
                 <p className={s.note}>
