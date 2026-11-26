@@ -102,38 +102,6 @@ export function MovMeter({ order }: { order: ActiveOrder }) {
   );
 }
 
-function FrozenAddOn({ order, basket, closedOn }: { order: ActiveOrder; basket: BasketState; closedOn: string }) {
-  const [adding, setAdding] = useState(false);
-  const { fixtures } = basket;
-  const frozen = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId && p.frozen);
-  if (frozen.length === 0) return null;
-  const addOn = basket.visibleOrders.find((o) => o.addOnFor === closedOn && o.supplierId === order.supplierId);
-  const day = formatShortDate(closedOn);
-  return (
-    <div className={s.cardSearch}>
-      <div className={s.cardNoteQuiet} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <span>Frozen lines can still go on {day}&apos;s delivery.</span>
-        <Button size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
-          <Snowflake size={14} aria-hidden /> Add frozen to {day}
-        </Button>
-      </div>
-      {adding && (
-        <ProductSearch
-          title={`Add frozen to ${day}`}
-          placeholder={`Search ${order.supplierName}'s frozen products`}
-          products={frozen}
-          suppliers={fixtures.suppliers}
-          inBasket={(productId) => !!addOn?.activeLines.some((l) => l.productId === productId)}
-          onAdd={(item) => basket.addFrozenAddOn(item, closedOn)}
-          onClose={() => setAdding(false)}
-          showAllWhenEmpty
-          autoFocus
-        />
-      )}
-    </div>
-  );
-}
-
 function ClearedBanner({ order, basket }: { order: ActiveOrder; basket: BasketState }) {
   const original = basket.fixtures.orders.find((o) => o.id === order.id);
   if (!original || !basket.cleared.has(order.id)) return null;
@@ -193,6 +161,18 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
   const addingTo = order.deliveryDate
     ? `Adding to ${order.supplierName} · arrives ${formatShortDate(order.deliveryDate)}`
     : `Adding to ${order.supplierName}`;
+  const closedOn = !addOnFor ? order.movedFrom : undefined;
+  const addOn = closedOn && basket.visibleOrders.find((o) => o.addOnFor === closedOn && o.supplierId === order.supplierId);
+  const earlier = closedOn && order.deliveryDate
+    ? {
+        day: formatShortDate(closedOn),
+        laterDay: formatShortDate(order.deliveryDate),
+        applies: (item: CatalogueProduct) => !!item.frozen,
+        inBasket: (productId: string) => !!addOn && addOn.activeLines.some((l) => l.productId === productId),
+        laterInBasket: (productId: string) => order.activeLines.some((l) => l.productId === productId),
+        onAdd: (item: CatalogueProduct) => basket.addFrozenAddOn(item, closedOn),
+      }
+    : undefined;
 
   return (
     <section className={s.card} aria-label={order.supplierName}>
@@ -207,7 +187,6 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
       />
       <MovMeter order={order} />
       <ClearedBanner order={order} basket={basket} />
-      {order.movedFrom && !order.addOnFor && <FrozenAddOn order={order} basket={basket} closedOn={order.movedFrom} />}
 
       {adding && (
         <div className={s.cardSearch}>
@@ -218,6 +197,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
             suppliers={fixtures.suppliers}
             inBasket={basket.inBasket}
             onAdd={onAdd}
+            earlier={earlier}
             onClose={() => setAdding(false)}
             showAllWhenEmpty
             autoFocus

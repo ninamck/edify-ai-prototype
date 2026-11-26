@@ -396,6 +396,11 @@
   color: var(--muted);
 }
 .cardFoot:has(> .textLink:only-child) { justify-content: flex-end; }
+.resultChoice { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+@media (max-width: 640px) {
+  .result:has(> .resultChoice) { flex-wrap: wrap; }
+  .resultChoice { width: 100%; justify-content: flex-start; }
+}
 .clearedBanner {
   display: flex;
   flex-wrap: wrap;

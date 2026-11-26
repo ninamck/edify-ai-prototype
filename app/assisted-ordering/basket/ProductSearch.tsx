@@ -18,6 +18,7 @@ export function ProductSearch({
   showAllWhenEmpty,
   autoFocus,
   label = 'Search products',
+  earlier,
 }: {
   title?: string;
   placeholder: string;
@@ -29,6 +30,15 @@ export function ProductSearch({
   showAllWhenEmpty?: boolean;
   autoFocus?: boolean;
   label?: string;
+  /** Lets some products go on an earlier delivery whose cut-off has passed for everything else. */
+  earlier?: {
+    day: string;
+    laterDay: string;
+    applies: (item: CatalogueProduct) => boolean;
+    inBasket: (productId: string) => boolean;
+    laterInBasket: (productId: string) => boolean;
+    onAdd: (item: CatalogueProduct) => void;
+  };
 }) {
   const [query, setQuery] = useState('');
   const inputId = useId();
@@ -68,17 +78,39 @@ export function ProductSearch({
           {matches.slice(0, 8).map((item) => {
             const supplier = suppliers.find((sup) => sup.id === item.supplierId);
             const added = inBasket(item.productId);
+            const early = earlier?.applies(item) ? earlier : undefined;
             return (
               <li key={item.productId} className={s.result}>
                 <div style={{ minWidth: 0 }}>
                   <div className={s.resultName}>{item.name}</div>
                   <div className={s.resultMeta}>
                     {supplier?.name} · {formatMoney(item.unitPrice, supplier?.currency)} per {item.orderUnit}
+                    {early && ` · Frozen, can still go on ${early.day}`}
                   </div>
                 </div>
-                <Button size="sm" onClick={() => onAdd(item)} disabled={added} aria-label={added ? `${item.name} is on your ${supplier?.name ?? ''} order` : `Add ${item.name}`}>
-                  {added ? 'Added' : 'Add'}
-                </Button>
+                {early ? (
+                  <div className={s.resultChoice} role="group" aria-label={`Add ${item.name} to`}>
+                    <span className={s.resultMeta} aria-hidden>Add to</span>
+                    {[
+                      { day: early.day, added: early.inBasket(item.productId), add: () => early.onAdd(item) },
+                      { day: early.laterDay, added: early.laterInBasket(item.productId), add: () => onAdd(item) },
+                    ].map((choice) => (
+                      <Button
+                        key={choice.day}
+                        size="sm"
+                        onClick={choice.add}
+                        disabled={choice.added}
+                        aria-label={choice.added ? `${item.name} is on ${choice.day}'s delivery` : `Add ${item.name} to ${choice.day}'s delivery`}
+                      >
+                        {choice.added ? `On ${choice.day}` : choice.day}
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <Button size="sm" onClick={() => onAdd(item)} disabled={added} aria-label={added ? `${item.name} is on your ${supplier?.name ?? ''} order` : `Add ${item.name}`}>
+                    {added ? 'Added' : 'Add'}
+                  </Button>
+                )}
               </li>
             );
           })}
