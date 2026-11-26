@@ -23,10 +23,6 @@ function dayLabel(date: string, today: string): string {
   return date === today ? 'Today' : `${weekdayShort(date)} ${Number(date.slice(8, 10))}`;
 }
 
-function differsFromUsual(day: UseDay): boolean {
-  return day.usual > 0 && Math.abs(day.quantity - day.usual) / day.usual >= 0.1;
-}
-
 const tenth = (n: number) => trimNumber(Math.round(n * 10) / 10);
 
 /** What covers each day's use: stock first, then this order. Stock units. */
@@ -69,10 +65,10 @@ function CoverBar({ cover, direction }: { cover: DayCover; direction: 'up' | 'ac
 }
 
 function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: BasketLine; deliveryDate: string | null; today: string; layout: Layout; quantity: number }) {
-  const days = coverDays(line, deliveryDate, quantity);
-  const busiest = Math.max(...line.forecast.map((d) => d.quantity));
-  const scale = (day: UseDay) => (busiest > 0 ? Math.max(8, (day.quantity / busiest) * 100) : 8);
   const until = line.workings?.needUntil;
+  const days = coverDays(line, deliveryDate, quantity).filter((d) => !until || d.day.date <= until);
+  const busiest = Math.max(...days.map((d) => d.day.quantity));
+  const scale = (day: UseDay) => (busiest > 0 ? Math.max(8, (day.quantity / busiest) * 100) : 8);
   const firstShort = days.find((d) => !d.later && d.short > SHORT_EPSILON)?.day.date;
   const current = days.filter((d) => !d.later);
 
@@ -80,7 +76,6 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
     current.some((d) => d.stock > 0) && { key: 'stock', label: line.incoming.length ? 'On hand and arriving' : 'On hand', className: s.coverStock },
     current.some((d) => d.order > 0) && { key: 'order', label: 'This order', className: s.coverOrder },
     firstShort && { key: 'short', label: 'Short', className: s.coverShort },
-    days.some((d) => d.later) && { key: 'later', label: 'Next order covers', className: s.coverLater },
   ].filter((x): x is { key: string; label: string; className: string } => !!x);
 
   const markers = (date: string) => (
@@ -90,7 +85,6 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
       {date === until && <span className={s.coverMarker}>Next order</span>}
     </>
   );
-  const usual = (day: UseDay) => differsFromUsual(day) && <span className={s.barSub}>usually {tenth(day.usual)}</span>;
 
   return (
     <>
@@ -118,7 +112,6 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
               <span className={cx(s.dayRowValue, s.barValue)}>{tenth(cover.day.quantity)}</span>
               <span className={s.dayRowMarkers}>
                 {markers(cover.day.date)}
-                {usual(cover.day)}
               </span>
             </li>
           ))}
@@ -134,7 +127,6 @@ function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: Bas
               </span>
               <span className={s.barLabel}>{dayLabel(cover.day.date, today)}</span>
               <span className={s.barValue}>{tenth(cover.day.quantity)}</span>
-              {usual(cover.day)}
               {markers(cover.day.date)}
             </li>
           ))}
