@@ -1,34 +1,142 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { usePretState, useWalkthroughMode } from '@/components/Pret/pretStore';
-import { hm } from '@/components/Pret/dayplan/planner';
-import { SEED_TV_STATE, TV_SHOP_NAME, screenAt, type TvState } from './kitchenTvData';
-import { partsFor } from './tvDayparts';
-import { C, T, LABEL, NUM } from './tvTheme';
-import AlertBand from './AlertBand';
-import MakeNow from './MakeNow';
-import SalesPace from './SalesPace';
-import KitchenPace from './KitchenPace';
-import CleaningDuties from './CleaningDuties';
-import DemoBar from './DemoBar';
+import { SEED_TV_STATE, screenAt, type TvMode, type TvState } from './kitchenTvData';
+import type { TileId } from './tvDayparts';
+import { C, FONT, RADIUS } from './tvTheme';
+import TvHeader from './TvHeader';
+import RunTile from './RunTile';
+import SalesTile from './SalesTile';
+import PaceTile from './PaceTile';
+import DutiesTile from './DutiesTile';
+import OnDemandTile from './OnDemandTile';
+import DemoBar, { type PlaySpeed } from './DemoBar';
 
 const W = 1920;
 const H = 1080;
-const PAD = 28;
-const GAP = 20;
-const HEADER = 112;
-const ALERT = 132;
-const EASE = '700ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+// The 12-column, 2-row grid under the header, in stage pixels.
+const GX = 40;
+const GY = 149;
+const GW = 1840;
+const GH = 891;
+const GAP = 24;
+const COL = (GW - 11 * GAP) / 12;
+const ROW = (GH - GAP) / 2;
+const x = (col: number) => GX + col * (COL + GAP);
+const w = (span: number) => span * COL + (span - 1) * GAP;
+const RAIL_X = x(8);
+const RAIL_W = w(4);
+const HALF_W = (RAIL_W - GAP) / 2;
+// Rail heights from the reference layouts.
+const HALF_H = 223;
+const DUTIES_RAIL_H = 273;
+const ONDEMAND_RAIL_H = 223;
+
+type Rect = { left: number; top: number; width: number; height: number; radius: number };
+type Variant = 'steady' | 'hero' | 'rail' | 'half';
+type Place = Rect & { variant: Variant };
+
+const full = (col: number, span: number, row: 0 | 1, rows = 1): Rect => ({
+  left: x(col),
+  top: GY + row * (ROW + GAP),
+  width: w(span),
+  height: rows === 2 ? GH : ROW,
+  radius: RADIUS.tile,
+});
+const rail = (top: number, height: number, left = RAIL_X, width = RAIL_W): Rect => ({ left, top, width, height, radius: RADIUS.rail });
+
+/** Where every tile sits in each mode. One hero at a time; the rest stack in the rail and keep their colour. */
+function layout(mode: TvMode): Record<TileId, Place> {
+  const bottom = GY + GH - HALF_H;
+  const halves = {
+    run: { ...rail(bottom, HALF_H, RAIL_X, HALF_W), variant: 'half' as const },
+    pace: { ...rail(bottom, HALF_H, RAIL_X + HALF_W + GAP, HALF_W), variant: 'half' as const },
+  };
+  if (mode === 'on-demand') {
+    const salesH = GH - DUTIES_RAIL_H - HALF_H - 2 * GAP;
+    return {
+      onDemand: { ...full(0, 8, 0, 2), variant: 'hero' },
+      sales: { ...rail(GY, salesH), variant: 'rail' },
+      duties: { ...rail(GY + salesH + GAP, DUTIES_RAIL_H), variant: 'rail' },
+      ...halves,
+    };
+  }
+  if (mode === 'bench-clean' || mode === 'recall') {
+    const salesH = GH - ONDEMAND_RAIL_H - HALF_H - 2 * GAP;
+    return {
+      duties: { ...full(0, 8, 0, 2), variant: 'hero' },
+      sales: { ...rail(GY, salesH), variant: 'rail' },
+      onDemand: { ...rail(GY + salesH + GAP, ONDEMAND_RAIL_H), variant: 'rail' },
+      ...halves,
+    };
+  }
+  return {
+    run: { ...full(0, 4, 0, 2), variant: 'steady' },
+    sales: { ...full(4, 5, 0), variant: 'steady' },
+    pace: { ...full(9, 3, 0), variant: 'steady' },
+    duties: { ...full(4, 5, 1), variant: 'steady' },
+    onDemand: { ...full(9, 3, 1), variant: 'steady' },
+  };
+}
+
+const NAME: Record<TileId, string> = {
+  run: 'Production run',
+  sales: 'Sales today',
+  pace: 'Kitchen pace',
+  duties: 'Duties',
+  onDemand: 'On demand',
+};
+
+const GROUND: Record<TileId, string> = {
+  run: C.tileRun,
+  sales: C.tileSales,
+  pace: C.tilePace,
+  duties: C.tileDuties,
+  onDemand: C.tilePlain,
+};
+
+const CSS = `
+.ktv-tile { transition: left 500ms cubic-bezier(0.22, 1, 0.36, 1), top 500ms cubic-bezier(0.22, 1, 0.36, 1), width 500ms cubic-bezier(0.22, 1, 0.36, 1), height 500ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 500ms ease, background-color 500ms ease, color 500ms ease; }
+.ktv-fade { animation: ktv-fade 450ms ease both; }
+@keyframes ktv-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ktv-tile { transition: none; }
+  .ktv-fade { animation: none; }
+}
+`;
+
+function Tile({ id, place, ground, ink, hero, contentKey, children }: { id: TileId; place: Place; ground: string; ink: string; hero: boolean; contentKey: string; children: ReactNode }) {
+  const style: CSSProperties = {
+    position: 'absolute',
+    left: place.left,
+    top: place.top,
+    width: place.width,
+    height: place.height,
+    borderRadius: place.radius,
+    background: ground,
+    color: ink,
+    overflow: 'hidden',
+    zIndex: hero ? 2 : 1,
+  };
+  return (
+    <section aria-label={NAME[id]} className="ktv-tile" style={style}>
+      <div key={contentKey} className="ktv-fade" style={{ height: '100%' }}>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 /**
- * The kitchen TV: one 1920x1080 stage scaled to whatever screen it's on, so
- * a laptop preview matches the 120-inch screen. Display only.
+ * The kitchen screen: one 1920x1080 stage scaled to whatever screen it's on,
+ * so a laptop preview matches the 120-inch screen. Display only.
  */
 export default function KitchenTv() {
   const [state, setState] = usePretState<TvState>('kitchen-tv', SEED_TV_STATE);
   const [walkthrough] = useWalkthroughMode();
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<PlaySpeed | null>(null);
   const [scale, setScale] = useState(0);
   const [barOpen, setBarOpen] = useState<boolean | null>(null);
 
@@ -49,24 +157,28 @@ export default function KitchenTv() {
 
   useEffect(() => {
     if (!playing) return;
-    const id = window.setInterval(() => setState(s => ({ ...s, clock: Math.min(s.clock + 1, 20 * 60) })), 1000);
+    const step = playing === 'real' ? 1 / 60 : 1;
+    const id = window.setInterval(() => setState(s => ({ ...s, clock: Math.min(s.clock + step, 20 * 60) })), 1000);
     return () => window.clearInterval(id);
   }, [playing, setState]);
 
   const screen = useMemo(() => screenAt(state), [state]);
-  const { part } = screen;
-  const parts = useMemo(() => partsFor(), []);
-  const nextPart = parts[parts.findIndex(p => p.id === part.id) + 1];
-  const alertH = screen.alerts.length > 0 ? ALERT + GAP : 0;
-  const bodyH = H - PAD * 2 - HEADER - GAP - alertH - GAP - part.stripHeight;
-  const bodyW = W - PAD * 2;
-  const makeW = Math.round((bodyW - GAP) * part.makeWidth);
-  const salesH = Math.round((bodyH - GAP) * part.salesHeight);
+  const places = layout(screen.mode);
+  const heroId = screen.mode === 'on-demand' ? 'onDemand' : screen.mode === 'bench-clean' || screen.mode === 'recall' ? 'duties' : null;
 
-  if (scale === 0) return <div style={{ position: 'fixed', inset: 0, background: C.bg }} />;
+  const content: Record<TileId, ReactNode> = {
+    run: <RunTile run={screen.run} variant={places.run.variant === 'half' ? 'half' : 'steady'} />,
+    sales: <SalesTile sales={screen.sales} opens={screen.day.open} variant={places.sales.variant === 'rail' ? 'rail' : 'steady'} />,
+    pace: <PaceTile pace={screen.pace} variant={places.pace.variant === 'half' ? 'half' : 'steady'} />,
+    duties: <DutiesTile screen={screen} variant={places.duties.variant as 'steady' | 'rail' | 'hero'} />,
+    onDemand: <OnDemandTile screen={screen} variant={places.onDemand.variant as 'steady' | 'rail' | 'hero'} />,
+  };
+
+  if (scale === 0) return <div style={{ position: 'fixed', inset: 0, background: C.ground }} />;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: C.bg, overflow: 'hidden', fontFamily: 'var(--font-primary)' }}>
+    <div style={{ position: 'fixed', inset: 0, background: C.ground, overflow: 'hidden', fontFamily: FONT }}>
+      <style>{CSS}</style>
       <div
         style={{
           position: 'absolute',
@@ -76,69 +188,29 @@ export default function KitchenTv() {
           height: H,
           transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: 'center',
-          background: C.bg,
-          color: C.text,
-          padding: PAD,
           boxSizing: 'border-box',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: GAP,
+          padding: '36px 40px 40px',
+          background: C.ground,
+          color: C.ink,
+          fontFamily: FONT,
           WebkitFontSmoothing: 'antialiased',
         }}
       >
-        <header style={{ height: HEADER, display: 'flex', alignItems: 'center', gap: 32, flexShrink: 0 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: T.title, fontWeight: 700, lineHeight: 1.05 }}>{TV_SHOP_NAME}</div>
-            <div style={{ ...LABEL, marginTop: 6 }}>Kitchen</div>
-          </div>
-          <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
-            <div style={{ fontSize: T.bodyL, fontWeight: 700, color: part.rush ? C.hot : C.text, lineHeight: 1.1 }}>{part.label}</div>
-            <div style={{ fontSize: T.label, fontWeight: 600, color: C.text2, marginTop: 6 }}>
-              {nextPart ? `Until ${hm(part.to)}, then ${nextPart.label.toLowerCase()}` : `Shop closes ${hm(part.close)}`}
-            </div>
-          </div>
-          <div style={{ width: 2, alignSelf: 'stretch', background: C.border }} />
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ ...NUM, fontSize: T.num }}>{hm(screen.now)}</div>
-            <div style={{ fontSize: T.label, fontWeight: 600, color: C.text2, marginTop: 4 }}>
-              {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </div>
-          </div>
-        </header>
-
-        <div style={{ height: alertH ? ALERT : 0, marginBottom: alertH ? 0 : -GAP, transition: `height ${EASE}, margin ${EASE}`, overflow: 'hidden', flexShrink: 0 }}>
-          <AlertBand alerts={screen.alerts} height={ALERT} />
-        </div>
-
-        <div style={{ height: bodyH, display: 'flex', gap: GAP, transition: `height ${EASE}`, flexShrink: 0 }}>
-          <div style={{ width: makeW, display: 'flex', transition: `width ${EASE}`, flexShrink: 0 }}>
-            <MakeNow screen={screen} size={part.sizes.make} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: GAP }}>
-            <div style={{ height: salesH, display: 'flex', transition: `height ${EASE}`, flexShrink: 0 }}>
-              <SalesPace screen={screen} size={part.sizes.sales} />
-            </div>
-            <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-              <KitchenPace screen={screen} size={part.sizes.kitchen} />
-            </div>
-          </div>
-        </div>
-
-        <div style={{ height: part.stripHeight, display: 'flex', transition: `height ${EASE}`, flexShrink: 0 }}>
-          <CleaningDuties screen={screen} size={part.sizes.cleaning} />
-        </div>
+        <TvHeader screen={screen} />
+        {(Object.keys(places) as TileId[]).map(id => {
+          const hero = id === heroId;
+          const recallHero = hero && screen.mode === 'recall';
+          const ground = recallHero ? C.heroRecall : id === 'onDemand' && hero ? C.heroOnDemand : GROUND[id];
+          const ink = recallHero ? C.inkStrong : id === 'duties' || (id === 'onDemand' && hero) ? C.white : C.ink;
+          return (
+            <Tile key={id} id={id} place={places[id]} ground={ground} ink={ink} hero={hero} contentKey={hero ? `hero-${screen.mode}` : places[id].variant}>
+              {content[id]}
+            </Tile>
+          );
+        })}
       </div>
 
-      <DemoBar
-        open={barOpen ?? !walkthrough}
-        onClose={() => setBarOpen(false)}
-        state={state}
-        setState={setState}
-        playing={playing}
-        setPlaying={setPlaying}
-        parts={parts}
-        currentPart={part.id}
-      />
+      <DemoBar open={barOpen ?? !walkthrough} onClose={() => setBarOpen(false)} state={state} setState={setState} playing={playing} setPlaying={setPlaying} liveJobId={screen.onDemand.queue[0]?.id ?? null} recallLive={screen.recall != null} cutoffLive={screen.cutoff != null} />
     </div>
   );
 }

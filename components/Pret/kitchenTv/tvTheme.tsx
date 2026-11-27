@@ -1,131 +1,119 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, PauseCircle } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 
 /**
- * Sizes are pixels on a 1920x1080 stage that scales to the screen. The
- * smallest text is 30px, 2.8% of the height: about 4cm on a 120-inch TV.
- * Every text colour clears AA (4.5:1) on `panel` and on its own tinted surface.
+ * Tokens from the kitchen screen design direction. Sizes are pixels on a
+ * 1920x1080 stage that scales to the screen. Nothing is smaller than 24px.
  */
 export const C = {
-  bg: '#ffffff',
-  panel: '#f6f4f1',
-  raised: '#e9e5e0',
-  border: '#e2ddd6',
-  text: '#1a1714',
-  text2: '#3d3731',
-  muted: '#655b52',
-  track: '#e2ddd6',
-  green: '#157a3e',
-  greenSurface: '#e1f3e7',
-  amber: '#8a5300',
-  amberSurface: '#fcefd2',
-  red: '#b42318',
-  redSurface: '#fde7e4',
-  hot: '#b23c0a',
-  hotSurface: '#fff0e5',
-  forecast: '#8d8781',
-  alertRed: '#b42318',
-  alertAmber: '#fbbf24',
-  onAmber: '#1c1306',
+  ground: '#FCF6E8',
+  ink: '#08205E',
+  inkStrong: '#020817',
+  inkSoft: '#0C318D',
+  tileRun: '#C7D5FA',
+  tileSales: '#6990F2',
+  tilePace: '#FFCCD7',
+  tileDuties: '#08205E',
+  tilePlain: '#FFFFFF',
+  /** Open question: navy is also the Duties colour. Change it here only. */
+  heroOnDemand: '#08205E',
+  /** Not in the design: the recall hero. Pale pink, because bright pink is never a ground. */
+  heroRecall: '#FFE5EB',
+  accentBlue: '#4374EF',
+  blueLight: '#A1B9F7',
+  blueLighter: '#C7D5FA',
+  /** Small alert discs only. Never a tile or page ground. */
+  signal: '#FF315D',
+  signalTint: '#FFE5EB',
+  cream: '#F9EDD2',
+  white: '#FFFFFF',
 } as const;
 
-export const T = {
-  label: 30,
-  body: 36,
-  bodyL: 44,
-  title: 56,
-  num: 96,
-  big: 132,
-  hero: 180,
-} as const;
+export const FONT = 'var(--font-tv), Poppins, system-ui, sans-serif';
 
-export const LABEL: CSSProperties = {
-  fontSize: T.label,
-  fontWeight: 700,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
-  color: C.muted,
-  lineHeight: 1.1,
-};
+export const RADIUS = { tile: 40, rail: 36, row: 22, strip: 28 } as const;
 
-export const NUM: CSSProperties = { fontVariantNumeric: 'tabular-nums', fontWeight: 700, lineHeight: 0.95, letterSpacing: '-0.02em' };
+export const LABEL: CSSProperties = { fontSize: 26, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', lineHeight: 1.15 };
 
-export function Panel({ title, icon, aside, children, style, dense }: { title: string; icon: ReactNode; aside?: ReactNode; children: ReactNode; style?: CSSProperties; dense?: boolean }) {
-  return (
-    <section
-      aria-label={title}
-      style={{
-        background: C.panel,
-        border: `2px solid ${C.border}`,
-        borderRadius: 28,
-        padding: dense ? '16px 28px' : '22px 30px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: dense ? 8 : 16,
-        minWidth: 0,
-        minHeight: 0,
-        overflow: 'hidden',
-        ...style,
-      }}
-    >
-      <header style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, minWidth: 0 }}>
-        <span style={{ display: 'flex', color: C.muted, flexShrink: 0 }}>{icon}</span>
-        <h2 style={{ ...LABEL, margin: 0, color: C.text2, whiteSpace: 'nowrap', flexShrink: 0 }}>{title}</h2>
-        {aside && <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>{aside}</div>}
-      </header>
-      {children}
-    </section>
-  );
-}
+/** Numerals and headlines: 800 with slight negative letter-spacing. */
+export const BIG = (size: number, tight = -0.03): CSSProperties => ({
+  fontSize: size,
+  fontWeight: 800,
+  lineHeight: 1,
+  letterSpacing: `${tight}em`,
+  fontVariantNumeric: 'tabular-nums',
+});
 
-export type Tone = 'good' | 'watch' | 'bad' | 'quiet';
-
-const TONE: Record<Tone, { fg: string; bg: string; Icon: typeof Clock }> = {
-  good: { fg: C.green, bg: C.greenSurface, Icon: CheckCircle2 },
-  watch: { fg: C.amber, bg: C.amberSurface, Icon: Clock },
-  bad: { fg: C.red, bg: C.redSurface, Icon: AlertTriangle },
-  quiet: { fg: C.text2, bg: C.raised, Icon: PauseCircle },
-};
-
-/** Status is never colour alone: always an icon and a word. */
-export function Status({ tone, children, size = T.label }: { tone: Tone; children: ReactNode; size?: number }) {
-  const { fg, bg, Icon } = TONE[tone];
+export function Pill({ children, bg, fg, size = 26, outline }: { children: ReactNode; bg?: string; fg?: string; size?: number; outline?: string }) {
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 10,
-        padding: `${Math.round(size * 0.2)}px ${Math.round(size * 0.5)}px`,
-        borderRadius: 999,
-        background: bg,
-        color: fg,
         fontSize: size,
         fontWeight: 700,
+        padding: outline ? `${Math.round(size * 0.24)}px ${Math.round(size * 0.82)}px` : `${Math.round(size * 0.3)}px ${Math.round(size * 0.85)}px`,
+        borderRadius: 999,
+        background: bg ?? 'transparent',
+        color: fg,
+        border: outline ? `3px solid ${outline}` : undefined,
         whiteSpace: 'nowrap',
-        lineHeight: 1.1,
+        lineHeight: 1.15,
       }}
     >
-      <Icon size={Math.round(size * 0.95)} strokeWidth={2.5} aria-hidden />
       {children}
     </span>
   );
 }
 
-export function Bar({ value, total, colour = C.green, height = 18 }: { value: number; total: number; colour?: string; height?: number }) {
-  const pct = total > 0 ? Math.min(100, (value / total) * 100) : 0;
+export function Track({ pct, height, track, fill }: { pct: number; height: number; track: string; fill: string }) {
   return (
-    <div aria-hidden style={{ height, borderRadius: height, background: C.track, overflow: 'hidden' }}>
-      <div style={{ width: `${pct}%`, height: '100%', borderRadius: height, background: colour, transition: 'width 600ms ease' }} />
+    <div aria-hidden style={{ height, borderRadius: 999, background: track, flexShrink: 0 }}>
+      <div style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: '100%', borderRadius: 999, background: fill, transition: 'width 600ms ease' }} />
     </div>
   );
 }
 
-export const n = (v: number) => Math.round(v).toLocaleString('en-GB');
+export type DiscKind = 'overdue' | 'due-soon' | 'later' | 'done' | 'done-on-white' | 'ring-white';
 
-export function minsLabel(m: number): string {
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r === 0 ? `${h}h` : `${h}h ${r}m`;
+/** Status discs: shape and icon carry the meaning as well as colour. */
+export function Disc({ kind, size = 46 }: { kind: DiscKind; size?: number }) {
+  const base: CSSProperties = { width: size, height: size, borderRadius: 999, flexShrink: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+  const icon = Math.round(size * 0.56);
+  switch (kind) {
+    case 'overdue':
+      return (
+        <span style={{ ...base, background: C.signal }}>
+          <TriangleAlert size={icon} color={C.inkStrong} strokeWidth={2.4} aria-hidden />
+        </span>
+      );
+    case 'done':
+      return (
+        <span style={{ ...base, background: C.tileSales }}>
+          <Check size={icon} color={C.inkStrong} strokeWidth={3} aria-hidden />
+        </span>
+      );
+    case 'done-on-white':
+      return (
+        <span style={{ ...base, background: C.blueLight }}>
+          <Check size={icon} color={C.inkStrong} strokeWidth={3} aria-hidden />
+        </span>
+      );
+    case 'later':
+      return <span aria-hidden style={{ ...base, border: `5px solid ${C.blueLight}` }} />;
+    default:
+      return <span aria-hidden style={{ ...base, border: `5px solid ${C.white}` }} />;
+  }
 }
+
+/** The 68px round icon disc at the top of a hero tile. */
+export function IconDisc({ children, bg, size = 68 }: { children: ReactNode; bg: string; size?: number }) {
+  return (
+    <span aria-hidden style={{ width: size, height: size, borderRadius: 999, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      {children}
+    </span>
+  );
+}
+
+export const n = (v: number) => Math.round(v).toLocaleString('en-GB');
+export const gbp = (v: number) => `£${n(v)}`;

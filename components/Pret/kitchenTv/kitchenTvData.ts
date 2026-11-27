@@ -1,34 +1,67 @@
 import { hotLineAt } from '@/components/Production/pretHotLoopStore';
-import { siteProductivity, productivityTrend, type BatchProductivity } from '@/components/Production/productivity';
-import { buildHourlySalesByRecipe } from '@/components/Production/salesActuals';
+import { siteProductivity, productivityTrend, allBenches, type BatchProductivity } from '@/components/Production/productivity';
+import { buildHourlySalesByRecipe, KITCHEN_OPEN_HOUR } from '@/components/Production/salesActuals';
+import { unitPriceFor } from '@/components/Forecast/economics';
 import { DEMO_TODAY, dayOffset, getBench } from '@/components/Production/fixtures';
-import { DELIVERIES } from '@/components/Pret/briefing/briefingData';
-import { RECALL, hm, toMin } from '@/components/Pret/dayplan/planner';
+import { CUTOFF, RECALL, hm, toMin } from '@/components/Pret/dayplan/planner';
 import { SEED_SCHEDULES, dueFor, runsOn } from '@/components/Pret/tasks/taskStore';
 import { appliesTo } from '@/components/Pret/rules/catalogue';
 import { PRET_TEMPLATES } from '@/app/checklists/pretFixtures';
-import { teamAt, firstName } from '@/components/Pret/tasks/teams';
-import { partAt, type TvPart } from './tvDayparts';
+import { dayFor, phaseAt, type TvDay, type TvPhase } from './tvDayparts';
 
 /**
- * Everything the kitchen TV shows at one minute of the day, worked out from
- * the same stores as the rest of the prototype. Pure: the same clock and
- * events always give the same screen.
+ * Everything the kitchen screen shows at one moment, worked out from the same
+ * stores as the rest of the prototype. Pure: the same clock and events always
+ * give the same screen. The clock is in minutes and may carry seconds.
  */
 
 export const TV_SHOP = 'fitzroy-espresso';
 export const TV_KITCHEN = 'hub-central';
-export const TV_SHOP_NAME = 'Pret Victoria Hub';
+export const TV_SHOP_NAME = 'Victoria Hub kitchen';
+
+// ── Placeholders for data the prototype doesn't have ────────────────
+// Each one is a stub. Replace it when the real source exists.
+
+/** Confirmed: everyone cleans their bench every 30 minutes. */
+export const BENCH_CLEAN_EVERY = 30;
+/** Open question: the design shows three minutes. Only the interval is confirmed. */
+export const BENCH_CLEAN_MINUTES = 3;
+/**
+ * Open question: assumes each bench confirms on its tablet. Demo stub: the
+ * seconds into each clean when each bench says it's done. Set
+ * SHOW_BENCH_CHIPS to false to show the countdown only.
+ */
+export const SHOW_BENCH_CHIPS = true;
+const DEMO_BENCH_CONFIRM_SECONDS = [70, 125, 150, 165];
+/** Open question: Pret haven't defined kitchen pace. Stub: units per labour hour against the four-week average. */
+const PACE_TARGET_FROM_AVERAGE = true;
+/** Demo stub: which bench makes each on-demand job. */
+const DEMO_JOB_BENCH = 'bench-sandwich-build';
+/**
+ * Demo stub: minutes until the manager confirms on the day plan that the
+ * recalled stock is off the shelf, if nobody presses the demo trigger first.
+ */
+const DEMO_RECALL_CLEARED_AFTER = 15;
+/** Demo stub: minutes until the recall count is submitted. Due 30 minutes after the recall. */
+const DEMO_RECALL_COUNTED_AFTER = 26;
+/**
+ * Placeholder: the shop's BFL cut-off from the day plan. The Hub's own
+ * cut-off is an open question in the scope doc.
+ */
+const ORDER_CUTOFF = CUTOFF;
+/** How long before the cut-off the clock chip appears. */
+const ORDER_HEADS_UP_MINUTES = 60;
 
 // ── Demo events ─────────────────────────────────────────────────────
 
-export type TvEventKind = 'catering' | 'soldout' | 'spoke' | 'fridge-missed' | 'ahead' | 'recall';
-export type TvEvent = { id: string; kind: TvEventKind; at: number };
+export type TvEventKind = 'catering' | 'soldout' | 'spoke' | 'fridge-missed' | 'ahead' | 'recall' | 'recall-cleared' | 'order-sent' | 'made';
+/** `ref` names the on-demand job a `made` event finishes. */
+export type TvEvent = { id: string; kind: TvEventKind; at: number; ref?: string };
 export type TvState = { clock: number; events: TvEvent[] };
 
-/** What happens on a normal walk: a catering order mid-morning, the tuna selling out at lunch. */
+/** A normal walk: a catering order mid-morning, the tuna selling out at lunch. */
 export const SEED_TV_STATE: TvState = {
-  clock: 12 * 60 + 40,
+  clock: 12 * 60 + 14,
   events: [
     { id: 'seed-catering', kind: 'catering', at: 9 * 60 + 50 },
     { id: 'seed-soldout', kind: 'soldout', at: 12 * 60 + 52 },
@@ -38,185 +71,109 @@ export const SEED_TV_STATE: TvState = {
 const happened = (events: TvEvent[], now: number, kind: TvEventKind) =>
   events.filter(e => e.kind === kind && e.at <= now).sort((a, b) => a.at - b.at);
 
-// ── Make now ────────────────────────────────────────────────────────
+const benchName = (id: string) => getBench(id)?.name ?? id;
 
-export type MakeSource = 'hot' | 'soldout' | 'spoke' | 'catering';
+// ── On demand ───────────────────────────────────────────────────────
 
-export type MakeItem = {
+export type OnDemandJob = {
   id: string;
-  name: string;
   qty: number;
+  name: string;
+  bench: string;
   reason: string;
-  source: MakeSource;
   arrivedAt: number;
   dueAt: number;
-  /** Minutes past due, 0 when not late. */
-  lateBy: number;
+  doneAt: number;
 };
 
-type Job = { name: string; qty: number; reason: string; source: MakeSource; dueIn: number; doneIn: number };
-
-/** Unplanned work. Each one is made by `doneIn` minutes after it arrives. */
-function jobFor(e: TvEvent): Job | null {
-  switch (e.kind) {
-    case 'catering':
-      return { name: 'Classic club sandwich', qty: 24, reason: 'Catering order: 3 platters collected 11:15', source: 'catering', dueIn: 70, doneIn: 66 };
-    case 'soldout':
-      return { name: 'Tuna & sweetcorn sandwich', qty: 10, reason: `Sold out at ${hm(e.at)}`, source: 'soldout', dueIn: 15, doneIn: 18 };
-    case 'spoke':
-      return { name: "Sandwiches for King's Cross", qty: 14, reason: "King's Cross is busy and asked for 14 more", source: 'spoke', dueIn: 25, doneIn: 22 };
-    default:
-      return null;
-  }
-}
-
-export type HotShelf = {
-  cooking: { name: string; count: number; readyIn: number }[];
-  nextBatchAt: string;
-  minsToNextBatch: number;
-  nextBatch: { name: string; count: number }[];
-  open: boolean;
-  wasteSoFar: number;
+export type OnDemandNow = {
+  /** Live jobs, the one to make first at the front. */
+  queue: OnDemandJob[];
+  lastMade: OnDemandJob | null;
+  /** Running low but not yet an alert. */
+  watching: string | null;
 };
 
-function makeNow(events: TvEvent[], now: number, hot: ReturnType<typeof hotLineAt>): MakeItem[] {
-  const jobs: MakeItem[] = [];
+type Job = { qty: number; name: string; reason: (at: number, salesPct: number) => string; dueIn: number; doneIn: number };
+
+const JOBS: Partial<Record<TvEventKind, Job>> = {
+  catering: { qty: 24, name: 'Classic club sandwiches', reason: () => 'Catering order: 3 platters, collected at 11:15.', dueIn: 70, doneIn: 66 },
+  soldout: {
+    qty: 10,
+    name: 'Tuna & sweetcorn sandwiches',
+    reason: (at, pct) => `Sold out at ${hm(at)}. Sales ${Math.abs(Math.round(pct))}% ${pct >= 0 ? 'ahead of' : 'behind'} forecast.`,
+    dueIn: 15,
+    doneIn: 18,
+  },
+  spoke: { qty: 14, name: "Sandwiches for King's Cross", reason: () => "King's Cross is busy and asked for 14 more.", dueIn: 25, doneIn: 22 },
+};
+
+function onDemand(events: TvEvent[], now: number, salesPct: number, hot: ReturnType<typeof hotLineAt>): OnDemandNow {
+  const all: OnDemandJob[] = [];
   for (const e of events) {
-    const job = jobFor(e);
-    if (!job || e.at > now || now >= e.at + job.doneIn) continue;
-    const dueAt = e.at + job.dueIn;
-    jobs.push({ id: e.id, name: job.name, qty: job.qty, reason: job.reason, source: job.source, arrivedAt: e.at, dueAt, lateBy: Math.max(0, now - dueAt) });
+    const job = JOBS[e.kind];
+    if (!job || e.at > now) continue;
+    const made = events.find(m => m.kind === 'made' && m.ref === e.id && m.at >= e.at);
+    all.push({
+      id: e.id,
+      qty: job.qty,
+      name: job.name,
+      bench: benchName(DEMO_JOB_BENCH),
+      reason: job.reason(e.at, salesPct),
+      arrivedAt: e.at,
+      dueAt: e.at + job.dueIn,
+      doneAt: Math.min(e.at + job.doneIn, made?.at ?? Infinity),
+    });
   }
-  jobs.sort((a, b) => b.lateBy - a.lateBy || a.dueAt - b.dueAt);
-  const nextBatch = toMin(hot.nextBatchHHMM);
-  const shelf: MakeItem[] = hot.toMake.map(it => {
-    const held = hot.heldByRecipe[it.recipeId] ?? 0;
-    return {
-      id: `hot-${it.recipeId}`,
-      name: it.name,
-      qty: it.count,
-      reason: held === 0 ? 'Hot shelf is empty' : `Hot shelf low: ${held} left`,
-      source: 'hot',
-      arrivedAt: now,
-      dueAt: nextBatch,
-      lateBy: 0,
-    };
-  });
-  return [...jobs, ...shelf];
+  const queue = all.filter(j => now < j.doneAt).sort((a, b) => a.dueAt - b.dueAt);
+  const lastMade = all.filter(j => j.doneAt <= now && now - j.doneAt <= 60).sort((a, b) => b.doneAt - a.doneAt)[0] ?? null;
+
+  let watching: string | null = null;
+  const soldOutSoon = events.find(e => e.kind === 'soldout' && e.at > now && e.at - now <= 30);
+  if (soldOutSoon) {
+    watching = `Tuna & sweetcorn sandwiches. ${Math.max(1, Math.ceil((soldOutSoon.at - now) / 5))} left.`;
+  } else if (now >= 7 * 60 && now < 16 * 60 && hot.toMake.length > 0) {
+    const low = [...hot.toMake].sort((a, b) => (hot.heldByRecipe[a.recipeId] ?? 0) - (hot.heldByRecipe[b.recipeId] ?? 0))[0];
+    const held = hot.heldByRecipe[low.recipeId] ?? 0;
+    watching = held > 0 ? `${low.name}. ${held} left on the hot shelf.` : `${low.name}. Hot shelf empty until ${hot.nextBatchHHMM}.`;
+  }
+  return { queue, lastMade, watching };
 }
 
-// ── Sales ───────────────────────────────────────────────────────────
+// ── Bench clean ─────────────────────────────────────────────────────
 
-export type SalesHour = { hour: number; forecast: number; actual: number | null; isCurrent: boolean };
-
-export type SalesNow = {
-  open: boolean;
-  soldSoFar: number;
-  forecastSoFar: number;
-  /** +8 means 8% ahead of forecast. */
-  pct: number;
-  dayForecast: number;
-  lastWeekDay: number;
-  tomorrowForecast: number;
-  hours: SalesHour[];
-  topSellers: { name: string; sold: number }[];
-  soldOut: { name: string; at: string }[];
-  breakfast: { pct: number; sold: number } | null;
-  lunch: { pct: number; sold: number } | null;
-  windDown: string[];
+export type BenchCleanNow = {
+  active: boolean;
+  /** Seconds left in the current clean. */
+  secondsLeft: number;
+  benches: { name: string; done: boolean }[];
+  /** Start of the next clean, or null when the kitchen has closed. */
+  next: number | null;
 };
 
-/** Bakery stock and fillings aren't what a customer buys, so they stay off the top sellers. */
-const NOT_A_SELLER = /loaf|filling|urn|tray|refresh/i;
-const AHEAD = 0.18;
+let benchNames: string[] | undefined;
 
-function salesNow(events: TvEvent[], now: number, open: number, hot: ReturnType<typeof hotLineAt>): SalesNow {
-  const data = buildHourlySalesByRecipe(TV_KITCHEN, DEMO_TODAY, hm(Math.min(now, 23 * 60 + 59)));
-  const ahead = happened(events, now, 'ahead')[0];
-  const lift = (hour: number, v: number) => (ahead && hour * 60 + 60 > ahead.at ? Math.round(v * (1 + AHEAD)) : v);
-  const hours: SalesHour[] = data.hourTotals.map(h => ({
-    hour: h.hour,
-    forecast: h.forecast,
-    actual: h.actual == null ? null : lift(h.hour, h.actual),
-    isCurrent: h.isCurrent,
-  }));
-  const soldSoFar = hours.reduce((a, h) => a + (h.actual ?? 0), 0);
-  const forecastSoFar = data.totalForecastSoFar;
-  const pct = forecastSoFar > 0 ? ((soldSoFar - forecastSoFar) / forecastSoFar) * 100 : 0;
-  const result = (from: number, to: number) => {
-    if (now < to * 60) return null;
-    const span = hours.filter(h => h.hour >= from && h.hour < to);
-    const sold = span.reduce((a, h) => a + (h.actual ?? 0), 0);
-    const fc = span.reduce((a, h) => a + h.forecast, 0);
-    return { sold, pct: fc > 0 ? ((sold - fc) / fc) * 100 : 0 };
-  };
-  const topSellers = data.rows
-    .filter(r => !NOT_A_SELLER.test(r.line.recipe.name))
-    .sort((a, b) => b.soldSoFar - a.soldSoFar)
-    .slice(0, 3)
-    .map(r => ({ name: r.line.recipe.name, sold: r.soldSoFar }));
-  const soldOut = happened(events, now, 'soldout').map(e => ({ name: 'Tuna & sweetcorn sandwich', at: hm(e.at) }));
-  const windDown: string[] = [];
-  if (now >= 14 * 60) {
-    for (const it of Object.keys(hot.remainingDemand)) {
-      const held = hot.heldByRecipe[it] ?? 0;
-      const name = hot.shelf.find(s => s.recipeId === it)?.name;
-      if (name && held > 0 && held >= hot.remainingDemand[it]) windDown.push(name);
-    }
-  }
+function benchClean(now: number, day: TvDay): BenchCleanNow {
+  benchNames ??= allBenches(TV_KITCHEN).map(b => b.name);
+  const slot = Math.floor(now / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+  const inHours = (m: number) => m >= day.firstRun && m < day.close;
+  const active = inHours(slot) && now < slot + BENCH_CLEAN_MINUTES;
+  let next = active ? slot + BENCH_CLEAN_EVERY : Math.ceil(now / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+  if (next < day.firstRun) next = Math.ceil(day.firstRun / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+  const elapsed = (now - slot) * 60;
   return {
-    open: now >= open,
-    soldSoFar,
-    forecastSoFar,
-    pct,
-    dayForecast: data.totalForecastDay,
-    lastWeekDay: lastWeek(),
-    tomorrowForecast: tomorrow(),
-    hours,
-    topSellers,
-    soldOut,
-    breakfast: result(6, 11),
-    lunch: result(11, 15),
-    windDown: windDown.slice(0, 3),
+    active,
+    secondsLeft: active ? Math.max(0, Math.round((slot + BENCH_CLEAN_MINUTES - now) * 60)) : 0,
+    benches: benchNames.map((name, i) => ({ name, done: active && elapsed >= (DEMO_BENCH_CONFIRM_SECONDS[i] ?? 170) })),
+    next: inHours(next) ? next : null,
   };
 }
 
-let lastWeekCache: number | undefined;
-function lastWeek(): number {
-  return (lastWeekCache ??= buildHourlySalesByRecipe(TV_KITCHEN, dayOffset(-7), '23:59').totalSoldSoFar);
-}
-let tomorrowCache: number | undefined;
-function tomorrow(): number {
-  return (tomorrowCache ??= buildHourlySalesByRecipe(TV_KITCHEN, dayOffset(1), '00:00').totalForecastDay);
-}
-
-// ── Kitchen pace ────────────────────────────────────────────────────
-
-export type KitchenRun = { label: string; from: number; to: number; done: number; total: number };
-
-export type KitchenNow = {
-  done: number;
-  total: number;
-  unitsDone: number;
-  /** Minutes the finished batches beat their expected time by. Negative is behind. */
-  minutesAhead: number;
-  /** Behind or ahead by more than this reads as not on plan. */
-  onPlan: boolean;
-  uplhToday: number | null;
-  uplhAverage: number | null;
-  runs: KitchenRun[];
-  current: KitchenRun | null;
-  inProgress: { name: string; bench: string; endsAt: string }[];
-  upNext: { name: string; bench: string; startsAt: string }[];
-  finished: boolean;
-  nextHubRun: { to: string; arrives: string; leaves: string } | null;
-  /** When the van leaves for tomorrow's first Hub run. */
-  firstRunTomorrow: string;
-};
+// ── Production run ──────────────────────────────────────────────────
 
 type TemplateBatch = { b: BatchProductivity; start: number; end: number; run: string };
 
-let templateCache: { batches: TemplateBatch[]; teamHours: number; uplhAverage: number | null } | undefined;
+let templateCache: { batches: TemplateBatch[]; teamHours: number; trend: { date: string; value: number | null }[] } | undefined;
 
 /**
  * The prototype only times yesterday's kitchen, so today replays yesterday's
@@ -234,118 +191,212 @@ function template() {
       return { b, start, end: start + b.actualMinutes, run: run?.label ?? 'P2' };
     })
     .sort((a, b) => a.start - b.start);
-  const trend = productivityTrend(TV_KITCHEN).map(p => p.unitsPerLabourHour).filter((v): v is number => v != null);
   templateCache = {
     batches,
     teamHours: y.labour.teamHours,
-    uplhAverage: trend.length ? trend.reduce((a, v) => a + v, 0) / trend.length : null,
+    trend: productivityTrend(TV_KITCHEN).map(p => ({ date: p.date, value: p.unitsPerLabourHour ?? null })),
   };
   return templateCache;
 }
 
-function kitchenNow(now: number): KitchenNow {
+const RUN_NAME: Record<string, string> = { P1: 'Morning run', P2: 'Lunch run' };
+const BENCH_WORK: Record<string, string> = {
+  'bench-bakery': 'Bakery',
+  'bench-sandwich-build': 'Sandwiches',
+  'bench-salad-build': 'Salads',
+};
+
+export type RunNow = {
+  name: string;
+  made: number;
+  planned: number;
+  status: 'not-started' | 'on-track' | 'late' | 'finished';
+  /** Projected finish, or when it finished. */
+  finishAt: number;
+  startsAt: number;
+  benches: { label: string; pct: number }[];
+  next: string;
+};
+
+type RunGroup = { label: string; from: number; to: number; batches: TemplateBatch[] };
+
+function runs(): RunGroup[] {
   const t = template();
-  const done = t.batches.filter(x => x.end <= now);
-  const minutesAhead = Math.round(done.reduce((a, x) => a + ((x.b.targetMinutes ?? x.b.actualMinutes) - x.b.actualMinutes), 0));
-  const first = t.batches[0]?.start ?? 5 * 60;
-  const last = Math.max(...t.batches.map(x => x.end));
-  const elapsed = Math.min(1, Math.max(0, (now - first + 15) / (last - first + 30)));
-  const unitsDone = done.reduce((a, x) => a + x.b.batch.actualQty, 0);
-  const runLabels = [...new Set(t.batches.map(x => x.run))];
-  const runs = runLabels.map(label => {
+  return [...new Set(t.batches.map(x => x.run))].map(label => {
     const inRun = t.batches.filter(x => x.run === label);
-    return {
-      label,
-      from: Math.min(...inRun.map(x => x.start)),
-      to: Math.max(...inRun.map(x => x.end)),
-      done: inRun.filter(x => x.end <= now).length,
-      total: inRun.length,
-    };
+    return { label, from: Math.min(...inRun.map(x => x.start)), to: Math.max(...inRun.map(x => x.end)), batches: inRun };
   });
-  const current = runs.find(r => r.done < r.total && r.from - 30 <= now) ?? null;
-  const allRuns = DELIVERIES.filter(d => d.from === 'Victoria Hub').sort((a, b) => a.window[0].localeCompare(b.window[0]));
-  const next = allRuns.find(d => toMin(d.window[0]) - 30 > now);
+}
+
+function runNow(now: number): RunNow {
+  const all = runs();
+  const current = all.find(r => now < r.to) ?? all[all.length - 1];
+  const done = current.batches.filter(x => x.end <= now);
+  const made = done.reduce((a, x) => a + x.b.batch.actualQty, 0);
+  const planned = current.batches.reduce((a, x) => a + x.b.batch.actualQty, 0);
+  const ahead = done.reduce((a, x) => a + ((x.b.targetMinutes ?? x.b.actualMinutes) - x.b.actualMinutes), 0);
+  const finishAt = now >= current.to ? current.to : Math.round(current.to - ahead);
+  const status: RunNow['status'] = now >= current.to ? 'finished' : now < current.from ? 'not-started' : finishAt > current.to + 5 ? 'late' : 'on-track';
+  const benchIds = [...new Set(current.batches.map(x => x.b.batch.benchId))].sort((a, b) => benchName(a).localeCompare(benchName(b), 'en-GB', { numeric: true }));
+  const benches = benchIds.map(id => {
+    const mine = current.batches.filter(x => x.b.batch.benchId === id);
+    const total = mine.reduce((a, x) => a + x.b.batch.actualQty, 0);
+    const doneQty = mine.filter(x => x.end <= now).reduce((a, x) => a + x.b.batch.actualQty, 0);
+    const work = BENCH_WORK[id];
+    return { label: work ? `${benchName(id)} · ${work}` : benchName(id), pct: total > 0 ? (doneQty / total) * 100 : 0 };
+  });
+  const after = all[all.indexOf(current) + 1];
   return {
-    done: done.length,
-    total: t.batches.length,
-    unitsDone,
-    minutesAhead,
-    onPlan: Math.abs(minutesAhead) <= 5,
-    uplhToday: done.length > 0 && elapsed > 0 ? unitsDone / (t.teamHours * elapsed) : null,
-    uplhAverage: t.uplhAverage,
-    runs,
-    current,
-    inProgress: t.batches.filter(x => x.start <= now && x.end > now).map(x => ({ name: x.b.recipeName, bench: x.b.benchName, endsAt: hm(x.end) })),
-    upNext: t.batches.filter(x => x.start > now).slice(0, 3).map(x => ({ name: x.b.recipeName, bench: x.b.benchName, startsAt: hm(x.start) })),
-    finished: now >= last,
-    nextHubRun: next
-      ? { to: next.siteId === 'fitzroy-kings-cross' ? "King's Cross" : 'Islington', arrives: next.window[0], leaves: hm(toMin(next.window[0]) - 30) }
-      : null,
-    firstRunTomorrow: hm(toMin(allRuns[0]?.window[0] ?? '05:00') - 30),
+    name: RUN_NAME[current.label] ?? `${current.label} run`,
+    made,
+    planned,
+    status,
+    finishAt,
+    startsAt: current.from,
+    benches,
+    next: after ? `Next run: ${(RUN_NAME[after.label] ?? after.label).toLowerCase()}, ${hm(after.from)}` : `Next run: tomorrow's morning run, ${hm(all[0].from)}`,
   };
 }
 
-// ── Cleaning ────────────────────────────────────────────────────────
+// ── Kitchen pace ────────────────────────────────────────────────────
 
-export type DutyState = 'done' | 'due-soon' | 'due' | 'late' | 'held' | 'later';
+export type PaceNow = {
+  value: number | null;
+  target: number | null;
+  days: { label: string; value: number | null; today: boolean }[];
+};
+
+const WEEKDAY = (offset: number) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-GB', { weekday: 'short' });
+
+function paceNow(now: number): PaceNow {
+  const t = template();
+  const done = t.batches.filter(x => x.end <= now);
+  const first = t.batches[0]?.start ?? 5 * 60;
+  const last = Math.max(...t.batches.map(x => x.end));
+  const elapsed = Math.min(1, Math.max(0, (now - first + 15) / (last - first + 30)));
+  const units = done.reduce((a, x) => a + x.b.batch.actualQty, 0);
+  const value = done.length >= 5 && elapsed > 0 ? units / (t.teamHours * elapsed) : null;
+  const past = t.trend.map(p => p.value).filter((v): v is number => v != null);
+  const average = past.length ? past.reduce((a, v) => a + v, 0) / past.length : null;
+  const lastFour = t.trend.slice(-4);
+  return {
+    value,
+    target: PACE_TARGET_FROM_AVERAGE && average != null ? Math.round(average * 10) / 10 : null,
+    days: [...lastFour.map((p, i) => ({ label: WEEKDAY(i - lastFour.length), value: p.value, today: false })), { label: WEEKDAY(0), value, today: true }],
+  };
+}
+
+// ── Sales ───────────────────────────────────────────────────────────
+
+export type SalesHour = { hour: number; forecast: number; actual: number | null; isCurrent: boolean };
+
+export type SalesNow = {
+  open: boolean;
+  sold: number;
+  forecastSoFar: number;
+  dayForecast: number;
+  /** +8 means 8% ahead of forecast. */
+  pct: number;
+  hours: SalesHour[];
+};
+
+const AHEAD = 0.18;
+let prices: Map<string, number> | undefined;
+
+function salesNow(events: TvEvent[], now: number, open: number): SalesNow {
+  const data = buildHourlySalesByRecipe(TV_KITCHEN, DEMO_TODAY, hm(Math.min(now, 23 * 60 + 59)));
+  prices ??= new Map();
+  const price = (sku: string) => {
+    if (!prices!.has(sku)) prices!.set(sku, unitPriceFor(sku));
+    return prices!.get(sku)!;
+  };
+  const ahead = happened(events, now, 'ahead')[0];
+  const lift = (hour: number, v: number) => (ahead && hour * 60 + 60 > ahead.at ? v * (1 + AHEAD) : v);
+  const hours: SalesHour[] = data.hourTotals.map((h, idx) => {
+    let forecast = 0;
+    let actual = 0;
+    for (const r of data.rows) {
+      const p = price(r.line.item.skuId);
+      forecast += r.cells[idx].forecast * p;
+      actual += (r.cells[idx].actual ?? 0) * p;
+    }
+    return { hour: h.hour, forecast, actual: h.actual == null ? null : lift(h.hour, actual), isCurrent: h.isCurrent };
+  });
+  let forecastSoFar = 0;
+  for (const r of data.rows) forecastSoFar += r.forecastSoFar * price(r.line.item.skuId);
+  const sold = hours.reduce((a, h) => a + (h.actual ?? 0), 0);
+  return {
+    open: now >= open,
+    sold,
+    forecastSoFar,
+    dayForecast: hours.reduce((a, h) => a + h.forecast, 0),
+    pct: forecastSoFar > 0 ? ((sold - forecastSoFar) / forecastSoFar) * 100 : 0,
+    hours,
+  };
+}
+
+export const SALES_FIRST_HOUR = KITCHEN_OPEN_HOUR;
+
+// ── Duties ──────────────────────────────────────────────────────────
+
+export type DutyStatus = 'overdue' | 'due-soon' | 'later' | 'done';
 
 export type Duty = {
   id: string;
   title: string;
+  short: string;
   /** When it's due, after any move out of a rush. */
   at: number;
-  /** When it was due before Edify moved it out of a rush. */
-  movedFrom?: number;
   foodSafety: boolean;
-  state: DutyState;
-  doneAt?: string;
-  doneBy?: string;
-  lateBy: number;
-  from: 'Support Centre' | 'Kitchen rota';
+  status: DutyStatus;
+  doneAt?: number;
+  overBy: number;
 };
 
 /**
- * Victoria Hub's own kitchen rota. Demo data: Pret's real cleaning schedule
- * would arrive as checklists on schedules, like the fridge checks do.
+ * Victoria Hub's own kitchen rota. Demo data: Pret's real duties would arrive
+ * as checklists on schedules, like the fridge checks do. The every-30-minute
+ * bench clean isn't a row: it takes over the screen instead.
  */
-const KITCHEN_ROTA: { id: string; title: string; at: string; foodSafety: boolean }[] = [
-  { id: 'rota-sanitise-am', title: 'Sanitise the sandwich benches', at: '05:15', foodSafety: true },
-  { id: 'rota-bench1', title: 'Clean down Bench 1 after the bake', at: '08:15', foodSafety: false },
-  { id: 'rota-press-am', title: 'Clean the toastie presses and ovens', at: '09:45', foodSafety: false },
-  { id: 'rota-sanitise-p2', title: 'Sanitise the sandwich benches before P2', at: '10:15', foodSafety: true },
-  { id: 'rota-bins', title: 'Empty the bins and sweep the kitchen', at: '12:30', foodSafety: false },
-  { id: 'rota-press-pm', title: 'Clean the toastie presses and ovens', at: '14:15', foodSafety: false },
-  { id: 'rota-hot-shelf', title: 'Clean down the hot shelf', at: '16:30', foodSafety: false },
-  { id: 'rota-floor', title: 'Mop the kitchen floor', at: '18:30', foodSafety: false },
+const KITCHEN_ROTA: { id: string; title: string; short: string; at: string; foodSafety: boolean }[] = [
+  { id: 'rota-sanitise-am', title: 'Sanitise the sandwich benches', short: 'Sanitise benches', at: '05:15', foodSafety: true },
+  { id: 'rota-press-am', title: 'Clean the toastie presses', short: 'Toastie presses', at: '09:45', foodSafety: false },
+  { id: 'rota-probe', title: 'Sanitise probe and slicer', short: 'Probe and slicer', at: '11:50', foodSafety: true },
+  { id: 'rota-bins', title: 'Empty the bins and sweep', short: 'Bins and sweep', at: '12:30', foodSafety: false },
+  { id: 'rota-count-dairy', title: 'Quick count: dairy fridge', short: 'Quick count: dairy', at: '12:45', foodSafety: false },
+  { id: 'rota-seals', title: 'Check fridge door seals', short: 'Fridge door seals', at: '13:00', foodSafety: false },
+  { id: 'rota-press-pm', title: 'Clean the toastie presses', short: 'Toastie presses', at: '14:15', foodSafety: false },
+  { id: 'rota-hot-shelf', title: 'Clean down the hot shelf', short: 'Hot shelf', at: '16:30', foodSafety: false },
+  { id: 'rota-floor', title: 'Mop the kitchen floor', short: 'Mop the floor', at: '18:30', foodSafety: false },
 ];
+
+/** Names that fit the narrow rail. */
+const SHORT_TEMPLATE: Record<string, string> = {
+  'pret-fridge-temps': 'Fridge temps',
+  'pret-opening': 'Opening checks',
+  'pret-closing': 'Closing checks',
+};
 
 const FOOD_SAFETY_TEMPLATES = new Set(['pret-fridge-temps', 'pret-opening', 'pret-closing']);
 const DONE_AFTER = 6;
 const LATE_AFTER = 10;
+const DUE_SOON = 15;
 
-function onShift(at: number): string {
-  const team = teamAt(TV_SHOP).filter(m => {
-    const [a, b] = (m.shift ?? '00:00-23:59').split('-').map(toMin);
-    return at >= a && at < b;
-  });
-  const pick = team[at % Math.max(1, team.length)];
-  return pick ? firstName(pick.name) : 'the team';
-}
-
-function cleaning(events: TvEvent[], now: number, rushes: { from: number; to: number; label: string }[]): Duty[] {
+function duties(events: TvEvent[], now: number, phases: TvPhase[]): Duty[] {
   const today = new Date();
   const scheduled = SEED_SCHEDULES.filter(s => runsOn(s, today) && appliesTo(s.where, TV_SHOP)).map(s => {
     const due = dueFor(s.time, TV_SHOP, today);
+    const title = PRET_TEMPLATES.find(t => t.id === s.templateId)?.name ?? s.templateId;
     return {
-      id: `${s.id}`,
-      title: PRET_TEMPLATES.find(t => t.id === s.templateId)?.name ?? s.templateId,
+      id: s.id,
+      title,
+      short: SHORT_TEMPLATE[s.templateId] ?? title,
       at: due.getHours() * 60 + due.getMinutes(),
       foodSafety: FOOD_SAFETY_TEMPLATES.has(s.templateId),
-      from: 'Support Centre' as const,
       fridge: s.templateId === 'pret-fridge-temps',
     };
   });
-  const rota = KITCHEN_ROTA.map(r => ({ ...r, at: toMin(r.at), from: 'Kitchen rota' as const, fridge: false }));
+  const rota = KITCHEN_ROTA.map(r => ({ ...r, at: toMin(r.at), fridge: false }));
   const all = [...scheduled, ...rota].sort((a, b) => a.at - b.at);
 
   const missed = new Set<string>();
@@ -354,97 +405,136 @@ function cleaning(events: TvEvent[], now: number, rushes: { from: number; to: nu
     const target = [...fridge].reverse().find(d => d.at <= e.at + 15) ?? fridge[0];
     if (target) missed.add(target.id);
   }
+  const rushes = phases.filter(p => p.rush);
 
-  return all.map(d => {
+  const out: Duty[] = all.map(d => {
     const rush = !d.foodSafety ? rushes.find(r => d.at > r.from && d.at < r.to) : undefined;
     const at = rush ? rush.to : d.at;
     const isMissed = missed.has(d.id);
     const doneMin = at + DONE_AFTER + (d.id.length % 4);
-    let state: DutyState;
-    if (!isMissed && now >= doneMin) state = 'done';
-    else if (rush && now >= d.at && now < at) state = 'held';
-    else if (now >= at + (isMissed ? LATE_AFTER : DONE_AFTER + 10)) state = 'late';
-    else if (now >= at) state = 'due';
-    else if (now >= at - 15) state = 'due-soon';
-    else state = 'later';
-    return {
-      id: d.id,
-      title: d.title,
-      at,
-      movedFrom: rush ? d.at : undefined,
-      foodSafety: d.foodSafety,
-      state,
-      doneAt: state === 'done' ? hm(doneMin) : undefined,
-      doneBy: state === 'done' ? onShift(doneMin) : undefined,
-      lateBy: state === 'late' ? now - at : 0,
-      from: d.from,
-    };
+    let status: DutyStatus;
+    if (!isMissed && now >= doneMin) status = 'done';
+    else if (now >= at + (isMissed ? LATE_AFTER : DONE_AFTER + 10)) status = 'overdue';
+    else if (now >= at - DUE_SOON) status = 'due-soon';
+    else status = 'later';
+    return { id: d.id, title: d.title, short: d.short, at, foodSafety: d.foodSafety, status, doneAt: status === 'done' ? doneMin : undefined, overBy: status === 'overdue' ? Math.floor(now - at) : 0 };
   });
-}
 
-// ── Alerts ──────────────────────────────────────────────────────────
-
-export type AlertTone = 'red' | 'amber';
-export type AlertKind = 'recall' | 'make' | 'cleaning';
-export type TvAlert = { id: string; tone: AlertTone; kind: AlertKind; title: string; detail: string };
-
-const NEW_FOR = 5;
-
-function alerts(events: TvEvent[], now: number, make: MakeItem[], duties: Duty[], part: TvPart): TvAlert[] {
-  const out: TvAlert[] = [];
   for (const e of happened(events, now, 'recall')) {
-    if (now < e.at + 45) out.push({ id: e.id, tone: 'red', kind: 'recall', title: RECALL.title, detail: 'Take every pack off the shelf and out of the chiller. Count them and put them in the returns cage.' });
-  }
-  for (const m of make.filter(m => m.lateBy > 0)) {
-    out.push({ id: `late-${m.id}`, tone: 'red', kind: 'make', title: `${m.qty} ${m.name.toLowerCase()} are late`, detail: `${m.reason}. Due ${hm(m.dueAt)}.` });
-  }
-  for (const m of make.filter(m => m.source !== 'hot' && m.lateBy === 0 && now < m.arrivedAt + NEW_FOR)) {
-    out.push({ id: `new-${m.id}`, tone: 'amber', kind: 'make', title: `Make now: ${m.qty} ${m.name.toLowerCase()}`, detail: `${m.reason}. Ready by ${hm(m.dueAt)}.` });
-  }
-  for (const d of duties.filter(d => d.state === 'late')) {
-    out.push({ id: `late-${d.id}`, tone: d.foodSafety ? 'red' : 'amber', kind: 'cleaning', title: `${d.title}: late`, detail: `Due at ${hm(d.at)}, ${d.lateBy} minutes ago.${d.foodSafety ? ' Food safety: do it now.' : ''}` });
-  }
-  for (const d of duties.filter(d => d.state === 'due-soon' || d.state === 'due')) {
-    if (part.rush && !d.foodSafety) continue;
-    out.push({ id: `due-${d.id}`, tone: 'amber', kind: 'cleaning', title: d.state === 'due' ? `${d.title}: due now` : `${d.title} at ${hm(d.at)}`, detail: d.foodSafety ? 'Food safety check.' : `From the ${d.from === 'Kitchen rota' ? 'kitchen rota' : 'Support Centre'}.` });
+    const doneMin = e.at + DEMO_RECALL_COUNTED_AFTER;
+    out.push({
+      id: e.id,
+      title: `Recall check: count the ${RECALL_PRODUCT}`,
+      short: 'Recall check',
+      at: e.at + 30,
+      foodSafety: true,
+      status: now >= doneMin ? 'done' : 'due-soon',
+      doneAt: now >= doneMin ? doneMin : undefined,
+      overBy: 0,
+    });
   }
   return out;
 }
 
+// ── Recall ──────────────────────────────────────────────────────────
+
+const RECALL_PRODUCT = RECALL.title.replace(/^Recall:\s*/, '');
+
+export type RecallNow = {
+  product: string;
+  why: string;
+  steps: string[];
+  sentAt: number;
+};
+
+/**
+ * A recall is "stop" before it's "do": it takes the screen until the manager
+ * confirms the stock is off the shelf, then leaves the recall check in Duties.
+ */
+function recallNow(events: TvEvent[], now: number): RecallNow | null {
+  const sent = happened(events, now, 'recall')[0];
+  if (!sent) return null;
+  const confirmed = events.find(e => e.kind === 'recall-cleared' && e.at >= sent.at);
+  const clearsAt = Math.min(sent.at + DEMO_RECALL_CLEARED_AFTER, confirmed?.at ?? Infinity);
+  if (now >= clearsAt) return null;
+  return {
+    product: RECALL_PRODUCT,
+    why: "Batch L2304 may contain mustard. It isn't on the label.",
+    steps: ['Off the shelf', 'Out of the chiller', 'Count every pack', 'Into the returns cage'],
+    sentAt: sent.at,
+  };
+}
+
+// ── Order cut-off ───────────────────────────────────────────────────
+
+export type CutoffNow = { at: number; minutesLeft: number };
+
+/** The last hour before the order closes, until the manager sends it. */
+function cutoffNow(events: TvEvent[], now: number): CutoffNow | null {
+  const sent = events.some(e => e.kind === 'order-sent' && e.at <= now && e.at >= ORDER_CUTOFF - ORDER_HEADS_UP_MINUTES);
+  if (sent || now < ORDER_CUTOFF - ORDER_HEADS_UP_MINUTES || now >= ORDER_CUTOFF) return null;
+  return { at: ORDER_CUTOFF, minutesLeft: Math.ceil(ORDER_CUTOFF - now) };
+}
+
+const ORDER: Record<DutyStatus, number> = { overdue: 0, 'due-soon': 1, later: 2, done: 3 };
+
+/** Overdue, due soon, later, done. When there's room, the last row is the most recent done. */
+export function dutyRows(list: Duty[], max: number): Duty[] {
+  const open = list.filter(d => d.status !== 'done').sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.at - b.at);
+  const lastDone = list.filter(d => d.status === 'done').sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))[0];
+  if (!lastDone) return open.slice(0, max);
+  return [...open.slice(0, max - 1), lastDone];
+}
+
 // ── The screen ──────────────────────────────────────────────────────
+
+/** One takeover at a time: recall, then bench clean, then on demand. */
+export type TvMode = 'steady' | 'on-demand' | 'bench-clean' | 'recall';
 
 export type TvScreen = {
   now: number;
-  part: TvPart;
-  make: MakeItem[];
-  hot: HotShelf;
+  day: TvDay;
+  phase: TvPhase | null;
+  mode: TvMode;
+  recall: RecallNow | null;
+  cutoff: CutoffNow | null;
+  onDemand: OnDemandNow;
+  benchClean: BenchCleanNow;
+  run: RunNow;
   sales: SalesNow;
-  kitchen: KitchenNow;
+  pace: PaceNow;
   duties: Duty[];
-  alerts: TvAlert[];
 };
+
+type MinuteData = Omit<TvScreen, 'now' | 'mode' | 'benchClean'>;
+let minuteCache: { key: string; data: MinuteData } | undefined;
 
 export function screenAt(state: TvState): TvScreen {
   const now = state.clock;
-  const part = partAt(now);
-  const hot = hotLineAt(now);
-  const make = makeNow(state.events, now, hot);
-  const duties = cleaning(state.events, now, part.rushes);
-  return {
-    now,
-    part,
-    make,
-    hot: {
-      cooking: hot.cooking.map(c => ({ name: c.name, count: c.count, readyIn: c.readyInMin ?? 0 })),
-      nextBatchAt: hot.nextBatchHHMM,
-      minsToNextBatch: hot.minsToNextBatch,
-      nextBatch: hot.nextBatch.slice(0, 4).map(i => ({ name: i.name, count: i.count })),
-      open: now >= 7 * 60 && now < 16 * 60,
-      wasteSoFar: hot.wasteTotal,
-    },
-    sales: salesNow(state.events, now, part.open, hot),
-    kitchen: kitchenNow(now),
-    duties,
-    alerts: alerts(state.events, now, make, duties, part),
-  };
+  const minute = Math.floor(now);
+  const key = `${minute}|${JSON.stringify(state.events)}`;
+  if (minuteCache?.key !== key) {
+    const t = template();
+    const day = dayFor(t.batches[0]?.start ?? 5 * 60 + 30);
+    const hot = hotLineAt(minute);
+    const sales = salesNow(state.events, minute, day.open);
+    minuteCache = {
+      key,
+      data: {
+        day,
+        phase: phaseAt(day, minute),
+        recall: recallNow(state.events, minute),
+        cutoff: cutoffNow(state.events, minute),
+        onDemand: onDemand(state.events, minute, sales.pct, hot),
+        run: runNow(minute),
+        sales,
+        pace: paceNow(minute),
+        duties: duties(state.events, minute, day.phases),
+      },
+    };
+  }
+  const data = minuteCache.data;
+  const bench = benchClean(now, data.day);
+  const mode: TvMode = data.recall ? 'recall' : bench.active ? 'bench-clean' : data.onDemand.queue.length > 0 ? 'on-demand' : 'steady';
+  return { ...data, now, mode, benchClean: bench };
 }

@@ -1,20 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { FastForward, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { hm } from '@/components/Pret/dayplan/planner';
 import { SEED_TV_STATE, type TvEventKind, type TvState } from './kitchenTvData';
-import type { PartId, TvPart } from './tvDayparts';
 
-/** A moment in each part of the day where the screen has something to say. */
-const JUMP: Record<PartId, number> = {
-  ready: 6 * 60,
-  breakfast: 8 * 60 + 15,
-  lull: 10 * 60 + 5,
-  lunch: 12 * 60 + 58,
-  afternoon: 15 * 60 + 10,
-  close: 17 * 60 + 30,
-};
+export type PlaySpeed = 'real' | 'fast';
+
+/** Moments where the screen has something to show. Fractions of a minute are seconds. */
+const JUMPS: { label: string; at: number }[] = [
+  { label: 'Morning run', at: 6 * 60 + 5 },
+  { label: 'Breakfast', at: 8 * 60 + 15 },
+  { label: 'Catering order', at: 9 * 60 + 52 },
+  { label: 'Lunch peak', at: 12 * 60 + 14 },
+  { label: 'Bench clean', at: 12 * 60 + 31.25 },
+  { label: 'Tuna sold out', at: 12 * 60 + 53 },
+  { label: 'Order cut-off', at: 13 * 60 + 37 },
+  { label: 'Afternoon', at: 15 * 60 + 10 },
+  { label: 'Close', at: 17 * 60 + 35 },
+];
 
 const TRIGGERS: { kind: TvEventKind; label: string; once: boolean }[] = [
   { kind: 'soldout', label: 'Tuna sold out', once: true },
@@ -35,17 +39,19 @@ export default function DemoBar({
   setState,
   playing,
   setPlaying,
-  parts,
-  currentPart,
+  liveJobId,
+  recallLive,
+  cutoffLive,
 }: {
   open: boolean;
   onClose: () => void;
   state: TvState;
   setState: (next: TvState | ((prev: TvState) => TvState)) => void;
-  playing: boolean;
-  setPlaying: (p: boolean | ((prev: boolean) => boolean)) => void;
-  parts: TvPart[];
-  currentPart: PartId;
+  playing: PlaySpeed | null;
+  setPlaying: (p: PlaySpeed | null | ((prev: PlaySpeed | null) => PlaySpeed | null)) => void;
+  liveJobId: string | null;
+  recallLive: boolean;
+  cutoffLive: boolean;
 }) {
   if (!open) {
     return (
@@ -57,11 +63,13 @@ export default function DemoBar({
 
   const setClock = (m: number) => setState(s => ({ ...s, clock: Math.max(MIN, Math.min(MAX, m)) }));
   const fired = (kind: TvEventKind) => state.events.some(e => e.kind === kind && e.at <= state.clock);
-  const trigger = (kind: TvEventKind) =>
+  const trigger = (kind: TvEventKind, ref?: string) =>
     setState(s => ({
       ...s,
-      events: [...s.events.filter(e => !(e.kind === kind && e.at > s.clock)), { id: `${kind}-${s.clock}-${s.events.length}`, kind, at: s.clock }],
+      events: [...s.events.filter(e => !(e.kind === kind && e.at > s.clock)), { id: `${kind}-${s.clock}-${s.events.length}`, kind, at: s.clock, ref }],
     }));
+  const seconds = Math.round((state.clock % 1) * 60);
+  const toggle = (speed: PlaySpeed) => setPlaying(p => (p === speed ? null : speed));
 
   return (
     <div
@@ -72,7 +80,7 @@ export default function DemoBar({
         left: '50%',
         bottom: 12,
         transform: 'translateX(-50%)',
-        width: 'min(1180px, calc(100vw - 24px))',
+        width: 'min(1240px, calc(100vw - 24px))',
         background: '#ffffff',
         color: 'var(--color-text-primary)',
         border: '1.5px dashed var(--color-border)',
@@ -89,26 +97,32 @@ export default function DemoBar({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={LABEL}>Demo clock</span>
-        <strong style={{ fontSize: 16, fontVariantNumeric: 'tabular-nums', minWidth: 48 }}>{hm(state.clock)}</strong>
+        <strong style={{ fontSize: 16, fontVariantNumeric: 'tabular-nums', minWidth: 70 }}>
+          {hm(Math.floor(state.clock))}
+          <span style={{ fontSize: 12, opacity: 0.6 }}>:{String(seconds).padStart(2, '0')}</span>
+        </strong>
         <button type="button" onClick={() => setClock(state.clock - 10)} style={BTN}>−10 min</button>
         <button type="button" onClick={() => setClock(state.clock + 10)} style={BTN}>+10 min</button>
-        <button type="button" onClick={() => setPlaying(p => !p)} style={BTN} aria-pressed={playing}>
-          {playing ? <Pause size={13} /> : <Play size={13} />} {playing ? 'Pause' : 'Play, 1 min a second'}
+        <button type="button" onClick={() => toggle('real')} style={pill(playing === 'real')} aria-pressed={playing === 'real'}>
+          {playing === 'real' ? <Pause size={13} /> : <Play size={13} />} Real time
+        </button>
+        <button type="button" onClick={() => toggle('fast')} style={pill(playing === 'fast')} aria-pressed={playing === 'fast'}>
+          {playing === 'fast' ? <Pause size={13} /> : <FastForward size={13} />} 1 min a second
         </button>
         <input
           type="range"
           min={MIN}
           max={MAX}
-          step={5}
-          value={state.clock}
+          step={1}
+          value={Math.floor(state.clock)}
           onChange={e => setClock(Number(e.target.value))}
           aria-label="Time of day"
-          style={{ flex: 1, minWidth: 160 }}
+          style={{ flex: 1, minWidth: 140 }}
         />
         <button
           type="button"
           onClick={() => {
-            setPlaying(false);
+            setPlaying(null);
             setState(SEED_TV_STATE);
           }}
           style={BTN}
@@ -131,11 +145,14 @@ export default function DemoBar({
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={LABEL}>Jump to</span>
-        {parts.map(p => (
-          <button key={p.id} type="button" onClick={() => setClock(JUMP[p.id])} aria-pressed={p.id === currentPart} style={pill(p.id === currentPart)}>
-            {p.label} <span style={{ opacity: 0.7 }}>{hm(JUMP[p.id])}</span>
-          </button>
-        ))}
+        {JUMPS.map(j => {
+          const active = Math.abs(state.clock - j.at) < 0.02;
+          return (
+            <button key={j.label} type="button" onClick={() => setClock(j.at)} aria-pressed={active} style={pill(active)}>
+              {j.label} <span style={{ opacity: 0.7 }}>{hm(Math.floor(j.at))}</span>
+            </button>
+          );
+        })}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={LABEL}>Make it happen now</span>
@@ -147,6 +164,20 @@ export default function DemoBar({
             </button>
           );
         })}
+        <button
+          type="button"
+          disabled={!liveJobId}
+          onClick={() => liveJobId && trigger('made', liveJobId)}
+          style={{ ...BTN, opacity: liveJobId ? 1 : 0.45, cursor: liveJobId ? 'pointer' : 'default' }}
+        >
+          Bench marks it made
+        </button>
+        <button type="button" disabled={!recallLive} onClick={() => recallLive && trigger('recall-cleared')} style={{ ...BTN, opacity: recallLive ? 1 : 0.45, cursor: recallLive ? 'pointer' : 'default' }}>
+          Manager confirms recall is off
+        </button>
+        <button type="button" disabled={!cutoffLive} onClick={() => cutoffLive && trigger('order-sent')} style={{ ...BTN, opacity: cutoffLive ? 1 : 0.45, cursor: cutoffLive ? 'pointer' : 'default' }}>
+          Manager sends the order
+        </button>
       </div>
     </div>
   );
