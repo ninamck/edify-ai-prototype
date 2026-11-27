@@ -64,8 +64,10 @@ function topic(text: string): Message & { role: 'edify' } {
 
 export const recheckFor = (now: number) => Math.ceil((now + 25) / 5) * 5;
 
-export default function AskEdify({ start, ctx, onClose, onSaveFridge, onUndo, onToast }: {
+export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUndo, onToast }: {
   start: AskStart;
+  /** On a wide screen it sits beside the day plan, not as a sheet over it. */
+  wide?: boolean;
   ctx: AskContext;
   onClose: () => void;
   onSaveFridge: (readings: Reading[]) => void;
@@ -119,28 +121,37 @@ export default function AskEdify({ start, ctx, onClose, onSaveFridge, onUndo, on
   const last = messages[messages.length - 1];
   const placeholder = last.role === 'edify' && last.kind === 'fridge' ? 'Say a change, or ask' : 'Ask a follow-up';
 
+  const inner = (
+    <>
+      {!wide && <span aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: PALE, margin: '10px auto 0' }} />}
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: wide ? '20px 22px 6px' : '12px 22px 6px' }}>
+        <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Ask Edify</h2>
+        <button ref={closeRef} type="button" aria-label="Close Ask Edify" onClick={onClose} style={{ ...iconBtn, color: ink }}><X size={24} /></button>
+      </header>
+
+      <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {messages.map((m, i) => (m.role === 'you'
+          ? <YouSaid key={i} text={m.text} voice={m.voice} />
+          : <div key={i}>{answer(m, i === messages.length - 1)}</div>))}
+      </div>
+
+      <Dock placeholder={placeholder} onAsk={ask} onMic={() => ask(fridgeOpen ? 'Grab and go seven' : FRIDGE_VOICE, true)} onPhoto={() => setMessages(m => [...m, { role: 'edify', kind: 'photo' }])} />
+    </>
+  );
+
+  if (wide) {
+    return (
+      <section role="dialog" aria-labelledby="ask-edify-title" style={{ position: 'sticky', top: 16, width: 400, flex: 'none', height: 'calc(100dvh - 140px)', minHeight: 480, background: '#fff', borderRadius: 24, display: 'flex', flexDirection: 'column', color: ink, boxShadow: '0 12px 40px rgba(0,28,53,0.12)' }}>
+        {inner}
+      </section>
+    );
+  }
+
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 20, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(20,32,107,0.45)' }} />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ask-edify-title"
-        style={{ position: 'relative', height: 'calc(100% - 64px)', background: '#fff', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', color: ink }}
-      >
-        <span aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: PALE, margin: '10px auto 0' }} />
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 22px 6px' }}>
-          <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Ask Edify</h2>
-          <button ref={closeRef} type="button" aria-label="Close Ask Edify" onClick={onClose} style={{ ...iconBtn, color: ink }}><X size={24} /></button>
-        </header>
-
-        <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {messages.map((m, i) => (m.role === 'you'
-            ? <YouSaid key={i} text={m.text} voice={m.voice} />
-            : <div key={i}>{answer(m, i === messages.length - 1)}</div>))}
-        </div>
-
-        <Dock placeholder={placeholder} onAsk={ask} onMic={() => ask(fridgeOpen ? 'Grab and go seven' : FRIDGE_VOICE, true)} onPhoto={() => setMessages(m => [...m, { role: 'edify', kind: 'photo' }])} />
+      <section role="dialog" aria-modal="true" aria-labelledby="ask-edify-title" style={{ position: 'relative', height: 'calc(100% - 64px)', background: '#fff', borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column', color: ink }}>
+        {inner}
       </section>
     </div>
   );
@@ -285,18 +296,18 @@ const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')}
 const iconBtn: CSSProperties = { border: 'none', background: 'none', padding: 6, cursor: 'pointer', display: 'inline-flex', borderRadius: 100 };
 const linkBtn: CSSProperties = { border: 'none', background: 'none', padding: '4px 2px', fontSize: 14, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-primary)' };
 export const primaryBtn: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, padding: '0 22px', borderRadius: 100,
-  border: 'none', background: NAVY, color: '#fff', fontSize: 16, fontWeight: 700, fontFamily: 'var(--font-primary)', cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, padding: '0 20px', borderRadius: 100,
+  border: 'none', background: NAVY, color: '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-primary)', cursor: 'pointer',
 };
 const secondaryBtn: CSSProperties = { ...primaryBtn, background: '#fff', color: NAVY, border: `2px solid ${NAVY}` };
 
 function P({ children }: { children: ReactNode }) {
-  return <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>{children}</p>;
+  return <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{children}</p>;
 }
 
 function YouSaid({ text, voice }: { text: string; voice?: boolean }) {
   return (
-    <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: NAVY, color: '#fff', borderRadius: '20px 20px 6px 20px', padding: '10px 16px', fontSize: 16, lineHeight: 1.45 }}>
+    <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: NAVY, color: '#fff', borderRadius: '18px 18px 6px 18px', padding: '9px 14px', fontSize: 15, lineHeight: 1.45 }}>
       {voice && <Mic size={15} aria-label="Said out loud" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />}
       {text}
     </div>
@@ -316,7 +327,7 @@ export function Chips({ items, onPick }: { items: string[]; onPick: (t: string) 
   return (
     <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '2px 0 4px', scrollbarWidth: 'none' }}>
       {items.map(t => (
-        <button key={t} type="button" onClick={() => onPick(t)} style={{ flex: 'none', minHeight: 44, padding: '0 16px', borderRadius: 100, border: `1.5px solid ${NAVY}`, background: '#fff', color: NAVY, fontSize: 14.5, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        <button key={t} type="button" onClick={() => onPick(t)} style={{ flex: 'none', minHeight: 40, padding: '0 14px', borderRadius: 100, border: `1.5px solid ${NAVY}`, background: '#fff', color: NAVY, fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {t}
         </button>
       ))}
@@ -333,7 +344,7 @@ export function Dock({ placeholder, onAsk, onMic, onPhoto }: { placeholder: stri
     setText('');
   };
   return (
-    <form onSubmit={submit} style={{ margin: '0 12px 12px', display: 'flex', alignItems: 'center', gap: 6, background: NAVY, borderRadius: 100, padding: 6 }}>
+    <form onSubmit={submit} style={{ margin: '0 12px 12px', display: 'flex', alignItems: 'center', gap: 6, background: NAVY, borderRadius: 100, padding: 5 }}>
       <button type="button" aria-label="Add a photo" onClick={onPhoto} style={{ ...iconBtn, color: '#fff', padding: 10 }}><Camera size={20} /></button>
       <input
         value={text}
@@ -343,8 +354,8 @@ export function Dock({ placeholder, onAsk, onMic, onPhoto }: { placeholder: stri
         className="ask-edify-input"
         style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontSize: 16, fontFamily: 'var(--font-primary)' }}
       />
-      <button type="button" aria-label="Speak to Edify" onClick={onMic} style={{ width: 56, height: 56, borderRadius: '50%', border: 'none', background: '#fff', color: NAVY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}>
-        <Mic size={22} />
+      <button type="button" aria-label="Speak to Edify" onClick={onMic} style={{ width: 46, height: 46, borderRadius: '50%', border: 'none', background: '#fff', color: NAVY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}>
+        <Mic size={20} />
       </button>
       <style>{'.ask-edify-input::placeholder{color:#D3DBF7;opacity:1}'}</style>
     </form>

@@ -115,7 +115,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
   return (
     <BriefingFrame
-      width={640}
+      width={1040}
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
       other={{ href: '/support-centre/briefing', label: "See the Support Centre's briefing" }}

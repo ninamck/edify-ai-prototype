@@ -104,9 +104,9 @@ export function BriefingFrame({
 
       <Narrow.Provider value={narrow}>
         {view === 'app' && (screen ? (
-          <div style={{ maxWidth: 440, margin: '0 auto', height: 'min(860px, calc(100dvh - 120px))', minHeight: 600, borderRadius: smallScreen ? 0 : 28, overflow: 'hidden', position: 'relative', boxShadow: smallScreen ? 'none' : '0 12px 40px rgba(0,28,53,0.12)' }}>
-            {children}
-          </div>
+          smallScreen
+            ? <div style={{ height: 'calc(100dvh - 120px)', minHeight: 600, margin: '0 -16px', overflow: 'hidden', position: 'relative' }}>{children}</div>
+            : <div style={{ maxWidth: width, margin: '0 auto' }}>{children}</div>
         ) : <Sheet width={width}>{children}</Sheet>)}
         {view === 'phone' && <Phone time={phoneTime ?? email.time} fill={screen}>{screen ? children : <Sheet width={390} bare>{children}</Sheet>}</Phone>}
         {view === 'email' && <EmailClient {...email}><Sheet width={600}>{emailBody ?? children}</Sheet></EmailClient>}
