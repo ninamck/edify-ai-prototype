@@ -26,15 +26,75 @@ export type ForecastAdjustment = {
   afterCutoff?: boolean;
 };
 
-export const FORECAST_REASONS = [
+/**
+ * Fixed lists, no free text, so every change can be counted and fed back
+ * to the forecast. The list shown follows the direction of the change.
+ * Shared by product changes and whole-day changes.
+ */
+export const RAISE_REASONS = [
   'Event nearby',
-  'Weather',
   'Sold out early last time',
-  'Too much waste last time',
+  'Sales running ahead lately',
+  'Warm, sunny weather',
+  'Offices busier',
   'Promotion or new range',
-  'Closure or roadworks',
-  'Other',
+  'Holiday or tourist crowds',
+  'Shop nearby closed',
+  'Diversion bringing people past us',
+  'Large order booked',
 ] as const;
+
+export const LOWER_REASONS = [
+  'Closure or roadworks',
+  'Strike or travel disruption',
+  'Too much waste last time',
+  'Sales running behind lately',
+  'Cold or wet weather',
+  'Offices quiet',
+] as const;
+
+/** Support Centre reviews these each week to find what the lists are missing. */
+export const NONE_OF_THESE = 'None of these';
+
+export function reasonsFor(edify: number, value: number): readonly string[] {
+  return [...(value >= edify ? RAISE_REASONS : LOWER_REASONS), NONE_OF_THESE];
+}
+
+/**
+ * A manager's change to Edify's whole-day revenue forecast for one shop
+ * and day. Every product moves by `value / edify`; product changes sit
+ * on top.
+ */
+export type DayForecastChange = {
+  siteId: string;
+  date: string;
+  /** Edify's revenue forecast, £. */
+  edify: number;
+  /** The manager's revenue forecast, £. */
+  value: number;
+  reason: string;
+  by: string;
+  role: string;
+  /** ISO timestamp. */
+  at: string;
+};
+
+const NO_DAY_CHANGES: DayForecastChange[] = [];
+
+export function useDayForecastChanges() {
+  const [list, setList] = usePretState<DayForecastChange[]>('forecast-day-changes', NO_DAY_CHANGES);
+  return useMemo(() => {
+    const same = (a: DayForecastChange, siteId: string, date: string) => a.siteId === siteId && a.date === date;
+    return {
+      list,
+      find: (siteId: string, date: string) => list.find(a => same(a, siteId, date)),
+      forSite: (siteId: string) => list.filter(a => a.siteId === siteId),
+      save: (change: DayForecastChange) =>
+        setList(prev => [...prev.filter(a => !same(a, change.siteId, change.date)), change]),
+      remove: (siteId: string, date: string) => setList(prev => prev.filter(a => !same(a, siteId, date))),
+    };
+  }, [list, setList]);
+}
 
 const YESTERDAY = dayOffset(-1, DEMO_TODAY);
 const DAY_AFTER = dayOffset(2, DEMO_TODAY);

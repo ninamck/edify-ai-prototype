@@ -29,8 +29,9 @@ import { DEMO_TODAY, dayOfWeek, type SiteId } from '@/components/Production/fixt
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { personFor } from '@/components/Pret/people';
 import {
-  FORECAST_REASONS,
+  NONE_OF_THESE,
   formatAdjustedAt,
+  reasonsFor,
   useForecastAdjustments,
 } from '@/components/Pret/forecastAdjustments';
 import { computeDownstreamImpact } from './downstream';
@@ -64,8 +65,10 @@ export default function AdjustmentRow({
   const saved = adjustments.find(siteId, row.skuId, date);
   const savedHere = !!saved && saved.value === currentValue;
   const { activeSiteId } = useActiveSite();
-  const [reason, setReason] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  const reasons = reasonsFor(baseValue, currentValue);
+  const [picked, setPicked] = useState<string | null>(null);
+  // A raising reason no longer applies once the change becomes a cut.
+  const reason = picked && reasons.includes(picked) ? picked : null;
 
   function save() {
     if (!reason) return;
@@ -78,13 +81,11 @@ export default function AdjustmentRow({
       edify: baseValue,
       value: currentValue,
       reason,
-      note: note.trim() || undefined,
       by: person.name,
       role: person.role,
       at: `${DEMO_TODAY}T${new Date().toISOString().slice(11, 19)}Z`,
     });
-    setReason(null);
-    setNote('');
+    setPicked(null);
   }
 
   function undo() {
@@ -237,8 +238,7 @@ export default function AdjustmentRow({
           <Check size={13} aria-hidden />
           <span>
             Edify {saved.edify} · {saved.by} changed it to {saved.value} ·{' '}
-            <strong>{saved.reason}</strong>
-            {saved.note ? ` (${saved.note})` : ''} · {formatAdjustedAt(saved.at)}. Sent to the order for the Hub and the
+            <strong>{saved.reason}</strong> · {formatAdjustedAt(saved.at)}. Sent to the order for the Hub and the
             Hub&apos;s plan.
           </span>
         </p>
@@ -246,14 +246,16 @@ export default function AdjustmentRow({
 
       {hasDelta && !savedHere && (
         <fieldset style={reasonBox}>
-          <legend style={reasonLegend}>Why are you changing Edify&apos;s {baseValue} to {currentValue}?</legend>
+          <legend style={reasonLegend}>
+            Why are you {currentValue > baseValue ? 'raising' : 'lowering'} Edify&apos;s {baseValue} to {currentValue}?
+          </legend>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {FORECAST_REASONS.map(r => (
+            {reasons.map(r => (
               <button
                 key={r}
                 type="button"
                 aria-pressed={reason === r}
-                onClick={() => setReason(r)}
+                onClick={() => setPicked(r)}
                 style={reasonChip(reason === r)}
               >
                 {r}
@@ -261,21 +263,14 @@ export default function AdjustmentRow({
             ))}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 220 }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Note</span>
-              <input
-                value={note}
-                onChange={e => setNote(e.target.value)}
-                placeholder="Optional, e.g. which event"
-                style={noteInput}
-              />
-            </label>
             <button type="button" onClick={save} disabled={!reason} style={saveBtn(!!reason)}>
               Save change
             </button>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
-            Edify keeps its {baseValue} beside yours, so the Result tab can show whether the change helped.
+            {reason === NONE_OF_THESE
+              ? 'Support Centre reviews these each week to see which reasons the list is missing.'
+              : `Edify keeps its ${baseValue} beside yours, so the Result tab can show whether the change helped.`}
           </p>
         </fieldset>
       )}
@@ -455,15 +450,6 @@ function reasonChip(active: boolean): React.CSSProperties {
     fontFamily: 'var(--font-primary)',
   };
 }
-
-const noteInput: React.CSSProperties = {
-  flex: 1,
-  padding: '7px 10px',
-  border: '1px solid var(--color-border)',
-  borderRadius: 8,
-  fontSize: 13,
-  fontFamily: 'var(--font-primary)',
-};
 
 function saveBtn(enabled: boolean): React.CSSProperties {
   return {

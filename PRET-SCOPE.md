@@ -33,15 +33,17 @@ Timing matters. Count tasks are due at 10:00 and 11:00 today, and order cut-offs
 
 As Pret King's Cross, open **Forecast** (`/forecast`).
 
-1. Open **View by menu item**. The grid shows the next 5 days per product. Tuna & sweetcorn sandwich carries a "Sold out 12:52 · +2" pill.
-2. Expand Classic club sandwich, raise it from Edify's 36 to 39, pick **Weather** as the reason and save.
-3. The row now reads "Edify 36 · Priya Shah changed it to 39 · Weather · Thu 23 Apr at 22:01. Sent to the order for the Hub and the Hub's plan." **Back to Edify's 36** undoes it.
-4. Open **Why this number?** It shows sales on the last 3 Thursdays, the same Thursday last year, Priya's change, the signals and the morning, midday and afternoon split. **Add an event or closure** is here too.
+1. The card leads with the day's revenue forecast. **Change forecast** moves every product by the same share; **Why this number?** opens the signals, the day in three parts, order types and the last 7 days.
+2. Press **Change forecast**, then **+10%**. Save stays off until Priya picks why she's raising it: Event nearby, Sold out early last time, Sales running ahead lately, Warm, sunny weather, Offices busier, Promotion or new range, Holiday or tourist crowds, Shop nearby closed, Diversion bringing people past us, Large order booked, or None of these. Pick **Event nearby** and save. The card reads "Priya Shah raised this 10% from Edify's £x: Event nearby."
+3. Open **By product**. The grid shows the next 5 days per product. Tuna & sweetcorn sandwich carries a "Sold out 12:52 · +2" pill.
+4. Expand Classic club sandwich, raise it from Edify's 36 to 39, pick **Warm, sunny weather** as the reason and save. Lowering a product shows the lowering reasons instead: Closure or roadworks, Strike or travel disruption, Too much waste last time, Sales running behind lately, Cold or wet weather, Offices quiet, or None of these.
+5. The row now reads "Edify 36 · Priya Shah changed it to 39 · Warm, sunny weather · Thu 23 Apr at 22:01. Sent to the order for the Hub and the Hub's plan." **Back to Edify's 36** undoes it.
+6. Open the product's **Why this number?** It shows sales on the last 3 Thursdays, the same Thursday last year, Priya's change, the signals and the morning, midday and afternoon split. **Add an event or closure** is here too.
 
 Decisions on the walk:
 
-- Is the reason list the right one for Pret managers?
-- Should a reason be required for every change, or only above a size? It's required for every change now.
+- Is the reason list the right one for Pret managers? There's no free text: anything that doesn't fit goes under None of these, which Support Centre reviews weekly.
+- Should a reason be required for every change, or only above a size? It's required for every change now, whole-day and product.
 
 Notes:
 
@@ -88,6 +90,25 @@ Decisions on the walk:
 
 Notes:
 
+### Workflow 1.5: Leah sees what happened between the forecast and the plan
+
+Switch to All sites and open **Support Centre**, then **Forecast to plan** (`/support-centre/forecast-plan`).
+
+1. Five numbers lead for yesterday across all 9 shops: Edify's forecast, how much managers changed it, how much the production rules changed it, the plan, and sold. One sentence says the same in words, and on how many products a rule took back a manager's change.
+2. The product list sorts by biggest change. Each row reads left to right: Edify's forecast, the managers' change (+ or −), the rules' change, the plan and what sold.
+3. Pick **A rule undid a manager's change**, then open Almond croissant: at Shoreditch the manager raised it for an event and rounding to full trays took some of it back.
+4. Opening a product shows how it got to the plan: Edify, then managers with the reasons and how many shops, then each rule, then plan and sold. Beside that are only the shops that changed, biggest change first.
+5. Switch **Shop** to Shoreditch. Classic club sandwich shows "Rules only": Edify said 55, the shelf maximum cut it to 45, and it sold out.
+6. **Day** goes back 7 days. Changes saved on `/forecast` for a past day show here too.
+
+Decisions on the walk:
+
+- Pret's production rules aren't known yet. The three on the page (minimum of 6 on shelf for sandwiches, wraps and salads; a Spoke shelf maximum of 45; bakery rounded to trays of 6) are placeholders.
+- Should a rule that undoes a manager's change warn the manager when they make it, rather than only showing here afterwards?
+- Is this a daily check or a weekly one? It defaults to yesterday.
+
+Notes:
+
 ### Open questions for segment 1
 
 | Question | Who answers | By when |
@@ -96,6 +117,7 @@ Notes:
 | When is the Hub's cut-off for the next-day forecast? | Natalia | Working group |
 | Who decides when a product changes route, and how often does it happen? | Natalia | Working group |
 | How should a late Spoke change reach the Hub plan? | Nina, after the walk | Before handover |
+| What are Pret's production rules (minimum on shelf, maximum per shop, tray or pack rounding, stop times), and in what order do they apply? | Natalia | Working group |
 
 ## Segment 2: Suggested order
 

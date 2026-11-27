@@ -11,17 +11,16 @@
 //   2. Day pills   — three options per scope:
 //                      • Forecast: Today / Tomorrow / Day after
 //                      • Result:   Today (live) / Yesterday / Day before
-//   3. Hero card   — three operator-language KPIs (revenue £, items,
-//                    transactions), a one-line explanation, the phase
-//                    split (morning / midday / afternoon) and the
-//                    channel mix (takeaway / eat-in / delivery).
-//                    All three are surfaced as units operators read in
-//                    every other tool, so the page can be carried into
-//                    a standup without a translation step.
-//   4. Item drill  — the SKU-level grid + adjuster + WhyPanel +
-//                    BacktestStrip, collapsed behind a disclosure.
-//                    Power-user surface for the rare case where the
-//                    operator wants to nudge one specific item.
+//   3. Hero card   — Forecast tab: the day's revenue forecast and the
+//                    button to change it, with items, transactions and
+//                    the same day last week as context. Signals, what to
+//                    plan for, day parts, order types and the trend
+//                    chart sit behind "Why this number?". Result tab:
+//                    forecast against actual, then the trend chart.
+//   4. By product  — the SKU-level grid + adjuster + WhyPanel, collapsed
+//                    behind a disclosure for the times a manager wants
+//                    to change one product. Accuracy strips only show on
+//                    the Result tab.
 
 import { useCallback, useMemo, useState } from 'react';
 import { Calendar, ChevronDown, ChevronRight } from 'lucide-react';
@@ -38,7 +37,13 @@ import ForecastTrendChart from '@/components/Forecast/ForecastTrendChart';
 import HourlyBreakdownDrawer from '@/components/Forecast/HourlyBreakdownDrawer';
 import { multiplierFor, type TotalMultipliers } from '@/components/Forecast/TotalEditor';
 import { buildForecastRows, type ForecastRow } from '@/components/Forecast/accuracy';
-import { adjustmentKey, useForecastAdjustments } from '@/components/Pret/forecastAdjustments';
+import {
+  adjustmentKey,
+  useDayForecastChanges,
+  useForecastAdjustments,
+} from '@/components/Pret/forecastAdjustments';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { personFor } from '@/components/Pret/people';
 import ResultByProduct from '@/components/Pret/ResultByProduct';
 import WeeksView from '@/components/Pret/WeeksView';
 
@@ -118,22 +123,44 @@ export default function ForecastPage() {
     for (const a of adjustments.forSite(siteId)) saved[adjustmentKey(a.skuId, a.date)] = a.value;
     return { ...saved, ...pendingOverrides };
   }, [adjustments, siteId, pendingOverrides]);
-  // Per-date total multipliers. The KPI tiles on either hero card let
-  // the operator nudge the whole-day forecast at the headline level;
-  // the same multiplier cascades into HorizonGrid so SKU rows reflect
-  // the updated baseline. Per-SKU overrides (above) still win on top.
-  const [totalMultipliers, setTotalMultipliers] = useState<TotalMultipliers>({});
-  const setMultiplierForActiveDate = useCallback(
-    (m: number | null) => {
-      setTotalMultipliers(prev => {
-        if (m == null) {
-          const { [activeDate]: _, ...rest } = prev;
-          return rest;
-        }
-        return { ...prev, [activeDate]: m };
+  const changedProducts = useMemo(
+    () =>
+      new Set(
+        adjustments
+          .forSite(siteId)
+          .filter(a => a.date >= DEMO_TODAY)
+          .map(a => a.skuId),
+      ).size,
+    [adjustments, siteId],
+  );
+  // Whole-day changes, saved per shop and day with a reason. Each one is
+  // a multiplier on Edify's baseline that cascades into HorizonGrid so
+  // product rows move with it. Product changes (above) still win on top.
+  const dayChanges = useDayForecastChanges();
+  const { activeSiteId } = useActiveSite();
+  const totalMultipliers = useMemo<TotalMultipliers>(() => {
+    const out: TotalMultipliers = {};
+    for (const c of dayChanges.forSite(siteId)) out[c.date] = c.value / Math.max(c.edify, 1);
+    return out;
+  }, [dayChanges, siteId]);
+  const activeDayChange = dayChanges.find(siteId, activeDate);
+  const saveDayChange = useCallback(
+    (change: { edify: number; value: number; reason: string } | null) => {
+      if (!change) {
+        dayChanges.remove(siteId, activeDate);
+        return;
+      }
+      const person = personFor(activeSiteId);
+      dayChanges.save({
+        siteId,
+        date: activeDate,
+        ...change,
+        by: person.name,
+        role: person.role,
+        at: `${DEMO_TODAY}T${new Date().toISOString().slice(11, 19)}Z`,
       });
     },
-    [activeDate],
+    [dayChanges, siteId, activeDate, activeSiteId],
   );
   const activeMultiplier = multiplierFor(totalMultipliers, activeDate);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -230,7 +257,18 @@ export default function ForecastPage() {
           date={activeDate}
           dateLabel={activeDateLabel}
           multiplier={activeMultiplier}
-          onMultiplierChange={setMultiplierForActiveDate}
+          change={activeDayChange}
+          onSaveChange={saveDayChange}
+          trend={
+            <ForecastTrendChart
+              bare
+              siteId={siteId}
+              highlightDate={activeDate}
+              multipliers={totalMultipliers}
+              pastDays={7}
+              futureDays={3}
+            />
+          }
         />
       ) : (
         <ResultCard
@@ -238,82 +276,66 @@ export default function ForecastPage() {
           date={activeDate}
           dateLabel={activeDateLabel}
           multiplier={activeMultiplier}
-          onMultiplierChange={setMultiplierForActiveDate}
         />
       )}
 
-      {/* Trend chart — 7-day forecast vs actual, with future region on
-          the Forecast tab so the operator sees where the model expects
-          the next few days to land. */}
-      <ForecastTrendChart
-        siteId={siteId}
-        highlightDate={activeDate}
-        multipliers={totalMultipliers}
-        pastDays={7}
-        futureDays={scope === 'forecast' ? 3 : 0}
-      />
+      {scope === 'result' && (
+        <ForecastTrendChart
+          siteId={siteId}
+          highlightDate={activeDate}
+          multipliers={totalMultipliers}
+          pastDays={7}
+          futureDays={0}
+        />
+      )}
 
       {scope === 'result' && <ResultByProduct siteId={siteId} date={activeDate} />}
 
-      {/* Item drill-down — collapsed by default */}
-      <section
+      {/* Product drill-down — collapsed by default */}
+      <button
+        type="button"
+        onClick={() => setDrillOpen(o => !o)}
+        aria-expanded={drillOpen}
+        aria-controls="forecast-by-product"
         style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          padding: '16px 24px',
           background: '#ffffff',
           border: '1px solid var(--color-border-subtle)',
           borderRadius: 14,
-          overflow: 'hidden',
+          cursor: 'pointer',
+          textAlign: 'left',
           fontFamily: 'var(--font-primary)',
+          color: 'var(--color-text-primary)',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setDrillOpen(o => !o)}
-          aria-expanded={drillOpen}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            textAlign: 'left',
-            fontFamily: 'inherit',
-          }}
-        >
-          {drillOpen ? (
-            <ChevronDown size={16} color="var(--color-text-secondary)" />
-          ) : (
-            <ChevronRight size={16} color="var(--color-text-secondary)" />
-          )}
-          <span
-            style={{
-              fontSize: 14.5,
-              fontWeight: 700,
-              color: 'var(--color-text-primary)',
-            }}
-          >
-            View by menu item
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>By product</span>
+          <span style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
+            {changedProducts > 0
+              ? `${changedProducts} product${changedProducts === 1 ? '' : 's'} changed. Change one product's forecast for the next ${HORIZON_DAYS} days.`
+              : `Change one product's forecast for the next ${HORIZON_DAYS} days.`}
           </span>
-          <span style={{ fontSize: 12.5, color: 'var(--color-text-muted)' }}>
-            Adjust an individual SKU on top of any total-level edit · cascades
-            through ingredients, spokes, and the bench.
-          </span>
-        </button>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600 }}>
+          {drillOpen ? 'Hide' : 'Show'}
+          {drillOpen ? <ChevronDown size={18} aria-hidden /> : <ChevronRight size={18} aria-hidden />}
+        </span>
+      </button>
 
-        {drillOpen && (
+      {drillOpen && (
           <div
+            id="forecast-by-product"
             style={{
-              padding: '0 18px 18px',
               display: 'flex',
               flexDirection: 'column',
               gap: 16,
-              borderTop: '1px solid var(--color-border-subtle)',
-              paddingTop: 16,
             }}
           >
-            <AccuracyStrip siteId={siteId} backtestDates={backtestDates} />
+            {scope === 'result' && <AccuracyStrip siteId={siteId} backtestDates={backtestDates} />}
 
             <HorizonGrid
               siteId={siteId}
@@ -330,14 +352,15 @@ export default function ForecastPage() {
               onOverride={setOverride}
             />
 
-            <BacktestStrip
-              siteId={siteId}
-              dates={backtestDates}
-              onPick={skuId => handleOpenWhy(skuId, DEMO_TODAY)}
-            />
+            {scope === 'result' && (
+              <BacktestStrip
+                siteId={siteId}
+                dates={backtestDates}
+                onPick={skuId => handleOpenWhy(skuId, DEMO_TODAY)}
+              />
+            )}
           </div>
         )}
-      </section>
       </>
       )}
 

@@ -432,8 +432,7 @@ function FactsSection({ siteId, skuId, date }: { siteId: SiteId; skuId: string; 
           <div style={factRow}>
             <dt style={factLabel}>Your change</dt>
             <dd style={factValue}>
-              Edify {change.edify}, {change.by} set {change.value}: {change.reason}
-              {change.note ? ` (${change.note})` : ''}. {formatAdjustedAt(change.at)}.
+              Edify {change.edify}, {change.by} set {change.value}: {change.reason}. {formatAdjustedAt(change.at)}.
             </dd>
           </div>
         )}

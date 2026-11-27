@@ -51,6 +51,8 @@ type Props = {
   highlightDate?: string;
   /** Operator overrides — applied to the forecast line. */
   multipliers: TotalMultipliers;
+  /** Drop the card frame when the chart sits inside another card. */
+  bare?: boolean;
 };
 
 type Point = {
@@ -68,6 +70,7 @@ export default function ForecastTrendChart({
   futureDays = 3,
   highlightDate,
   multipliers,
+  bare = false,
 }: Props) {
   const [metric, setMetric] = useState<Metric>('revenue');
 
@@ -200,9 +203,9 @@ export default function ForecastTrendChart({
     <section
       style={{
         background: '#ffffff',
-        border: '1px solid var(--color-border-subtle)',
+        border: bare ? 'none' : '1px solid var(--color-border-subtle)',
         borderRadius: 14,
-        padding: '14px 18px 18px',
+        padding: bare ? 0 : '14px 18px 18px',
         fontFamily: 'var(--font-primary)',
         display: 'flex',
         flexDirection: 'column',
@@ -213,7 +216,7 @@ export default function ForecastTrendChart({
         <h2
           style={{
             margin: 0,
-            fontSize: 14,
+            fontSize: bare ? 15 : 14,
             fontWeight: 700,
             color: 'var(--color-text-primary)',
           }}

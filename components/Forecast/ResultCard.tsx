@@ -54,8 +54,11 @@ type Props = {
   dateLabel: string;
   /** Operator-applied total-level multiplier (1.0 = Quinn's baseline). */
   multiplier: number;
-  /** Update the multiplier from a new target value on one of the tiles. */
-  onMultiplierChange: (multiplier: number | null) => void;
+  /**
+   * Update the multiplier from a new target value on one of the tiles.
+   * Leave it out to make the tiles read-only.
+   */
+  onMultiplierChange?: (multiplier: number | null) => void;
 };
 
 export default function ResultCard({
@@ -87,7 +90,7 @@ export default function ResultCard({
   // Past Result days are read-only — editing a forecast after the day
   // has finished is more confusing than useful. Today (live) stays
   // editable so the operator can update the rest-of-day plan.
-  const editable = isPartial;
+  const editable = isPartial && onMultiplierChange != null;
   const phases: Phase[] = ['morning', 'midday', 'afternoon'];
 
   // Bar scale uses the day's full-day forecast (the canonical "what we
@@ -169,7 +172,7 @@ export default function ResultCard({
           editable={editable}
           parse={parseCurrencyInput}
           onCommit={v =>
-            onMultiplierChange(
+            onMultiplierChange?.(
               v == null
                 ? null
                 : multiplierForNewValue(fullDayBaseline.revenue, v),
@@ -201,7 +204,7 @@ export default function ResultCard({
           editable={editable}
           parse={parseCountInput}
           onCommit={v =>
-            onMultiplierChange(
+            onMultiplierChange?.(
               v == null
                 ? null
                 : multiplierForNewValue(fullDayBaseline.items, v),
@@ -233,7 +236,7 @@ export default function ResultCard({
           editable={editable}
           parse={parseCountInput}
           onCommit={v =>
-            onMultiplierChange(
+            onMultiplierChange?.(
               v == null
                 ? null
                 : multiplierForNewValue(fullDayBaseline.transactions, v),
