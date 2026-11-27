@@ -51,6 +51,7 @@ import {
   yesterdaySales,
   type DeliveryDrop,
 } from './briefingData';
+import SupportCentreHome from './SupportCentreHome';
 
 const PREPARED = '08:00';
 const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
@@ -64,9 +65,9 @@ function rowNote(drops: DeliveryDrop[]): string {
   return due ? `All in so far, ${due} to come` : 'All in';
 }
 
-type ShopRow = { siteId: string; name: string; salesPct: number; wastePct: number | null; deliveries: string; deliveriesBad: boolean; variance: number | null; alerts: number };
+export type ShopRow = { siteId: string; name: string; salesPct: number; wastePct: number | null; deliveries: string; deliveriesBad: boolean; variance: number | null; alerts: number };
 
-function useShopRows(now: Date): ShopRow[] {
+export function useShopRows(now: Date): ShopRow[] {
   const [counts] = useCashCounts();
   const [closes] = useCashCloses();
   const [collections] = useCashCollections();
@@ -215,12 +216,8 @@ export default function EstateMorningBriefing() {
     'Fresh Direct is still on its way to Gatwick Hub, which builds Heathrow’s 11:00 run. Islington’s Hub run came in 18 items short. ' +
     `Yesterday was ${steady ? 'steady' : salesPct > 0 ? 'busy' : 'quiet'}: the estate sold ${Math.abs(salesPct).toFixed(0)}% ${salesPct >= 0 ? 'over' : 'under'} forecast${outlier}.`;
 
-  return (
-    <BriefingFrame
-      width={760}
-      email={{ to: SUPPORT_CENTRE.name, subject: `${NUMBER[missing.length] ?? missing.length} deliveries missing, and Heathrow's lunch is at risk`, time: PREPARED }}
-      other={{ href: '/briefing', label: "See a shop's day plan" }}
-    >
+  const sheet = (
+    <>
       <Masthead dateline={`${longDate(now)} · ${PREPARED} · For ${SUPPORT_CENTRE.name}`} headline={<>{NUMBER[missing.length] ?? missing.length} deliveries haven&apos;t turned up, and one of them puts Heathrow&apos;s lunch at risk.</>}>
         {lede}
       </Masthead>
@@ -335,6 +332,18 @@ export default function EstateMorningBriefing() {
       <SignOff href="/support-centre/rules">
         Edify sends this every weekday at {PREPARED}. It reads deliveries, sales, waste, banking and tasks at every shop. It can warn shops and ask suppliers for credits without checking with you first.
       </SignOff>
+    </>
+  );
+
+  return (
+    <BriefingFrame
+      width={1040}
+      screen
+      email={{ to: SUPPORT_CENTRE.name, subject: `${NUMBER[missing.length] ?? missing.length} deliveries missing, and Heathrow's lunch is at risk`, time: PREPARED }}
+      other={{ href: '/briefing', label: "See a shop's day plan" }}
+      emailBody={sheet}
+    >
+      <SupportCentreHome now={now} rows={rows} openSent={openSent} starting={starting} />
     </BriefingFrame>
   );
 }
