@@ -47,6 +47,9 @@ export const PACE = { ahead: 18, behind: -15 };
 export const RECALL = {
   title: 'Recall: Egg & Cress sandwiches',
   why: 'Batch L2304 may contain mustard, which is not on the label. Take every pack off the shelf and out of the chiller, count them, and put them in the returns cage.',
+  product: 'Egg & Cress sandwiches',
+  batch: 'L2304',
+  steps: ['Take every pack off the shelf and out of the chiller', 'Count them and log the number', 'Label them DO NOT SELL and put them in the returns cage'],
 };
 
 /** The forecast takings from opening up to a minute, by part of the day. */

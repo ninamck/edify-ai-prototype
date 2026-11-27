@@ -2,25 +2,27 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Check, Clock } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Clock, Pause, Sparkles } from 'lucide-react';
 import { arrivedBy, deliveriesAt, gbp, statusAt, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
 import { useNarrow } from '@/components/Pret/briefing/BriefingKit';
 import { firstName, shopName, teamAt } from '@/components/Pret/tasks/teams';
 import AskEdify, { Chips, Dock, LAVENDER, NAVY, PALE, primaryBtn, recheckFor, srOnly, type AskContext, type AskStart, type OrderMove, type Short } from './AskEdify';
-import { CUTOFF, DAY, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, toMin, type Plan, type PlanItem, type Reading } from './planner';
+import { CUTOFF, DAY, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, RECALL, toMin, type ChangeGroup, type Plan, type PlanItem, type Reading, type Rush } from './planner';
 
 /**
  * The shop's day plan as an app screen: how the day is going, the one thing
- * to do now, anything late, then the rest. Ask Edify sits at the bottom for
+ * to do now, anything late, then the rest. A recall, a busy spell and the
+ * end of the shift each change the screen. Ask Edify sits at the bottom for
  * questions and for telling Edify what happened.
  */
 
 const bad = 'var(--color-error)';
-const changedInk = 'var(--color-review)';
+const CHANGED_BG = '#C9D5F7';
 const line = '1px solid #D9E0F7';
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const count = (n: number, one: string, many = `${one}s`) => `${WORDS[n] ?? n} ${n === 1 ? one : many}`;
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 function span(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -48,7 +50,6 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
   const g = groupsOf(plan, now);
   const [ask, setAsk] = useState<AskStart | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [showAllThen, setShowAllThen] = useState(false);
   const [showChanges, setShowChanges] = useState(false);
   const [showDone, setShowDone] = useState(false);
 
@@ -58,11 +59,19 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
     return () => clearTimeout(t);
   }, [toast]);
 
+  // ── The shape of the day right now ──
+  const shiftEnd = plan.shift?.[1] ?? plan.close;
+  const lead = plan.shift ? teamAt(siteId).find(m => m.shift && toMin(m.shift) <= shiftEnd && toMin(m.shift.slice(6)) > shiftEnd && firstName(m.name) !== me) : undefined;
+  const leadName = lead ? firstName(lead.name) : null;
+  const recall = g.now.find(i => i.kind === 'recall');
+  const handover = !recall && !!leadName && now >= shiftEnd - 45 && now < shiftEnd;
+  const salesGroup = [...plan.log].reverse().find(l => (l.id.startsWith('ev-ahead') || l.id.startsWith('ev-behind')) && l.changes.length);
+
   const urgent = g.now.find(i => i.urgent);
   const late = g.now.filter(i => i.state === 'late');
   const hero = urgent ?? g.now.find(i => i.state !== 'late') ?? late[0] ?? g.next[0] ?? null;
   const lateCards = late.filter(i => i !== hero);
-  const then = [...g.now, ...g.next, ...g.later, ...g.after].filter(i => i !== hero && !lateCards.includes(i));
+  const shiftItems = [...g.now, ...g.next, ...g.later].filter(i => i !== hero && !lateCards.includes(i)).sort((a, b) => a.at - b.at);
 
   // ── What Ask Edify knows ──
   const drops = deliveriesAt(siteId).map(d => ({ d, status: statusAt(d, hm(now)), came: arrivedBy(d, hm(now)) }));
@@ -104,8 +113,9 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
   };
 
   const changes = plan.log.reduce((n, l) => n + l.changes.filter(c => !c.undone).length, 0);
-  const { head, sub } = headlineFor(plan, now, siteId, me, g, late.length);
+  const words = headlineFor({ plan, now, siteId, me, g, lateN: late.length, salesGroup, handover, leadName, shiftEnd, left: shiftItems.length + (hero ? 1 : 0) + lateCards.length });
   const hidden = ask && !wide ? { 'aria-hidden': true as const } : {};
+  const rowProps = { me, onTick };
 
   const cards = (
     <>
@@ -114,52 +124,85 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
     </>
   );
 
-  const work = (
-    <>
-      {hero ? <HeroCard item={hero} now={now} isNow={g.now.includes(hero)} wide={wide} onTick={onTick} onUndo={onUndo} /> : (
+  const heroCard = hero
+    ? <HeroCard item={hero} now={now} isNow={g.now.includes(hero)} me={me} wide={wide} onTick={onTick} onUndo={onUndo} />
+    : <Card><p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Nothing needs you right now.</p></Card>;
+
+  let work: ReactNode;
+  if (recall) {
+    const waiting = shiftItems.filter(i => i !== recall).slice(0, 4);
+    const group = plan.log.find(l => l.id.startsWith('ev-recall'));
+    const elsewhere = group?.changes.filter(c => !c.undone && !c.id.endsWith(':hand')) ?? [];
+    work = (
+      <>
+        <RecallCard item={recall} wide={wide} />
+        {waiting.length > 0 && (
+          <Card style={{ padding: '14px 16px 4px' }}>
+            <h2 style={{ ...h2, display: 'flex', alignItems: 'center', gap: 8 }}><Pause size={15} aria-hidden /> Your plan waits until this is done</h2>
+            <ol style={listReset}>{waiting.map((i, k) => <Row key={i.id} item={i} first={k === 0} recallMode {...rowProps} />)}</ol>
+          </Card>
+        )}
+        {elsewhere.length > 0 && <p style={{ margin: '2px 4px 0', fontSize: 14, lineHeight: 1.5 }}>{`Edify has also changed this: ${listOf(elsewhere.map(c => lower(c.text)))}.`}</p>}
+      </>
+    );
+  } else if (handover && leadName) {
+    const mine = plan.items.filter(i => i.kind !== 'delivery' && i.at < shiftEnd && i.at >= (plan.shift?.[0] ?? 0));
+    const done = mine.filter(i => i.state === 'done').length;
+    const tell = toldAtHandover(plan, shorts, lateCards);
+    work = (
+      <>
         <Card>
-          <p style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Nothing needs you right now.</p>
-        </Card>
-      )}
-
-      {lateCards.map(i => <LateCard key={i.id} item={i} now={now} onTick={onTick} />)}
-
-      {then.length > 0 && (
-        <Card style={{ padding: '16px 18px 6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h2 style={h2}>Then</h2>
-            <span style={{ fontSize: 14.5, fontWeight: 600 }}>{`${then.length} more today`}</span>
+            <h2 style={h2}>Your shift</h2>
+            <span style={{ fontSize: 14, fontWeight: 700 }}>{`${done} of ${mine.length} done`}</span>
           </div>
-          <ol style={{ margin: '4px 0 0', padding: 0, listStyle: 'none' }}>
-            {(showAllThen ? then : then.slice(0, wide ? 6 : 4)).map((i, k) => <ThenRow key={i.id} item={i} first={k === 0} me={me} onUndo={onUndo} onTick={onTick} />)}
-          </ol>
-          {then.length > (wide ? 6 : 4) && (
-            <button type="button" aria-expanded={showAllThen} onClick={() => setShowAllThen(s => !s)} style={textBtn}>
-              {showAllThen ? 'Show fewer' : `Show all ${then.length}`}
-            </button>
+          <div role="img" aria-label={`${done} of ${mine.length} done`} style={{ height: 8, borderRadius: 4, background: CHANGED_BG, marginTop: 10, overflow: 'hidden' }}>
+            <span style={{ display: 'block', height: '100%', width: `${mine.length ? (done / mine.length) * 100 : 0}%`, background: NAVY, borderRadius: 4 }} />
+          </div>
+          {orderItem?.state === 'done' && (
+            <p style={{ margin: '10px 0 0', fontSize: 14, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <Check size={15} aria-hidden /> {`Tomorrow's order sent${orderItem.doneText ? ` at ${orderItem.doneText.replace('Sent ', '')}` : ''}`}
+            </p>
           )}
         </Card>
-      )}
-    </>
-  );
+        {heroCard}
+        {lateCards.map(i => <LateCard key={i.id} item={i} now={now} onTick={onTick} />)}
+        {g.after.length > 0 && <HandingCard items={g.after} lead={leadName} {...rowProps} />}
+        {tell && (
+          <p style={{ margin: 0, background: CHANGED_BG, borderRadius: 16, padding: '12px 16px', fontSize: 14, lineHeight: 1.5 }}>
+            <strong>{`Edify will tell ${leadName}:`}</strong> {tell}
+          </p>
+        )}
+      </>
+    );
+  } else {
+    work = (
+      <>
+        {salesGroup && <ChangedCard group={salesGroup} onUndo={onUndo} />}
+        {heroCard}
+        {lateCards.map(i => <LateCard key={i.id} item={i} now={now} onTick={onTick} />)}
+        {shiftItems.length > 0 && <ThenCard items={shiftItems} after={g.after.length} shiftEnd={plan.shift ? shiftEnd : null} plan={plan} now={now} wide={wide} onUndo={onUndo} {...rowProps} />}
+      </>
+    );
+  }
 
   const record = (
     <>
       {plan.log.length > 0 && (
-        <Card style={{ padding: '12px 18px' }}>
+        <Card style={{ padding: '10px 16px' }}>
           <button type="button" aria-expanded={showChanges} onClick={() => setShowChanges(s => !s)} style={{ ...textBtn, width: '100%', display: 'flex', justifyContent: 'space-between', gap: 12, padding: '4px 0' }}>
             <span>{`Edify changed ${lower(count(changes, 'thing'))} today`}</span>
             <span>{showChanges ? 'Hide' : 'See why'}</span>
           </button>
           {showChanges && (
-            <ol style={{ margin: '8px 0 0', padding: 0, listStyle: 'none' }}>
+            <ol style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
               {[...plan.log].reverse().map(l => (
-                <li key={l.id} style={{ padding: '10px 0', borderTop: line }}>
-                  <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600 }}>{`${hm(l.at)} · ${l.trigger}`}</p>
+                <li key={l.id} style={{ padding: '9px 0', borderTop: line }}>
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{`${hm(l.at)} · ${l.trigger}`}</p>
                   {l.changes.map(c => (
-                    <p key={c.id} style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.45, display: 'flex', gap: 10, alignItems: 'baseline' }}>
+                    <p key={c.id} style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: 1.45, display: 'flex', gap: 10, alignItems: 'baseline' }}>
                       <span style={{ flex: 1, textDecoration: c.undone ? 'line-through' : 'none' }}>{c.text}</span>
-                      <button type="button" onClick={() => onUndo(c.id)} aria-label={`${c.undone ? 'Redo' : 'Undo'}: ${c.text}`} style={{ ...textBtn, padding: 0, fontSize: 14 }}>{c.undone ? 'Redo' : 'Undo'}</button>
+                      <UndoBtn undone={c.undone} label={c.text} onClick={() => onUndo(c.id)} />
                     </p>
                   ))}
                 </li>
@@ -168,21 +211,20 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
           )}
         </Card>
       )}
-
       {g.done.length > 0 && (
-        <Card style={{ padding: '12px 18px' }}>
+        <Card style={{ padding: '10px 16px' }}>
           <button type="button" aria-expanded={showDone} onClick={() => setShowDone(s => !s)} style={{ ...textBtn, width: '100%', display: 'flex', justifyContent: 'space-between', gap: 12, padding: '4px 0' }}>
             <span>{`${count(g.done.length, 'thing')} done today`}</span>
             <span>{showDone ? 'Hide' : 'Show'}</span>
           </button>
           {showDone && (
-            <ol style={{ margin: '8px 0 0', padding: 0, listStyle: 'none' }}>
+            <ol style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
               {g.done.map(i => (
-                <li key={i.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: line, fontSize: 14 }}>
-                  <span style={{ width: 44, flex: 'none', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{hm(i.at)}</span>
+                <li key={i.id} style={{ display: 'flex', gap: 10, padding: '6px 0', borderTop: line, fontSize: 13.5 }}>
+                  <span style={{ width: 42, flex: 'none', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{hm(i.at)}</span>
                   <span style={{ flex: 1, color: i.bad ? bad : NAVY }}>{i.title}</span>
-                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap', color: 'var(--color-success)', fontWeight: 600, fontSize: 13 }}>
-                    <Check size={14} aria-hidden /> {i.doneText ?? 'Done'}
+                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap', color: 'var(--color-success)', fontWeight: 600, fontSize: 12.5 }}>
+                    <Check size={13} aria-hidden /> {i.doneText ?? 'Done'}
                   </span>
                 </li>
               ))}
@@ -193,7 +235,8 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
     </>
   );
 
-  const column: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 };
+  const showCards = !recall && !handover;
+  const column: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 
   const askPanel = ask && (
     <AskEdify
@@ -212,63 +255,63 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
       ? { position: 'relative', background: LAVENDER, color: NAVY, fontFamily: 'var(--font-primary)', borderRadius: 24 }
       : { position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: LAVENDER, color: NAVY, fontFamily: 'var(--font-primary)' }}
     >
-      <div {...hidden} style={wide ? { padding: '26px 30px 24px' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 20px' }}>
+      <div {...hidden} style={wide ? { padding: '22px 26px 20px' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 14px 18px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span style={{ fontSize: wide ? 15 : 14, fontWeight: 700 }}>
+          <span style={{ fontSize: 13.5, fontWeight: 700 }}>
             {`${shopName(siteId)} · ${today.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${hm(now)}`}
           </span>
-          <span aria-label={name} style={{ width: wide ? 44 : 40, height: wide ? 44 : 40, flex: 'none', borderRadius: '50%', background: NAVY, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700 }}>
+          <span aria-label={name} style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: NAVY, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700 }}>
             {me.charAt(0)}
           </span>
         </div>
 
         {toast && (
-          <div role="status" style={{ marginTop: 14, maxWidth: wide ? 560 : undefined, background: NAVY, color: '#fff', borderRadius: 16, padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'center' }}>
-            <Check size={18} aria-hidden style={{ flex: 'none' }} />
+          <div role="status" style={{ marginTop: 12, maxWidth: wide ? 520 : undefined, background: NAVY, color: '#fff', borderRadius: 14, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center' }}>
+            <Check size={17} aria-hidden style={{ flex: 'none' }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{toast.title}</div>
-              {toast.detail && <div style={{ fontSize: 14, color: '#D3DBF7' }}>{toast.detail}</div>}
+              <div style={{ fontSize: 14.5, fontWeight: 700 }}>{toast.title}</div>
+              {toast.detail && <div style={{ fontSize: 13.5, color: '#D3DBF7' }}>{toast.detail}</div>}
             </div>
             {toast.undo && (
-              <button type="button" onClick={() => { toast.undo!(); setToast(null); }} style={{ border: 'none', background: 'none', color: '#fff', fontSize: 15, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-primary)', padding: 4 }}>
+              <button type="button" onClick={() => { toast.undo!(); setToast(null); }} style={{ border: 'none', background: 'none', color: '#fff', fontSize: 14.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-primary)', padding: 4 }}>
                 Undo
               </button>
             )}
           </div>
         )}
 
-        <h1 style={{ margin: wide ? '18px 0 4px' : '14px 0 4px', fontSize: wide ? 30 : 24, lineHeight: 1.2, fontWeight: 700, letterSpacing: '-0.01em' }}>{head}</h1>
-        <p style={{ margin: 0, fontSize: wide ? 16 : 15, lineHeight: 1.45 }}>{sub}</p>
-
-        {wide ? (
-          ask ? (
-            <div style={{ ...column, marginTop: 20 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>{cards}</div>
-              {work}{record}
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(260px, 1fr)', gap: 16, marginTop: 20, alignItems: 'start' }}>
-              <div style={column}>{work}</div>
-              <div style={column}>{cards}{record}</div>
-            </div>
-          )
-        ) : (
+        {words && (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>{cards}</div>
-            <div style={{ ...column, marginTop: 12 }}>{work}{record}</div>
+            <h1 style={{ margin: '12px 0 2px', fontSize: wide ? 26 : 22, lineHeight: 1.2, fontWeight: 700, letterSpacing: '-0.01em' }}>{words.head}</h1>
+            <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>{words.sub}</p>
           </>
+        )}
+
+        {wide && showCards && !ask ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(250px, 1fr)', gap: 14, marginTop: 16, alignItems: 'start' }}>
+            <div style={column}>{work}</div>
+            <div style={column}>{cards}{record}</div>
+          </div>
+        ) : (
+          <div style={{ ...column, marginTop: words ? 14 : 12, maxWidth: wide && !showCards ? 640 : undefined }}>
+            {showCards && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>{cards}</div>}
+            {work}
+            {record}
+          </div>
         )}
       </div>
 
-      {!(wide && ask) && <div {...hidden} style={wide
-        ? { position: 'sticky', bottom: 0, zIndex: 5, background: LAVENDER, borderTop: line, borderRadius: '0 0 24px 24px', padding: '12px 18px 4px' }
-        : { flex: 'none', borderTop: line, background: LAVENDER, paddingTop: 10 }}
-      >
-        <div style={{ padding: wide ? '0 0 10px' : '0 12px 8px' }}>
-          <Chips items={suggestions} onPick={pick} />
+      {!(wide && ask) && (
+        <div {...hidden} style={wide
+          ? { position: 'sticky', bottom: 0, zIndex: 5, background: LAVENDER, borderTop: line, borderRadius: '0 0 24px 24px', padding: '10px 16px 2px' }
+          : { flex: 'none', borderTop: line, background: LAVENDER, paddingTop: 8 }}
+        >
+          <div style={{ padding: wide ? '0 0 8px' : '0 12px 6px' }}>
+            <Chips items={suggestions} onPick={pick} />
+          </div>
+          <Dock placeholder="Ask, or tell Edify what happened" onAsk={t => setAsk({ text: t })} onMic={() => setAsk({ text: '', voice: true })} onPhoto={() => setAsk({ text: 'Add a photo' })} />
         </div>
-        <Dock placeholder="Ask, or tell Edify what happened" onAsk={t => setAsk({ text: t })} onMic={() => setAsk({ text: '', voice: true })} onPhoto={() => setAsk({ text: 'Add a photo' })} />
-      </div>}
+      )}
 
       {ask && !wide && askPanel}
     </div>
@@ -285,42 +328,195 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
 
 // ── Words ───────────────────────────────────────────────────────────
 
-function headlineFor(plan: Plan, now: number, siteId: string, me: string, g: ReturnType<typeof groupsOf>, lateN: number): { head: string; sub: string } {
+function headlineFor({ plan, now, siteId, me, g, lateN, salesGroup, handover, leadName, shiftEnd, left }: {
+  plan: Plan; now: number; siteId: string; me: string; g: ReturnType<typeof groupsOf>; lateN: number;
+  salesGroup?: ChangeGroup; handover: boolean; leadName: string | null; shiftEnd: number; left: number;
+}): { head: string; sub: string } | null {
   const order = plan.items.find(i => i.kind === 'order');
   const orderBit = order?.state === 'done'
     ? `Order sent${order.doneText ? ` at ${order.doneText.replace('Sent ', '')}` : ''}.`
     : now < CUTOFF ? `Order closes at ${hm(CUTOFF)}.` : '';
   const nowJobs = g.now.filter(i => i.state !== 'late').length;
   const status = `${nowJobs ? `${count(nowJobs, 'job')} now` : 'Nothing needs you now'}, ${lateN ? `${WORDS[lateN]?.toLowerCase() ?? lateN} running late` : 'nothing late'}.`;
-  const recall = g.now.find(i => i.kind === 'recall');
   const urgent = g.now.find(i => i.urgent);
-  const sales = [...plan.log].reverse().find(l => l.id.startsWith('ev-ahead') || l.id.startsWith('ev-behind'));
 
+  if (g.now.some(i => i.kind === 'recall')) return null;
   if (now < plan.open - 60) return { head: `${shopName(siteId)} opens at ${hm(plan.open)}.`, sub: `${status} ${orderBit}` };
   if (plan.shift && now >= plan.shift[1]) {
-    const lead = teamAt(siteId).find(m => m.shift && toMin(m.shift) <= now && toMin(m.shift.slice(6)) > now && firstName(m.name) !== me);
-    return { head: `Your shift is over, ${me}.`, sub: lead ? `${firstName(lead.name)} has the shop.` : 'Thanks for today.' };
+    const on = teamAt(siteId).find(m => m.shift && toMin(m.shift) <= now && toMin(m.shift.slice(6)) > now && firstName(m.name) !== me);
+    return { head: `Your shift is over, ${me}.`, sub: on ? `${firstName(on.name)} has the shop.` : 'Thanks for today.' };
   }
-  if (recall) return { head: `A recall has come in, ${me}.`, sub: `Leah needs it done by ${hm(recall.due ?? recall.at + 30)}. ${orderBit}` };
+  if (handover && leadName) return { head: `Nearly done, ${me}.`, sub: `${count(left, 'job')} left before ${leadName} takes over at ${hm(shiftEnd)}.` };
   if (urgent) return { head: `One thing can't wait, ${me}.`, sub: `${urgent.from ? `${urgent.from} asked you to look at it.` : ''} ${orderBit}`.trim() };
-  if (lateN > 1) return { head: `You're running behind, ${me}.`, sub: `${status} ${orderBit}` };
-  if (sales) {
-    const stands = sales.changes.filter(c => !c.undone).length;
+  if (salesGroup) {
+    const stands = salesGroup.changes.filter(c => !c.undone).length;
+    const ahead = plan.pace > 0;
     return {
-      head: `Sales are ${Math.abs(plan.pace)}% ${plan.pace > 0 ? 'ahead' : 'behind'}, ${me}.`,
-      sub: `${stands ? `Edify changed ${lower(count(stands, 'thing'))} to keep up. ` : ''}${status} ${orderBit}`,
+      head: ahead ? 'Busier than planned.' : 'Quieter than planned.',
+      sub: `Sales are ${Math.abs(plan.pace)}% ${ahead ? 'ahead' : 'behind'}${stands ? `, so Edify changed ${lower(count(stands, 'thing'))}` : ''}. ${orderBit}`,
     };
   }
+  if (lateN > 1) return { head: `You're running behind, ${me}.`, sub: `${status} ${orderBit}` };
   return { head: `You're on track, ${me}.`, sub: `${status} ${orderBit}` };
 }
 
-// ── Cards ───────────────────────────────────────────────────────────
+function toldAtHandover(plan: Plan, shorts: Short[], late: PlanItem[]): string {
+  const bits: string[] = [];
+  for (const s of shorts) bits.push(`${s.from} came in ${s.items} items short`);
+  if (plan.log.some(l => l.id.startsWith('ev-recall'))) bits.push(`${RECALL.product} are recalled`);
+  for (const i of late) bits.push(`${lower(i.title)} is late`);
+  return bits.length ? `${listOf(bits)}.` : '';
+}
 
-const h2: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 700 };
-const textBtn: CSSProperties = { border: 'none', background: 'none', padding: '10px 0', fontSize: 15, fontWeight: 600, color: NAVY, cursor: 'pointer', fontFamily: 'var(--font-primary)', textAlign: 'left' };
+/** What a row's pill says: who it's from or for, or what Edify changed. */
+function pillFor(item: PlanItem, me: string, recallMode?: boolean): { text: string; changed: boolean } | null {
+  const mark = item.marks[item.marks.length - 1];
+  if (mark) {
+    const id = mark.changeId;
+    if (id.endsWith(':hand')) return { text: `Given to ${item.who[0]}`, changed: true };
+    if (id.endsWith(':order')) return { text: 'Changed', changed: true };
+    if (id.endsWith(':add') || id.endsWith(':recheck')) return { text: 'Added', changed: true };
+    if (id.endsWith(':run')) return { text: 'Changed', changed: true };
+    return { text: recallMode ? `Now ${hm(item.at)} · Moved` : 'Moved', changed: true };
+  }
+  const others = item.who.filter(w => w !== me);
+  if (others.length) return { text: others.join(' and '), changed: false };
+  if (item.from && /^[A-Z][a-z]+$/.test(item.from) && !['Scheduled', 'Rule', 'Edify', 'Ordering'].includes(item.from)) return { text: `From ${item.from}`, changed: false };
+  return null;
+}
+
+// ── Pieces ──────────────────────────────────────────────────────────
+
+const h2: CSSProperties = { margin: 0, fontSize: 15.5, fontWeight: 700 };
+const listReset: CSSProperties = { margin: '4px 0 0', padding: 0, listStyle: 'none' };
+const textBtn: CSSProperties = { border: 'none', background: 'none', padding: '8px 0', fontSize: 14, fontWeight: 600, color: NAVY, cursor: 'pointer', fontFamily: 'var(--font-primary)', textAlign: 'left' };
 
 function Card({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <section style={{ background: '#fff', borderRadius: 18, padding: 16, ...style }}>{children}</section>;
+  return <section style={{ background: '#fff', borderRadius: 16, padding: 14, ...style }}>{children}</section>;
+}
+
+function UndoBtn({ undone, label, onClick }: { undone?: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`${undone ? 'Redo' : 'Undo'}: ${label}`} style={{ ...textBtn, padding: 0, fontSize: 13.5, fontWeight: 700, textDecoration: 'underline', flex: 'none' }}>
+      {undone ? 'Redo' : 'Undo'}
+    </button>
+  );
+}
+
+function Pill({ text, changed }: { text: string; changed: boolean }) {
+  return (
+    <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', background: changed ? CHANGED_BG : '#fff', border: changed ? '1.5px solid transparent' : `1.5px solid ${NAVY}` }}>
+      {changed && <Sparkles size={12} aria-hidden />}
+      {text}
+    </span>
+  );
+}
+
+function Row({ item, first, me, onTick, recallMode, inset }: { item: PlanItem; first: boolean; me: string; onTick: (id: string) => void; recallMode?: boolean; inset?: boolean }) {
+  const pill = pillFor(item, me, recallMode);
+  const body = (
+    <>
+      <span style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: item.state === 'late' ? bad : NAVY }}>{hm(item.at)}</span>
+      <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '4px 8px', minWidth: 0 }}>
+        <span style={{ fontSize: 14.5, fontWeight: inset ? 700 : 500, lineHeight: 1.35 }}>{item.title}</span>
+        {item.tickable
+          ? <button type="button" onClick={() => onTick(item.id)} aria-label={`Done: ${item.title}`} style={{ ...textBtn, padding: '2px 10px', fontSize: 12.5, borderRadius: 100, border: `1.5px solid ${NAVY}`, background: '#fff' }}>Done</button>
+          : pill && <Pill {...pill} />}
+      </span>
+    </>
+  );
+  const style: CSSProperties = { display: 'grid', gridTemplateColumns: '46px minmax(0, 1fr)', gap: 8, alignItems: 'baseline', padding: inset ? '9px 12px' : '10px 0', color: NAVY, textDecoration: 'none' };
+  return (
+    <li style={{ borderTop: first || inset ? 'none' : line, background: inset ? '#fff' : undefined, borderRadius: inset ? 10 : undefined, marginTop: inset && !first ? 6 : 0 }}>
+      {item.href && !item.tickable ? <Link href={item.href} style={style}>{body}</Link> : <div style={style}>{body}</div>}
+    </li>
+  );
+}
+
+function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo }: {
+  items: PlanItem[]; after: number; shiftEnd: number | null; plan: Plan; now: number; wide: boolean; me: string;
+  onTick: (id: string) => void; onUndo: (id: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const rush: Rush | undefined = plan.rushes.find(r => r.to > now && (shiftEnd === null || r.from < shiftEnd));
+  const before = rush ? items.filter(i => i.at < rush.from) : items;
+  const inside = rush ? items.filter(i => i.at >= rush.from && i.at < rush.to) : [];
+  const later = rush ? items.filter(i => i.at >= rush.to) : [];
+  const limit = wide ? 5 : 4;
+  const shownBefore = all ? before : before.slice(0, limit);
+  const hidden = before.length - shownBefore.length + (all ? 0 : later.length);
+  const moves = rush ? plan.log.find(l => l.id === 'plan')?.changes.filter(c => c.text.endsWith(`before the ${rush.label.toLowerCase()}`)) ?? [] : [];
+  const standing = moves.filter(c => !c.undone);
+  const meta = shiftEnd !== null && after ? `${after} more after ${hm(shiftEnd)}` : `${items.length} more today`;
+
+  return (
+    <Card style={{ padding: '14px 16px 8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <h2 style={h2}>Then</h2>
+        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{meta}</span>
+      </div>
+      <ol style={listReset}>
+        {shownBefore.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}
+      </ol>
+      {rush && (shownBefore.length === before.length || all) && (
+        <div style={{ background: CHANGED_BG, borderRadius: 14, padding: '10px 12px 12px', margin: '6px 0 4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' }}>
+            <strong style={{ fontSize: 14 }}>{rush.from > now ? `${hm(rush.from)} · ${rush.label} until ${hm(rush.to)}` : `${rush.label} until ${hm(rush.to)}`}</strong>
+            {moves.length > 0 && <UndoBtn undone={!standing.length} label={`Edify's moves out of the ${lower(rush.label)}`} onClick={() => (standing.length ? standing : moves).forEach(c => onUndo(c.id))} />}
+          </div>
+          <p style={{ margin: '2px 0 0', fontSize: 13.5 }}>
+            {standing.length
+              ? `Kept clear. Edify moved ${lower(count(standing.length, 'job'))} to ${hm(rush.from - 15)}.`
+              : moves.length ? `You put ${lower(count(moves.length, 'job'))} back in the rush.` : 'Kept clear for the till.'}
+          </p>
+          {inside.length > 0 && <ol style={{ ...listReset, marginTop: 8 }}>{inside.map((i, k) => <Row key={i.id} item={i} first={k === 0} inset me={me} onTick={onTick} />)}</ol>}
+        </div>
+      )}
+      {all && later.length > 0 && <ol style={listReset}>{later.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}</ol>}
+      {(hidden > 0 || all) && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(a => !a)} style={textBtn}>{all ? 'Show fewer' : `Show ${hidden} more`}</button>
+      )}
+    </Card>
+  );
+}
+
+function HandingCard({ items, lead, me, onTick }: { items: PlanItem[]; lead: string; me: string; onTick: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, 4);
+  return (
+    <Card style={{ padding: '14px 16px 8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <h2 style={h2}>{`Handing to ${lead}`}</h2>
+        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{`${items.length} ${items.length === 1 ? 'job' : 'jobs'}`}</span>
+      </div>
+      <ol style={listReset}>{shown.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}</ol>
+      {items.length > 4 && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(a => !a)} style={textBtn}>{all ? 'Show fewer' : `Show ${items.length - 4} more`}</button>
+      )}
+    </Card>
+  );
+}
+
+function ChangedCard({ group, onUndo }: { group: ChangeGroup; onUndo: (id: string) => void }) {
+  return (
+    <section aria-label={`Edify changed your plan at ${hm(group.at)}`} style={{ background: CHANGED_BG, borderRadius: 16, padding: '12px 14px 6px' }}>
+      <h2 style={{ ...h2, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}><Sparkles size={15} aria-hidden /> {`Edify changed your plan at ${hm(group.at)}`}</h2>
+      <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
+        {group.changes.map(c => {
+          const verb = /^(Added|Raised|Lowered|Moved|Asked|Cut):? /.exec(c.text);
+          const label = verb?.[1] ?? 'Changed';
+          const text = verb ? c.text.slice(verb[0].length) : c.text;
+          return (
+            <li key={c.id} style={{ display: 'grid', gridTemplateColumns: '62px minmax(0, 1fr) auto', gap: 8, alignItems: 'baseline', padding: '8px 0', borderTop: '1px solid rgba(20,32,107,0.12)', fontSize: 13.5 }}>
+              <span style={{ fontWeight: 700, fontSize: 12.5 }}>{label}</span>
+              <span style={{ textDecoration: c.undone ? 'line-through' : 'none', lineHeight: 1.4 }}>{text.charAt(0).toUpperCase() + text.slice(1)}</span>
+              <UndoBtn undone={c.undone} label={c.text} onClick={() => onUndo(c.id)} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 function SalesCard({ plan, now, bars, wide }: { plan: Plan; now: number; bars: { hour: number; value: number }[]; wide: boolean }) {
@@ -332,32 +528,33 @@ function SalesCard({ plan, now, bars, wide }: { plan: Plan; now: number; bars: {
   const rush = plan.rushes.find(r => peakAt + 30 >= r.from && peakAt + 30 < r.to);
   const pace = Math.round(plan.pace);
   const vs = pace === 0 ? 'On plan' : `${Math.abs(pace)}% ${pace > 0 ? 'over' : 'under'} plan`;
+  const value = { fontSize: wide ? 20 : 18, fontWeight: 700, lineHeight: 1.25 } as const;
   if (now < plan.open) {
     return (
       <Card>
-        <div style={{ fontSize: 14.5, fontWeight: 500 }}>Opens</div>
-        <div style={{ fontSize: wide ? 24 : 20, fontWeight: 700 }}>{hm(plan.open)}</div>
-        <div style={{ fontSize: 14 }}>{`Forecast ${gbp(bars.reduce((s, b) => s + b.value, 0))}`}</div>
+        <div style={{ fontSize: 13 }}>Opens</div>
+        <div style={value}>{hm(plan.open)}</div>
+        <div style={{ fontSize: 13 }}>{`Forecast ${gbp(bars.reduce((s, b) => s + b.value, 0))}`}</div>
       </Card>
     );
   }
   return (
     <Card>
-      <div style={{ fontSize: 14.5, fontWeight: 500 }}>Sales so far</div>
-      <div style={{ fontSize: wide ? 24 : 20, fontWeight: 700, lineHeight: 1.25 }}>{gbp(sold)}</div>
-      <div style={{ fontSize: 14, color: pace <= -3 ? bad : NAVY }}>{vs}</div>
-      <div aria-hidden style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: wide ? 64 : 44, marginTop: 10 }}>
+      <div style={{ fontSize: 13 }}>Sales so far</div>
+      <div style={value}>{gbp(sold)}</div>
+      <div style={{ fontSize: 13, color: pace <= -3 ? bad : NAVY }}>{vs}</div>
+      <div aria-hidden style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: wide ? 52 : 40, marginTop: 8 }}>
         {bars.map(b => {
           const past = (b.hour + 1) * 60 <= now;
           return <span key={b.hour} style={{ flex: 1, height: `${((past ? b.value * factor : b.value) / max) * 100}%`, borderRadius: 2, background: past ? NAVY : PALE }} />;
         })}
       </div>
-      <div aria-hidden style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 6 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: 2, background: NAVY }} />Sold</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: 2, background: PALE }} />Forecast</span>
+      <div aria-hidden style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 5 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: NAVY }} />Sold</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: PALE }} />Forecast</span>
       </div>
       {peak && (
-        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6 }}>
           {`${rush ? rush.label.replace(/ rush$/, '') : 'Busiest'} peak ${peakAt + 60 <= now ? 'was' : 'at'} ${hm(peakAt)}`}
         </div>
       )}
@@ -376,72 +573,99 @@ function DeliveriesCard({ drops, wide }: { wide: boolean; drops: { d: ReturnType
   const row = (x: (typeof drops)[number]) => {
     const n = nameOf(x);
     switch (x.status) {
-      case 'short': return { icon: <AlertTriangle size={17} color="var(--color-error)" aria-label="Problem" />, name: n, rest: 'came short' };
-      case 'missing': return { icon: <AlertTriangle size={17} color="var(--color-error)" aria-label="Problem" />, name: n, rest: "hasn't come" };
-      case 'late': return { icon: <Check size={17} aria-hidden />, name: n, rest: 'came late' };
-      case 'arrived': return { icon: <Check size={17} aria-hidden />, name: n, rest: 'in full' };
-      default: return { icon: <Clock size={17} aria-hidden />, name: n, rest: `due ${x.d.window[0]}` };
+      case 'short': return { icon: <AlertTriangle size={15} color="var(--color-error)" aria-label="Problem" />, name: n, rest: 'came short' };
+      case 'missing': return { icon: <AlertTriangle size={15} color="var(--color-error)" aria-label="Problem" />, name: n, rest: "hasn't come" };
+      case 'late': return { icon: <Check size={15} aria-hidden />, name: n, rest: 'came late' };
+      case 'arrived': return { icon: <Check size={15} aria-hidden />, name: n, rest: 'in full' };
+      default: return { icon: <Clock size={15} aria-hidden />, name: n, rest: `due ${x.d.window[0]}` };
     }
   };
   return (
     <Card>
-      <div style={{ fontSize: 14.5, fontWeight: 500 }}>Deliveries</div>
+      <div style={{ fontSize: 13 }}>Deliveries</div>
       {drops.length ? (
         <>
-          <div style={{ fontSize: wide ? 24 : 20, fontWeight: 700, lineHeight: 1.25 }}>{`${inN} of ${drops.length} in`}</div>
-          <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: wide ? 20 : 18, fontWeight: 700, lineHeight: 1.25 }}>{`${inN} of ${drops.length} in`}</div>
+          <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
             {shown.map(x => {
               const r = row(x);
               return (
-                <li key={x.d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: wide ? 14.5 : 13.5 }}>
+                <li key={x.d.id} style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13 }}>
                   <span style={{ flex: 'none', display: 'inline-flex' }}>{r.icon}</span>
                   <span><strong>{r.name}</strong> {r.rest}</span>
                 </li>
               );
             })}
           </ul>
-          <Link href="/receive" style={{ display: 'inline-block', marginTop: 12, fontSize: 14.5, fontWeight: 700, color: NAVY, textDecoration: 'none' }}>See deliveries</Link>
+          <Link href="/receive" style={{ display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 700, color: NAVY, textDecoration: 'none' }}>See deliveries</Link>
         </>
       ) : (
-        <div style={{ fontSize: 15, marginTop: 4 }}>None today</div>
+        <div style={{ fontSize: 14, marginTop: 4 }}>None today</div>
       )}
     </Card>
   );
 }
 
-function HeroCard({ item, now, isNow, wide, onTick, onUndo }: { item: PlanItem; now: number; isNow: boolean; wide: boolean; onTick: (id: string) => void; onUndo: (id: string) => void }) {
+function HeroCard({ item, now, isNow, me, wide, onTick, onUndo }: { item: PlanItem; now: number; isNow: boolean; me: string; wide: boolean; onTick: (id: string) => void; onUndo: (id: string) => void }) {
   const late = item.state === 'late';
   const due = item.due ?? item.at;
-  const eyebrow = item.urgent
-    ? `${item.from ? `From ${item.from}` : 'Now'} · due ${hm(due)}`
-    : late ? `Late · was due ${hm(due)}` : isNow ? `Do this now · due ${hm(due)}` : `Next · ${hm(item.at)}`;
+  const withWho = item.who.filter(w => w !== me);
+  const lead = isNow ? 'Do this now' : `Next · ${hm(item.at)}`;
+  const tail = withWho.length ? `with ${withWho.join(' and ')}` : item.kind === 'added' ? 'added by Edify' : `due ${hm(due)}`;
+  const eyebrow = item.urgent ? `${item.from ? `From ${item.from}` : 'Now'} · due ${hm(due)}` : late ? `Late · was due ${hm(due)}` : isNow ? `${lead} · ${tail}` : lead;
   const [done, total] = (item.progress ?? '').split(' of ').map(Number);
-  const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 48, padding: '0 28px', marginTop: 18, background: '#fff', color: NAVY, fontSize: 16, textDecoration: 'none' };
+  const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 44, padding: '0 24px', marginTop: 14, background: '#fff', color: NAVY, fontSize: 15, textDecoration: 'none' };
   return (
-    <section aria-label={`Do this now: ${item.title}`} style={{ background: NAVY, color: '#fff', borderRadius: wide ? 24 : 22, padding: wide ? '22px 24px' : '18px 18px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: late || item.urgent ? '#FFC9D6' : '#D3DBF7' }}>
-        {late || item.urgent ? <AlertTriangle size={16} aria-hidden /> : <Clock size={16} aria-hidden />}
+    <section aria-label={`Do this now: ${item.title}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600, color: late || item.urgent ? '#FFC9D6' : '#D3DBF7' }}>
+        {late || item.urgent ? <AlertTriangle size={15} aria-hidden /> : <Clock size={15} aria-hidden />}
         {eyebrow}
       </div>
-      <h2 style={{ margin: '8px 0 0', fontSize: wide ? 22 : 20, lineHeight: 1.25, fontWeight: 700 }}>{item.title}</h2>
-      {item.detail && <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: 1.5, maxWidth: 560 }}>{item.detail}</p>}
+      <h2 style={{ margin: '6px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{item.title}</h2>
+      {item.detail && <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5, maxWidth: 560 }}>{item.detail}</p>}
       {total > 1 && (
-        <div role="img" aria-label={`${done} of ${total} done`} style={{ display: 'flex', gap: 5, marginTop: 14, maxWidth: wide ? 360 : undefined }}>
-          {Array.from({ length: total }, (_, k) => <span key={k} style={{ flex: 1, height: 5, borderRadius: 3, background: k < done ? '#fff' : 'rgba(255,255,255,0.25)' }} />)}
+        <div role="img" aria-label={`${done} of ${total} done`} style={{ display: 'flex', gap: 4, marginTop: 12, maxWidth: wide ? 320 : undefined }}>
+          {Array.from({ length: total }, (_, k) => <span key={k} style={{ flex: 1, height: 4, borderRadius: 2, background: k < done ? '#fff' : 'rgba(255,255,255,0.25)' }} />)}
         </div>
       )}
       {item.marks.map(m => (
-        <p key={m.changeId} style={{ margin: '12px 0 0', fontSize: 14.5, color: '#D3DBF7', display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <p key={m.changeId} style={{ margin: '10px 0 0', fontSize: 13.5, color: '#D3DBF7', display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
           <span>{m.text}</span>
-          <button type="button" onClick={() => onUndo(m.changeId)} aria-label={`Undo: ${m.text}`} style={{ border: 'none', background: 'none', padding: 0, color: '#fff', fontSize: 14.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>Undo</button>
+          <button type="button" onClick={() => onUndo(m.changeId)} aria-label={`Undo: ${m.text}`} style={{ border: 'none', background: 'none', padding: 0, color: '#fff', fontSize: 13.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>Undo</button>
         </p>
       ))}
       {item.tickable ? (
-        <button type="button" onClick={() => onTick(item.id)} style={whiteBtn}>Done <Check size={18} aria-hidden /></button>
+        <button type="button" onClick={() => onTick(item.id)} style={whiteBtn}>Done <Check size={17} aria-hidden /></button>
       ) : item.href && item.cta ? (
-        <Link href={item.href} style={whiteBtn}>{item.cta} <ArrowRight size={18} aria-hidden /></Link>
+        <Link href={item.href} style={whiteBtn}>{item.cta} <ArrowRight size={17} aria-hidden /></Link>
       ) : null}
       {late && <p style={srOnly}>{`Late by ${span(now - due)}`}</p>}
+    </section>
+  );
+}
+
+function RecallCard({ item, wide }: { item: PlanItem; wide: boolean }) {
+  const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 44, padding: '0 24px', marginTop: 14, background: '#fff', color: NAVY, fontSize: 15, textDecoration: 'none' };
+  return (
+    <section aria-label={`Recall: ${RECALL.product}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 600 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#FF5C7A', color: NAVY, borderRadius: 100, padding: '3px 10px', fontWeight: 700 }}>
+          <AlertTriangle size={13} aria-hidden /> Recall
+        </span>
+        <span style={{ color: '#D3DBF7' }}>{`From Leah · ${hm(item.at)}`}</span>
+      </div>
+      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Take ${RECALL.product} off sale now`}</h2>
+      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${RECALL.why.split('. ')[0]}. ${count(RECALL.steps.length, 'step')}, about 10 minutes.`}</p>
+      <ol style={{ margin: '10px 0 0', padding: 0, listStyle: 'none' }}>
+        {RECALL.steps.map((s, k) => (
+          <li key={s} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 14 }}>
+            <span aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1.5px solid #fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{k + 1}</span>
+            {s}
+          </li>
+        ))}
+      </ol>
+      {item.href && <Link href={item.href} style={whiteBtn}>{item.cta === 'Continue' ? 'Continue recall' : 'Start recall'} <ArrowRight size={17} aria-hidden /></Link>}
+      <p style={{ margin: '10px 0 0', fontSize: 12.5, color: '#D3DBF7', textAlign: wide ? 'left' : 'center' }}>{`Leah sees when each shop is done${item.due !== undefined ? `. Due by ${hm(item.due)}` : ''}.`}</p>
     </section>
   );
 }
@@ -450,41 +674,16 @@ function LateCard({ item, now, onTick }: { item: PlanItem; now: number; onTick: 
   const due = item.due ?? item.at;
   const when = due < 0 ? `Was due yesterday at ${hm(due)}` : `${span(now - due)} late · was due ${hm(due)}`;
   const label = /fridge temp/i.test(item.title) ? 'Log now' : item.cta ?? 'Open';
-  const btn: CSSProperties = { ...primaryBtn, minHeight: 44, padding: '0 18px', flex: 'none', textDecoration: 'none', fontSize: 15 };
+  const btn: CSSProperties = { ...primaryBtn, minHeight: 40, padding: '0 16px', flex: 'none', textDecoration: 'none', fontSize: 14 };
   return (
-    <section aria-label={`Late: ${item.title}`} style={{ background: 'var(--color-error-light)', border: '1.5px solid var(--color-error-border)', borderRadius: 18, padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'center' }}>
-      <AlertTriangle size={22} color="var(--color-error)" aria-hidden style={{ flex: 'none' }} />
+    <section aria-label={`Late: ${item.title}`} style={{ background: 'var(--color-error-light)', border: '1.5px solid var(--color-error-border)', borderRadius: 16, padding: '10px 12px', display: 'flex', gap: 10, alignItems: 'center' }}>
+      <AlertTriangle size={19} color="var(--color-error)" aria-hidden style={{ flex: 'none' }} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 700 }}>{item.title}</div>
-        <div style={{ fontSize: 14 }}>{when}</div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{item.title}</div>
+        <div style={{ fontSize: 13 }}>{when}</div>
       </div>
       {item.tickable ? <button type="button" onClick={() => onTick(item.id)} style={btn}>Done</button>
         : item.href ? <Link href={item.href} style={btn}>{label}</Link> : null}
     </section>
-  );
-}
-
-function ThenRow({ item, first, me, onUndo, onTick }: { item: PlanItem; first: boolean; me: string; onUndo: (id: string) => void; onTick: (id: string) => void }) {
-  const who = item.who.length && !item.who.includes(me) ? `For ${item.who.join(' and ')}` : null;
-  const meta = [item.dayLabel, item.from, item.progress, who].filter(Boolean).join(' · ');
-  return (
-    <li style={{ display: 'grid', gridTemplateColumns: '52px 1fr', gap: 6, padding: '12px 0', borderTop: first ? 'none' : line }}>
-      <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: item.state === 'late' ? bad : NAVY }}>{hm(item.at)}</span>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>{item.title}</div>
-        {meta && <div style={{ fontSize: 13.5, marginTop: 2 }}>{meta}</div>}
-        {item.marks.map(m => (
-          <p key={m.changeId} style={{ margin: '4px 0 0', fontSize: 13.5, color: changedInk, display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <span>{m.text}</span>
-            <button type="button" onClick={() => onUndo(m.changeId)} aria-label={`Undo: ${m.text}`} style={{ ...textBtn, padding: 0, fontSize: 13.5, textDecoration: 'underline' }}>Undo</button>
-          </p>
-        ))}
-        {item.tickable ? (
-          <button type="button" onClick={() => onTick(item.id)} style={{ ...textBtn, padding: '6px 0 0', textDecoration: 'underline' }}>Done</button>
-        ) : item.href && item.cta ? (
-          <Link href={item.href} style={{ display: 'inline-block', marginTop: 6, fontSize: 14.5, fontWeight: 700, color: NAVY }}>{item.cta}</Link>
-        ) : null}
-      </div>
-    </li>
   );
 }
