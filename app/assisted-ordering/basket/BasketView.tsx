@@ -100,7 +100,7 @@ function AboutOrders({ basket, now }: { basket: BasketState; now: Date }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={ref} style={{ position: 'relative', display: 'flex' }}>
       <button type="button" className={s.aboutToggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Info size={13} aria-hidden /> About these orders <ChevronDown size={13} aria-hidden />
       </button>
