@@ -40,10 +40,11 @@ const me = SUPPORT_CENTRE.name.split(' ')[0];
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
 
 type ActionId = 'warn' | 'run' | 'chase';
-const ACTIONS: Record<ActionId, { label: string; doneText: string }> = {
-  warn: { label: 'Warn Heathrow', doneText: 'Sent to Marta and Raj' },
-  run: { label: 'Add to the 10:30 run', doneText: "Added to Victoria Hub's 10:30 run" },
-  chase: { label: 'Chase Bidfood', doneText: "Emailed Bidfood's depot" },
+/** `label` is the button; the card around it says what it does. `full` is what a screen reader hears. */
+const ACTIONS: Record<ActionId, { label: string; full: string; doneText: string }> = {
+  warn: { label: 'Warn them', full: 'Warn Heathrow', doneText: 'Sent to Marta and Raj' },
+  run: { label: 'Send them', full: "Send Islington's short items on Victoria Hub's 10:30 run", doneText: "Added to Victoria Hub's 10:30 run" },
+  chase: { label: 'Chase them', full: 'Chase Bidfood', doneText: "Emailed Bidfood's depot" },
 };
 
 /** The drops behind each thing that needs Leah, numbered as they are on the timeline. */
@@ -52,7 +53,7 @@ const NUMBERED: Record<string, number> = { 'gw-fd': 1, 'is-hub1': 2, 'kx-bid': 3
 type Status = 'need' | 'watch' | 'fine';
 const SHOP_NOTES: { siteId: string; status: Status; text: string; action?: ActionId }[] = [
   { siteId: 'fitzroy-heathrow', status: 'need', action: 'warn', text: "Lunch salads run short if Gatwick's 11:00 run goes without Fresh Direct." },
-  { siteId: 'fitzroy-islington', status: 'need', action: 'run', text: 'The 06:00 Hub run came in 18 items short, mostly Super Clubs and Tuna Mayo.' },
+  { siteId: 'fitzroy-islington', status: 'need', action: 'run', text: "The 06:00 Hub run came in 18 items short. Victoria Hub's 10:30 run can bring them." },
   { siteId: 'fitzroy-kings-cross', status: 'need', action: 'chase', text: "Bidfood hasn't come and hasn't said why. Priya knows." },
   { siteId: 'fitzroy-gatwick', status: 'watch', text: 'Fresh Direct now says 09:30. Edify tells you if it slips again.' },
   { siteId: 'fitzroy-espresso', status: 'fine', text: `Arla came 16 items short. Edify asked for a ${money(23.2)} credit.` },
@@ -254,7 +255,7 @@ function Hero({ wide, done, onAct }: { wide: boolean; done: boolean; onAct: () =
         {done ? (
           <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700 }}><Check size={16} aria-hidden /> {ACTIONS.warn.doneText}</span>
         ) : (
-          <button type="button" onClick={onAct} style={{ ...navyBtn, minHeight: 42, padding: '0 20px', background: '#fff', color: NAVY, fontSize: 14.5, width: wide ? 'auto' : '100%' }}>
+          <button type="button" onClick={onAct} aria-label={ACTIONS.warn.full} style={{ ...navyBtn, minHeight: 42, padding: '0 20px', background: '#fff', color: NAVY, fontSize: 14.5, width: wide ? 'auto' : '100%' }}>
             {ACTIONS.warn.label} <ArrowRight size={16} aria-hidden />
           </button>
         )}
@@ -420,7 +421,7 @@ function ShopCard({ name, note, row, done, onAct }: { name: string; note: (typeo
       {note.action ? (
         done
           ? <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}><Check size={15} aria-hidden /> {ACTIONS[note.action].doneText}</span>
-          : <button type="button" onClick={onAct} style={navyBtn}>{ACTIONS[note.action].label}</button>
+          : <button type="button" onClick={onAct} aria-label={ACTIONS[note.action].full} style={{ ...navyBtn, alignSelf: 'flex-start' }}>{ACTIONS[note.action].label}</button>
       ) : (
         <span style={{ fontSize: 13, fontWeight: 600 }}>Nothing needed from you</span>
       )}
