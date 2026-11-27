@@ -1,24 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatTime, plural } from '@/app/assisted-ordering/basket/format';
 import { useDeskActions, useShopOrders, type DeskAction, type ShopOrders } from './orderDesk';
+import { stampNow, useDemoNow as useNow } from './orderingDemo';
 import { personFor, SUPPORT_CENTRE } from './people';
 import * as ui from './supportCentreUi';
-
-/** Null until mounted, so the server render doesn't disagree with the clock. */
-function useNow(): Date | null {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    tick();
-    const id = setInterval(tick, 30_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Date; canApprove: boolean; onAct: (kind: DeskAction['kind']) => void }) {
   const { next } = shop;
@@ -101,7 +89,7 @@ function Approvals({ now }: { now: Date }) {
     .map((a) => ({ shop: s, action: a })));
 
   const act = (shop: ShopOrders, kind: DeskAction['kind']) => {
-    setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind, at: new Date().toISOString(), by: me.name }] }));
+    setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind, at: stampNow().toISOString(), by: me.name }] }));
   };
 
   return (

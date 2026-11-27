@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { CalendarClock, ChevronDown, Clock, Info, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import LastSent, { LastSentPanel } from './LastSent';
+import OrderingDemoPanel from './OrderingDemoPanel';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
   addDays, closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
@@ -294,6 +295,15 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <BasketHeader basket={basket} now={now} />
           <div className={s.grid}>
             <div className={s.stack}>
+              {basket.stockStale && (
+                <p className={cx(s.note, s.noteWarn)} role="status">
+                  <TriangleAlert size={16} aria-hidden />
+                  <span>
+                    <strong>{`Stock figures are from ${fixtures.stockAt}, over 3 hours ago.`}</strong>
+                    {" The till feed may have stopped, so Edify's figures could be off. Count the lines that matter before you send."}
+                  </span>
+                </p>
+              )}
               <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
@@ -325,6 +335,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
               <ManualSuppliers basket={basket} />
             </div>
+            <OrderingDemoPanel basket={basket} />
             <SendPanel orders={ordersWithLines} total={basketTotal} />
           </div>
         </div>

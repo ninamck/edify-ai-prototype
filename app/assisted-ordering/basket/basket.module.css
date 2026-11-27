@@ -438,6 +438,7 @@
   font-size: 10px;
   font-weight: 700;
 }
+.noteWarn { padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--navy); }
 .headerMetaRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .aboutPanel { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
 .aboutSection { display: flex; flex-direction: column; gap: 4px; }

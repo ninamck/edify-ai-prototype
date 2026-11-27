@@ -41,7 +41,7 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
                 <div>
                   <div className={s.timelineTitle}>Sent for approval</div>
                   <div className={s.timelineMeta}>
-                    {summary.awaitingApproval.join(', ')} {plural(summary.awaitingApproval.length, 'waits', 'wait')} for an approver before going to the supplier
+                    {"Lines over 3 times Edify's figure wait for the shop manager. If nobody approves by cut-off, they go at Edify's figure and the rest goes as it is."}
                   </div>
                   <div className={s.timelineMeta}>{summary.awaitingApproval.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>

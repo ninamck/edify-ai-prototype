@@ -97,6 +97,24 @@ export function resetPretWalkthrough() {
   emit();
 }
 
+/** Clears the saved walkthrough changes whose keys match, leaving the rest. */
+export function clearPretState(match: (key: string) => boolean) {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(PREFIX) && match(k.slice(PREFIX.length))) keys.push(k);
+    }
+    for (const k of keys) {
+      window.localStorage.removeItem(k);
+      cache.delete(k.slice(PREFIX.length));
+    }
+  } catch {
+    // Nothing to clear.
+  }
+  emit();
+}
+
 /** On by default: hides demo shortcuts such as "skip to cutoff" while walking Pret through. */
 export function useWalkthroughMode() {
   return usePretState<boolean>('walkthrough-mode', true);

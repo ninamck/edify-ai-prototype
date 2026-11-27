@@ -1,26 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   attentionFor, cutOffs, lastStatusLabel, nextStatusLabel, useDeskActions, useShopOrders,
   type LastOrder, type NextOrder, type ShopOrders,
 } from '@/components/Pret/orderDesk';
+import { stampNow, useDemoNow as useNow } from '@/components/Pret/orderingDemo';
 import { SUPPORT_CENTRE } from '@/components/Pret/people';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { closesIn, formatCutOffLabel, formatMoney, formatShortDate, formatTime, plural } from '@/app/assisted-ordering/basket/format';
-
-/** Null until mounted, so the server render doesn't disagree with the clock. */
-function useNow(): Date | null {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    tick();
-    const id = setInterval(tick, 30_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 function changeMoney(next: NextOrder): number {
   return next.changes.reduce((sum, c) => sum + c.money, 0);
@@ -78,7 +67,7 @@ function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
               <button
                 type="button"
                 style={ui.ghostBtn}
-                onClick={() => setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind: 'nudge', at: new Date().toISOString(), by: SUPPORT_CENTRE.name }] }))}
+                onClick={() => setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind: 'nudge', at: stampNow().toISOString(), by: SUPPORT_CENTRE.name }] }))}
               >
                 Nudge {next.approver.name.split(' ')[0]}
               </button>
@@ -166,7 +155,7 @@ function LastCard({ shop, now }: { shop: ShopOrders; now: Date }) {
           <button
             type="button"
             style={ui.primaryBtn}
-            onClick={() => setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind: 'retry', at: new Date().toISOString(), by: SUPPORT_CENTRE.name }] }))}
+            onClick={() => setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind: 'retry', at: stampNow().toISOString(), by: SUPPORT_CENTRE.name }] }))}
           >
             Send to BFL again
           </button>

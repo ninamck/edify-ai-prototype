@@ -7,6 +7,10 @@ import { addDays, isoDate } from '@/app/assisted-ordering/basket/format';
 import { usePlacedOrders, type BasketDraft, type PlacedOrder } from './basketStore';
 import { personFor, TEAM_MEMBER, type PretPerson } from './people';
 import { readPretState, usePretState } from './pretStore';
+import { useOrderingDemo, type DemoLastOrder } from './orderingDemo';
+
+/** Pret's rule: a line over 3 times Edify's figure needs the shop manager's approval, unless they placed it. */
+export const APPROVAL_MULTIPLE = 3;
 
 /**
  * Every shop's BFL order for the last cut-off and the next one, for the
@@ -224,7 +228,18 @@ function withLive(
       };
     }
     const sent = placed.find((p) => p.siteId === shop.siteId && new Date(p.placedAt).getTime() > lastCutOff.getTime() && !p.supplierName.includes('add-on'));
-    if (sent) {
+    if (sent?.status === 'Awaiting approval') {
+      const held = sent.lines
+        .filter((l) => l.edify !== null && l.edify > 0 && l.quantity > APPROVAL_MULTIPLE * l.edify)
+        .map((l) => ({
+          name: l.name, edify: packs(l.edify!, l), asked: packs(l.quantity, l), by: sent.placedBy,
+          times: Math.round((l.quantity / l.edify!) * 10) / 10, money: (l.quantity - l.edify!) * l.unitPrice,
+        }));
+      next = {
+        ...next, status: 'held', editors: [], held, heldBy: sent.placedBy, heldAt: new Date(sent.placedAt),
+        lastChange: { by: sent.placedBy, at: new Date(sent.placedAt) }, lines: sent.lines.length, total: sent.total,
+      };
+    } else if (sent) {
       next = {
         ...next, status: 'sent-early', editors: [], lastChange: { by: sent.placedBy, at: new Date(sent.placedAt) },
         lines: sent.lines.length, total: sent.total,
@@ -245,7 +260,7 @@ function withLive(
             .filter((t) => t.at.getTime() <= now.getTime() + 60_000),
         };
       }
-      if ((a.kind === 'approved' || a.kind === 'edify') && next.status === 'held') {
+      if ((a.kind === 'approved' || a.kind === 'edify') && next.status === 'held' && (!next.heldAt || at.getTime() >= next.heldAt.getTime())) {
         next = {
           ...next, status: 'draft', held: [], lastChange: { by: a.by, at },
           changes: a.kind === 'approved'
@@ -258,13 +273,36 @@ function withLive(
   });
 }
 
+function packs(quantity: number, line: { orderUnit: string; orderUnitPlural: string }) {
+  return `${quantity} ${quantity === 1 ? line.orderUnit : line.orderUnitPlural}`;
+}
+
+/** The demo's choice of what happened to a shop's last order. */
+function withDemoLast(shop: ShopOrders, kind: DemoLastOrder | undefined, now: Date): ShopOrders {
+  if (!kind) return shop;
+  const { last, manager } = shop;
+  const reverted = kind === 'reverted'
+    ? [last.reverted[0] ?? { name: 'Crisps - Sea Salt & Cider Vinegar', edify: '2 cases', asked: '7 cases', by: TEAM_MEMBER.name, times: 3.5, money: 106.8, approver: manager.name }]
+    : [];
+  return {
+    ...shop,
+    last: lastOrder(last.cutOffAt, last.deliveryDate, now, {
+      po: Number(last.po.slice(4)), lines: last.lines, total: last.total,
+      went: reverted.length ? `${last.went.replace(/, with .*$/, '')}, with 1 line at Edify's figure` : last.went.replace(/, with .*$/, ''),
+      status: kind === 'reverted' ? 'acknowledged' : kind, reverted, additions: last.additions,
+    }),
+  };
+}
+
 export function useShopOrders(now: Date): ShopOrders[] {
   const [placed] = usePlacedOrders();
   const [actions] = useDeskActions();
+  const [demo] = useOrderingDemo();
   return useMemo(() => {
     const { last } = cutOffs(now);
-    return withLive(baseShopOrders(now), now, placed, actions, last.cutOffAt);
-  }, [now, placed, actions]);
+    const shops = baseShopOrders(now).map((shop) => withDemoLast(shop, demo.lastOrder[shop.siteId], now));
+    return withLive(shops, now, placed, actions, last.cutOffAt);
+  }, [now, placed, actions, demo.lastOrder]);
 }
 
 export type Attention = { text: string; tone: 'bad' | 'warn' | 'neutral' | 'good' };

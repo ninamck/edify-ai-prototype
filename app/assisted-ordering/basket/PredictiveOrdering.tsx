@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { demoNow, useOrderingDemo } from '@/components/Pret/orderingDemo';
 import s from './basket.module.css';
 import { useBasket } from './useBasket';
 import BasketView from './BasketView';
@@ -34,17 +35,20 @@ function Flow({ now }: { now: Date }) {
 
 /** Dates and cut-offs come from the clock, so render only in the browser. */
 export default function PredictiveOrdering() {
-  const [now, setNow] = useState<Date | null>(null);
+  const [real, setReal] = useState<Date | null>(null);
+  const [demo] = useOrderingDemo();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setNow(new Date());
+    setReal(new Date());
   }, []);
+  const now = useMemo(() => (real ? demoNow(real, demo.clock) : null), [real, demo.clock]);
   if (!now) return <div className={s.root} />;
   return <FlowForSite now={now} />;
 }
 
-/** A different shop is a different basket, so switching resets the order in progress. */
+/** A different shop, or a different demo set-up, is a different basket, so switching resets the order in progress. */
 function FlowForSite({ now }: { now: Date }) {
   const { activeSiteId } = useActiveSite();
-  return <Flow key={activeSiteId} now={now} />;
+  const [demo] = useOrderingDemo();
+  return <Flow key={`${activeSiteId}.${demo.clock}.${demo.coEditor}.${demo.orderAs}.${demo.staleStock}.${demo.rebuild}`} now={now} />;
 }

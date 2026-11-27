@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type PlacedOrder,
 } from '@/components/Pret/basketStore';
-import { baseShopOrders } from '@/components/Pret/orderDesk';
-import { personFor } from '@/components/Pret/people';
+import { APPROVAL_MULTIPLE, baseShopOrders } from '@/components/Pret/orderDesk';
+import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
+import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { formatShortDate, formatTime, toBase } from './format';
@@ -41,8 +42,7 @@ export type Clash = { lineId: string; mine: number; theirs: number; by: string; 
 
 const CO_EDIT_DELAY_MS = 8000;
 
-/** Pret's rule: a line over 3 times Edify's figure needs the shop manager's approval, unless they placed it. */
-export const APPROVAL_MULTIPLE = 3;
+export { APPROVAL_MULTIPLE };
 const APPROVER_ROLES = new Set(['Shop manager', 'Hub kitchen leader']);
 
 function reasonText(r: LineReasons | undefined): string | undefined {
@@ -52,14 +52,18 @@ function reasonText(r: LineReasons | undefined): string | undefined {
 }
 
 export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
-  const person = personFor(site.id);
+  const [demo] = useState(readOrderingDemo);
+  const person = demo.orderAs === 'team' ? TEAM_MEMBER : personFor(site.id);
   const [counts, setCounts] = useQuickCounts(site.id);
   const [arrived, setArrived] = useArrivals(site.id);
   const [draft, setDraft] = useBasketDraft(site.id);
   const [placed, setPlaced] = usePlacedOrders();
   const [resumedFrom] = useState<BasketDraft | null>(() => readPretState<BasketDraft | null>(`basket-draft.${site.id}`, null));
 
-  const fixtures = useMemo<Fixtures>(() => buildFixtures(now, site, { counts, arrived }), [now, site, counts, arrived]);
+  const fixtures = useMemo<Fixtures>(() => {
+    const built = buildFixtures(now, site, { counts, arrived });
+    return demo.staleStock ? { ...built, stockAt: formatTime(new Date(now.getTime() - 190 * 60_000)) } : built;
+  }, [now, site, counts, arrived, demo.staleStock]);
   const startQuantities = useMemo(() => {
     const map: Record<string, number> = {};
     for (const order of fixtures.orders) for (const line of order.lines) map[line.id] = line.startQuantity;
@@ -70,10 +74,18 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     [fixtures],
   );
 
-  const coEditors = useMemo<CoEditor[]>(
-    () => baseShopOrders(now).find((o) => o.siteId === site.id)?.next.editors.filter((e) => e.name !== person.name) ?? [],
-    [now, site.id, person.name],
-  );
+  const coEditors = useMemo<CoEditor[]>(() => {
+    if (demo.coEditor === 'off') return [];
+    const fromData = baseShopOrders(now).find((o) => o.siteId === site.id)?.next.editors ?? [];
+    const manager = personFor(site.id);
+    const editors = demo.coEditor === 'on' && fromData.length < 2
+      ? [
+          { name: manager.name, role: manager.role, since: new Date(now.getTime() - 6 * 60_000) },
+          { name: TEAM_MEMBER.name, role: TEAM_MEMBER.role, since: new Date(now.getTime() - 14 * 60_000) },
+        ]
+      : fromData;
+    return editors.filter((e) => e.name !== person.name);
+  }, [now, site.id, person.name, demo.coEditor]);
   /** What the other person had already changed when you opened the order. */
   const [seededOthers] = useState(() => {
     const shop = baseShopOrders(now).find((o) => o.siteId === site.id);
@@ -113,7 +125,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     if (late.length === 0) return;
     setArrived((prev) => {
       const next = { ...prev };
-      for (const id of late) next[id] = new Date().toISOString();
+      for (const id of late) next[id] = stampNow().toISOString();
       return next;
     });
   }, [resumedFrom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -190,19 +202,21 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   useEffect(() => {
     for (const order of fixtures.orders) for (const line of order.lines) lineNames.current[line.id] = line.name;
   }, [fixtures]);
+  const clashOn = useCallback((lineId: string) => {
+    if (!otherName) return;
+    const mine = quantitiesRef.current[lineId] ?? 0;
+    const theirs = mine + 1;
+    const at = stampNow();
+    setOtherChanges((prev) => ({ ...prev, [lineId]: { by: otherName, at } }));
+    setClashes((prev) => [...prev.filter((c) => c.lineId !== lineId), { lineId, mine, theirs, by: otherName, at }]);
+    const name = lineNames.current[lineId];
+    if (name) showToast(`${otherName.split(' ')[0]} changed ${name} after you did. Choose which figure goes.`);
+  }, [otherName, showToast]);
   useEffect(() => {
     if (!otherName || !firstEdit) return;
-    const timer = setTimeout(() => {
-      const mine = quantitiesRef.current[firstEdit] ?? 0;
-      const theirs = mine + 1;
-      const at = new Date();
-      setOtherChanges((prev) => ({ ...prev, [firstEdit]: { by: otherName, at } }));
-      setClashes((prev) => [...prev.filter((c) => c.lineId !== firstEdit), { lineId: firstEdit, mine, theirs, by: otherName, at }]);
-      const name = lineNames.current[firstEdit];
-      if (name) showToast(`${otherName.split(' ')[0]} changed ${name} after you did. Choose which figure goes.`);
-    }, CO_EDIT_DELAY_MS);
+    const timer = setTimeout(() => clashOn(firstEdit), CO_EDIT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [otherName, firstEdit, showToast]);
+  }, [otherName, firstEdit, clashOn]);
 
   const settleClash = useCallback((lineId: string, keep: 'mine' | 'theirs') => {
     const clash = clashes.find((c) => c.lineId === lineId);
@@ -364,7 +378,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   );
 
   const recordCount = useCallback((line: BasketLine, quantity: number) => {
-    const at = new Date().toISOString();
+    const at = stampNow().toISOString();
     setCounts((prev) => ({ ...prev, [line.productId]: { quantity, at, by: person.name } }));
     setOverrides((prev) => {
       const next = { ...prev };
@@ -378,7 +392,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     const suggestions: Record<string, number> = {};
     for (const order of fixtures.orders) for (const line of order.lines) suggestions[line.id] = line.suggested;
     setDraft({
-      savedAt: new Date().toISOString(),
+      savedAt: stampNow().toISOString(),
       savedBy: person.name,
       overrides,
       removed: [...removed],
@@ -386,11 +400,11 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
       reasons,
       suggestions,
     });
-    showToast(`Saved at ${formatTime(new Date())}. Come back to it any time before cut-off.`);
+    showToast(`Saved at ${formatTime(stampNow())}. Come back to it any time before cut-off.`);
   }, [fixtures, person.name, overrides, removed, stopped, reasons, setDraft, showToast]);
 
   const placeOrders = useCallback(() => {
-    const placedAt = new Date().toISOString();
+    const placedAt = stampNow().toISOString();
     const newOrders: PlacedOrder[] = ordersWithLines.map((o, index) => ({
       id: `${o.id}-${placedAt}`,
       poNumber: nextPoNumber(placed, index),
@@ -482,6 +496,12 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     sinceLastLooked,
     resumedFrom,
     personName: person.name,
+    stockStale: demo.staleStock,
+    /** Demo only: the other person changes a line now, instead of after a pause. */
+    clashNow: () => {
+      const lineId = firstEdit ?? ordersWithLines[0]?.activeLines[0]?.id;
+      if (lineId) clashOn(lineId);
+    },
     dismissSinceLastLooked: () => setResumeSeen(true),
   };
 }
