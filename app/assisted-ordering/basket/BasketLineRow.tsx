@@ -1,13 +1,13 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, DeleteIconButton, Dialog, QuantityStepper, cx } from './ui';
 import { REASONS, REASON_PROMPTS, editDirection, lastUseText, lineStatus, needsReason, orderFigure, packContents, shortFrom, stockFigure } from './logic';
 import { formatMoney, formatTime, weekdayLong, weekdayShort } from './format';
 import type { BasketLine, BasketOrder } from './types';
-import type { Clash, LineReasons, OtherChange } from './useBasket';
+import type { Clash, LineReasons, OtherChange, SinceLastLooked } from './useBasket';
 import LineWhy from './LineWhy';
 
 type RowProps = {
@@ -26,6 +26,8 @@ type RowProps = {
   onReasons: (value: LineReasons) => void;
   onCount: (quantity: number) => void;
   changedBy?: OtherChange;
+  /** Edify's suggestion moved since the draft was saved. */
+  moved?: SinceLastLooked & { since: Date };
   clash?: Clash;
   onSettle?: (keep: 'mine' | 'theirs') => void;
 };
@@ -140,8 +142,11 @@ export default function BasketLineRow(props: RowProps) {
   if (line.addedByYou) pills.push('Added by you');
   if (line.forMinimum && quantity === line.suggested) pills.push('For minimum');
 
+  const moved = props.moved;
+  const up = moved ? moved.to > moved.from : false;
+
   return (
-    <li className={s.lineItem}>
+    <li className={cx(s.lineItem, moved && s.lineMoved)}>
       <div className={s.row}>
         <div className={s.product}>
           <button
@@ -157,6 +162,12 @@ export default function BasketLineRow(props: RowProps) {
           <div className={s.subRow}>
             <span>{packContents(line)} · {formatMoney(line.unitPrice, order.currency)}</span>
             {pills.map((pill) => <Badge key={pill}>{pill}</Badge>)}
+            {moved && (
+              <span className={s.moved}>
+                {up ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
+                {`Edify ${up ? '+' : '−'}${orderFigure(Math.abs(moved.to - moved.from), line)} since ${formatTime(moved.since)} · ${moved.why}`}
+              </span>
+            )}
             {props.changedBy && !props.clash && (
               <span className={s.changedBy}>{props.changedBy.by.split(' ')[0]} changed this at {formatTime(props.changedBy.at)}</span>
             )}

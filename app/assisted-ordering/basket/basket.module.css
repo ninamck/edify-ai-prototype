@@ -401,6 +401,8 @@
 }
 .cardFoot:has(> .textLink:only-child) { justify-content: flex-end; }
 .changedBy { color: var(--cobalt); font-weight: 600; }
+.moved { display: inline-flex; align-items: center; gap: 4px; color: var(--cobalt); font-weight: 600; }
+.lineMoved { box-shadow: inset 3px 0 0 var(--cobalt); }
 .clash {
   margin: 0 14px 12px;
   padding: 10px 12px;
@@ -440,6 +442,7 @@
 }
 .noteWarn { padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--navy); }
 .headerMetaRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.headerMetaRow .moved { font-size: 12px; }
 .aboutPanel { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
 .aboutSection { display: flex; flex-direction: column; gap: 4px; }
 .aboutSection + .aboutSection { padding-top: 12px; border-top: 1px solid var(--line); }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { CalendarClock, ChevronDown, Clock, Info, TriangleAlert } from 'lucide-react';
+import { CalendarClock, ChevronDown, Clock, Info, RefreshCw, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
 import LastSent, { LastSentPanel } from './LastSent';
 import OrderingDemoPanel from './OrderingDemoPanel';
@@ -80,32 +80,17 @@ function DueToday({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
   );
 }
 
+/** One line in the header; each moved line carries its own marker. */
 function SinceLastLooked({ basket }: { basket: BasketState }) {
   const { resumedFrom, sinceLastLooked } = basket;
-  const [hidden, setHidden] = useState(false);
-  if (!resumedFrom || hidden || sinceLastLooked.length === 0) return null;
-  const saved = new Date(resumedFrom.savedAt);
+  if (!resumedFrom || sinceLastLooked.length === 0) return null;
+  const who = resumedFrom.savedBy === basket.personName ? 'you' : resumedFrom.savedBy.split(' ')[0];
+  const n = sinceLastLooked.length;
   return (
-    <section className={cx(s.note, s.callout)} aria-label="Since you last looked" style={{ display: 'block' }}>
-      <p style={{ margin: 0 }}>
-        <strong>{`Edify changed ${sinceLastLooked.length} ${sinceLastLooked.length === 1 ? 'line' : 'lines'} since ${formatTime(saved)}:`}</strong>
-      </p>
-      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-        {sinceLastLooked.map((c) => (
-          <li key={c.name}>{c.name}: {c.from} to {c.to}, because {c.why}.</li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        className={s.textLink}
-        onClick={() => {
-          setHidden(true);
-          basket.dismissSinceLastLooked();
-        }}
-      >
-        Got it
-      </button>
-    </section>
+    <span className={s.moved} role="status">
+      <RefreshCw size={12} aria-hidden />
+      {`Edify updated ${n} ${n === 1 ? 'line' : 'lines'} since ${who} saved at ${formatTime(new Date(resumedFrom.savedAt))}, marked in blue`}
+    </span>
   );
 }
 
@@ -159,6 +144,7 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
           <div className={s.headerMetaRow}>
             <FirstCutOff orders={basket.ordersWithLines} now={now} />
             {predicted && <AboutOrders basket={basket} now={now} />}
+            <SinceLastLooked basket={basket} />
           </div>
         </div>
       </div>
@@ -304,7 +290,6 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                   </span>
                 </p>
               )}
-              <SinceLastLooked basket={basket} />
               <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
               <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} covered={covered} />

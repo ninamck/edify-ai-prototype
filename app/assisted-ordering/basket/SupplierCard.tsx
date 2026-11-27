@@ -36,6 +36,11 @@ export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
   );
 }
 
+function movedSince(basket: BasketState, lineId: string) {
+  const change = basket.sinceLastLooked.find((c) => c.lineId === lineId);
+  return change && basket.resumedFrom ? { ...change, since: new Date(basket.resumedFrom.savedAt) } : undefined;
+}
+
 export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Date; action?: ReactNode }) {
   const urgency = order.cutOffAt && !order.addOnFor ? cutOffUrgency(order.cutOffAt, now) : 'normal';
   const fresh = freshPastCutOff(order, now);
@@ -230,6 +235,7 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
             onReasons={(value) => basket.setLineReasons(line.id, value)}
             onCount={(n) => basket.recordCount(line, n)}
             changedBy={basket.otherChanges[line.id]}
+            moved={movedSince(basket, line.id)}
             clash={basket.clashes.find((c) => c.lineId === line.id)}
             onSettle={(keep) => basket.settleClash(line.id, keep)}
           />

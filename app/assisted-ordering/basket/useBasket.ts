@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type PlacedOrder,
 } from '@/components/Pret/basketStore';
-import { APPROVAL_MULTIPLE, baseShopOrders } from '@/components/Pret/orderDesk';
+import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs } from '@/components/Pret/orderDesk';
 import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { formatShortDate, formatTime, toBase } from './format';
-import { needsReason, orderFigure } from './logic';
+import { needsReason } from './logic';
 import type { BasketLine, BasketOrder, CatalogueProduct } from './types';
 
 export type Step = 'basket' | 'checkout' | 'sent';
@@ -33,7 +33,8 @@ export type ActiveOrder = BasketOrder & {
   deliveryDate: string | null;
 };
 
-export type SinceLastLooked = { name: string; from: string; to: string; why: string };
+/** A line whose suggestion Edify moved since the draft was saved. */
+export type SinceLastLooked = { lineId: string; name: string; from: number; to: number; why: string };
 
 /** Someone else in the same order: their changes show, and a clash waits for a decision. */
 export type CoEditor = { name: string; role: string; since: Date };
@@ -58,7 +59,11 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   const [arrived, setArrived] = useArrivals(site.id);
   const [draft, setDraft] = useBasketDraft(site.id);
   const [placed, setPlaced] = usePlacedOrders();
-  const [resumedFrom] = useState<BasketDraft | null>(() => readPretState<BasketDraft | null>(`basket-draft.${site.id}`, null));
+  /** A draft saved before the last cut-off belonged to the order that already went. */
+  const [resumedFrom] = useState<BasketDraft | null>(() => {
+    const saved = readPretState<BasketDraft | null>(`basket-draft.${site.id}`, null);
+    return saved && new Date(saved.savedAt).getTime() > cutOffs(now).last.cutOffAt.getTime() ? saved : null;
+  });
 
   const fixtures = useMemo<Fixtures>(() => {
     const built = buildFixtures(now, site, { counts, arrived });
@@ -140,9 +145,9 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
         const why = line.arrived
           ? `${line.arrived.quantity} ${line.stockUnit} from the late delivery arrived`
           : line.counted
-            ? `${line.counted.by} counted it`
-            : 'stock moved';
-        changes.push({ name: line.name, from: orderFigure(before, line), to: orderFigure(line.suggested, line), why });
+            ? `${line.counted.by.split(' ')[0]} counted it`
+            : line.suggested > before ? 'less in stock' : 'more in stock';
+        changes.push({ lineId: line.id, name: line.name, from: before, to: line.suggested, why });
       }
     }
     return changes;

@@ -131,7 +131,7 @@ Notes:
 ### Workflow 2.3: Priya changes a quantity, saves and comes back
 
 1. Raise Sourdough by three packs. "Edify suggested N · Use it" stays under the quantity, and the reason prompt says "Needed before you send."
-2. Press **Save for later** and reload the page. A banner reads "Picked up the order you saved at…" and lists what changed since.
+2. Press **Save for later** and reload the page. The header says how many lines Edify updated since the save. Each of those lines has a blue edge and a note such as "Edify −1 tray since 14:35 · more in stock". A draft saved before the last cut-off belonged to the order that went, so it isn't picked up.
 3. As Pret Victoria Hub, do the same. On return the late chicken delivery shows as arrived and the chicken line recalculates with it.
 
 Decisions on the walk:
@@ -593,11 +593,16 @@ Notes:
 
 ## Segment 6: Kitchen TV
 
-**What Pret wants:** a 120-inch screen on the kitchen wall that the team can read from across the room without touching it. It tells them what to make right now, how sales are going, which cleaning is due and how the kitchen is keeping up, and it changes with the time of day.
+**What Pret wants:** a 120-inch screen on the kitchen wall that the team can read from across the room without touching it. It shows four things: any on-demand production, sales against forecast today, duties (cleaning, equipment checks and quick counts) and kitchen pace. It follows the day's production runs.
 
-The screen has the same four zones all day: **Make now** on the left, **Sales** top right, **Kitchen** below it and **Cleaning** along the bottom. They never move, so the team learns where to look. What changes is how much room each one gets. An alert band drops in under the header only when something needs the team now: a recall, late work, a new on-demand job or a cleaning duty that's due.
+The screen follows the design direction in `pret-kitchen-screen/DESIGN.md`. Most of the time it's in steady state: five tiles, each with its own colour, so the team finds sales or duties by colour alone. Two things take over the screen, one at a time:
 
-It's for Pret Victoria Hub, which is both a shop and the Hub kitchen for King's Cross. The text is never smaller than 2.8% of the screen height, and every status has an icon and a word as well as a colour.
+- **On demand.** When a job lands, the On demand tile grows to fill two thirds of the screen: how many, what, which bench, needed by when, and why. It stays until the bench marks the batch made.
+- **Bench clean.** Every 30 minutes everyone stops and cleans their bench. Duties takes the screen with a countdown and a chip for each bench.
+
+Everything else shrinks into a rail on the right and keeps its colour. The change animates over half a second, so the arrival of the big tile is the signal. The header shows the shop, the date, the clock and a timeline of the day's six phases (Morning run, Breakfast, Lunch build, Lunch peak, Afternoon, Close).
+
+It's for Pret Victoria Hub, which is both a shop and the Hub kitchen for King's Cross. Nothing on the screen is smaller than 24px on the 1080px screen, and every status has a shape or icon and words as well as a colour.
 
 ### Workflow 6.1: Open the screen
 
@@ -607,37 +612,38 @@ It's for Pret Victoria Hub, which is both a shop and the Hub kitchen for King's 
 
 ### Workflow 6.2: Walk the day
 
-Use the jump buttons in the demo controls. Each part of the day is set by Victoria Hub's opening hours and its two rushes (breakfast 07:30 to 09:30, lunch 12:00 to 14:00).
+Use the jump buttons in the demo controls. The phases come from Victoria Hub's schedule: the first production run at 05:30, the breakfast rush 07:30 to 09:30, the lunch rush 12:00 to 14:00, and close at 19:00.
 
-1. **Getting ready, 06:00.** Kitchen gets the most room: 3 of 18 batches done, 20 minutes ahead, the P1 and P2 runs as bars, what's on the benches now and when the Hub run to King's Cross leaves. Sales shows today's forecast against last Thursday. Make now shows the first hot batch for 07:00.
-2. **Breakfast rush, 08:15.** Make now takes 60% of the width: the hot shelf top-ups for the next batch, biggest first, with how low each one is. Sales shows pace against forecast and the day by hour. Cleaning shrinks to one line, and anything that isn't food safety waits for the rush to end.
-3. **Clean and prep for lunch, 10:05.** Cleaning becomes the main zone: what's done and by whom, what's due, and the food safety checks marked. The catering order for 24 club sandwiches, which came in at 09:50, sits in Make now with its ready-by time. The fridge temperatures are due, so the alert band shows them.
-4. **Lunch rush, 12:58.** Tuna & sweetcorn sold out at 12:52, so Make now leads with 10 more, ready by 13:07, then the hot shelf for 13:00. Sales and Kitchen compress to their headline numbers.
-5. **Afternoon, 15:10.** Sales gets the most room: pace for the day, how breakfast and lunch went, what sold out and which hot items to stop making because the shelf already covers the rest of the day.
-6. **Closing down, 17:30.** Cleaning comes back as the main zone with the closing checks and a reminder to log today's waste. Sales shows how the day went and tomorrow's forecast. The header says when the shop closes.
+1. **Morning run, 06:05.** Steady state. Production run shows the morning run, made of planned, when it will finish and each bench's progress. Sales shows £0 and today's forecast before the doors open at 06:30. Pace says it shows once five batches are done.
+2. **Catering order, 09:52.** The catering order for 24 club sandwiches came in at 09:50, so On demand has taken the screen: 24, Bench 2, needed by 11:00, and the reason. Sales, Duties, Production run and Pace sit in the rail.
+3. **Lunch peak, 12:14.** Steady state, as in the design. Duties shows four rows: due soon, later and the most recent done, with the next bench clean in its header. On demand says there's nothing to make and watches the hot shelf item that's running lowest.
+4. **Bench clean, 12:31.** Duties takes the screen: "Stop. Clean your bench.", the countdown and one chip per bench, done or cleaning. Press **Real time** to watch it count down and hand the screen back at 12:33.
+5. **Tuna sold out, 12:53.** Tuna & sweetcorn sold out at 12:52, so On demand takes the screen with 10 to make by 13:07. At 13:00 the bench clean takes over and the tuna waits in the rail, then comes back.
+6. **Afternoon, 15:10, and Close, 17:35.** Steady state. Sales shows the day so far by hour, and Duties counts down the closing jobs.
 
 ### Workflow 6.3: Make things happen
 
-From the lunch rush, press each trigger in turn. **Reset** puts the day back.
+From lunch peak, press each trigger in turn. **Reset** puts the day back.
 
-1. **King's Cross asks for more.** A second tile appears in Make now: 14 sandwiches for King's Cross, ready in 25 minutes. The alert band says so for the first five minutes.
-2. **Leah sends a recall.** A red band takes over the top of the screen for 45 minutes: Egg & Cress sandwiches, and what to do with them.
-3. **Sales 18% ahead.** From now on the shop sells 18% over forecast. Press **+10 min** a few times and watch the pace climb.
-4. **Fridge temps missed.** Move the clock on 10 minutes. The last fridge check turns late and the band goes red, because it's food safety.
-5. **Tuna sold out.** Press it at any time to move the sold-out earlier in the day.
+1. **King's Cross asks for more.** On demand takes the screen: 14 sandwiches for King's Cross, needed in 25 minutes. If the tuna is also live, the one needed first leads and the other shows under **Then**.
+2. **Bench marks it made.** Ends the live job, as the bench tablet would. The screen goes back to steady, and On demand says what was made and when.
+3. **Fridge temps missed.** Move the clock on 10 minutes. The fridge check turns overdue: a pink disc with a warning sign, a pink row and "N min over", at the top of Duties.
+4. **Leah sends a recall.** The recall goes into Duties as a food safety job, due in 30 minutes. It doesn't take the screen, because nothing but on demand and the bench clean does yet.
+5. **Sales 18% ahead.** From now on the shop sells 18% over forecast. Press **+10 min** a few times and watch the pill climb.
+6. **Tuna sold out.** Press it at any time to move the sold-out earlier in the day.
 
-Press **Play** to watch the screen move a minute a second and change part of the day on its own.
+**Real time** plays the clock at normal speed. **1 min a second** plays the day fast and shows each takeover arrive and leave.
 
-Kitchen pace is team-level only. Who is slow on what stays on the manager's Productivity page. Sales show as items and percentages, never pounds.
+Kitchen pace is team-level only. Who is slow on what stays on the manager's Productivity page.
 
 Decisions on the walk:
 
-- Should the team see sales pace at all, and is items against forecast the right measure, or does Pret want pounds?
-- Team figures only, or should the screen call out a good shift by name?
-- Which cleaning may interrupt a rush? Today only food safety does.
-- Display only, or should the team be able to tick a job done on a touch screen?
-- Do the six parts of the day suit every shop, or do airports and stations need their own?
-- Is the alert band enough, or does a recall need a sound as well?
+- Sales now show in pounds, as the design does. Is the kitchen team the right audience for takings, or should it be items?
+- Should a takeover last until the bench marks the job made? The catering order holds the screen for over an hour.
+- Duties that aren't food safety still wait for the end of a rush, so at lunch peak three of them read "Due 14:00". Keep that, or show them at their real time?
+- Should a recall or an overdue food safety duty take the screen too?
+- Display only, or should the team be able to tick a duty done on a touch screen?
+- Do the six phases suit every shop, or do airports and stations need their own?
 
 Notes:
 
@@ -649,6 +655,12 @@ Notes:
 | Does Pret's kitchen rota exist anywhere Edify can read, or do cleaning duties all come from checklists? | Natalia | Working group |
 | Is there wifi at the kitchen wall, and what should the screen show when it drops? | Pret IT, with Dave | Before the build plan |
 | Who decides what goes on the screen in each part of the day: the Support Centre, or each shop? | Natalia, with Nina | After first feedback |
+| On demand hero colour: it's navy, the same as Duties. Keep it or change it (one token, `heroOnDemand`)? | Nina | After first feedback |
+| How does Pret define kitchen pace? The screen assumes items per labour hour against the four-week average | Natalia | Working group |
+| How long is the bench clean? Only the 30-minute interval is confirmed; the screen assumes three minutes | Natalia | Working group |
+| Does each bench confirm its clean on its tablet? If not, the screen shows the countdown only | Natalia, with Dave | Before the build plan |
+| When a bench clean starts during a live on-demand job, which wins? Today the clean takes the screen and the job waits in the rail | Natalia, with Nina | After first feedback |
+| Which tile is tall in the morning run, afternoon and close? Only lunch peak is designed, so every phase uses its layout | Nina | After first feedback |
 
 ## Known limitations
 
@@ -679,8 +691,10 @@ These are prototype shortcuts. None of them is a product decision.
 - The day plan's sales figures come from the forecast's fixed demo date. The home screen briefing is still the old written one.
 - Asking on the Rules page doesn't create task schedules. Ask on the home screen instead.
 - The offline switch is a demo control. Answers save to the browser either way.
-- Kitchen pace on the TV replays yesterday's batches on today's clock.
-- The kitchen rota on the TV (bench clean downs, presses, bins, floor) is demo data. Fridge, opening and closing checks come from the checklist schedules.
-- TV sales run on the forecast's fixed demo date, like the day plan.
+- Production run and pace on the TV replay yesterday's batches on today's clock, so both runs finish by 11:18 and lunch peak shows the lunch run as finished.
+- The kitchen rota on the TV (presses, probe and slicer, bins, quick count, door seals, hot shelf, floor) is demo data. Fridge, opening and closing checks come from the checklist schedules.
+- TV sales run on the forecast's fixed demo date, like the day plan. Pounds come from the prototype's made-up menu prices.
+- Bench clean confirmations are demo timings, and the three-minute length is a placeholder. On-demand jobs all go to Bench 2.
+- The pace target is the four-week average, as a stand-in until Pret define pace.
 - What you trigger on the TV stays on the TV. It doesn't reach the day plan, the hot line screen or the Hub's plan.
-- The hot shelf on the TV is replayed from an empty morning each time, so it won't match a hot line screen you've been playing with.
+- The Watching line reads the hot shelf, replayed from an empty morning each time, so it won't match a hot line screen you've been playing with.
