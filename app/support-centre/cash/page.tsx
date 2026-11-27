@@ -84,13 +84,13 @@ function CashOverview() {
     const exposure = exposureFor(shop.siteId, data, now);
     const deposit = depositStatus(shop, data, now);
     const alerts = [
-      ...alertsFor(shop, data, now, { operators }).filter(a => !dunkin || a.rule !== ALERT_RULES.bags),
+      ...alertsFor(shop, data, now).filter(a => !dunkin || a.rule !== ALERT_RULES.bags),
       ...(operators ? depositAlerts(shop, collections, landings, now, s => nameOf(s.siteId, s.name)) : []),
       ...(dunkin && deposit.late ? [{
         id: `missed-${shop.siteId}`, siteId: shop.siteId, rule: DEPOSIT_RULES.missed, day: 0, severity: 'bad' as const,
         detail: `Last deposit ${deposit.last ? dayPhrase(-(deposit.sinceLast ?? 0), now) : 'never'}. ${money(deposit.waitingValue)} waiting. ${shop.team[0]} was reminded at 09:00.`,
       }] : []),
-      ...paidOutAlerts(shop, notes, now),
+      ...(operators ? paidOutAlerts(shop, notes, now) : []),
     ].sort((a, b) => b.day - a.day);
     const overdue = dunkin ? [] : tasks.filter(t => t.status === 'overdue');
     const handoversDue = tasks.filter(t => t.id.startsWith('handover-') && !t.id.includes('extra') && t.due <= nowMinute(now));
@@ -109,7 +109,7 @@ function CashOverview() {
       !dunkin && handoversDone.length < handoversDue.length && 'Handover count missed',
       lag > STALE_AFTER && `Till data ${lag} min late`,
       material.length > 0 && `${plural(material.length, 'variance', 'variances')} over ${money(rules.reasonAt)}`,
-      paidOutOpen.late.length > 0 && `${plural(paidOutOpen.late.length, 'paid out', 'paid outs')} not explained`,
+      operators && paidOutOpen.late.length > 0 && `${plural(paidOutOpen.late.length, 'paid out', 'paid outs')} not explained`,
     ].filter(Boolean) as string[];
     return {
       shop, rules, tasks, exposure, alerts, overdue, handoversDue, handoversDone, lag, week, material, flags,
@@ -199,7 +199,7 @@ function CashOverview() {
                     <th style={ui.thNum}>Bags waiting</th>
                   </>
                 )}
-                <th style={ui.thNum}>Paid outs, 7 days</th>
+                {operators && <th style={ui.thNum}>Paid outs, 7 days</th>}
                 <th style={ui.thNum}>Variance, 7 days</th>
                 <th style={ui.th}><span className="sr-only">Actions</span></th>
               </tr>
@@ -248,10 +248,12 @@ function CashOverview() {
                         </td>
                       </>
                     )}
-                    <td style={ui.tdNum}>
-                      {money(round2(r.paidOuts.reduce((s, p) => s + p.value, 0)))}
-                      <div style={ui.muted}>{r.paidOutOpen.open.length ? `${r.paidOutOpen.open.length} to explain` : 'All explained'}</div>
-                    </td>
+                    {operators && (
+                      <td style={ui.tdNum}>
+                        {money(round2(r.paidOuts.reduce((s, p) => s + p.value, 0)))}
+                        <div style={ui.muted}>{r.paidOutOpen.open.length ? `${r.paidOutOpen.open.length} to explain` : 'All explained'}</div>
+                      </td>
+                    )}
                     <td style={ui.tdNum}>
                       Net {net}
                       <div style={ui.muted}>{plural(r.week.length, 'close', 'closes')}</div>

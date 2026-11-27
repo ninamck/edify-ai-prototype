@@ -6,7 +6,7 @@ import { useCorrectiveActions } from '@/app/checklists/correctiveActionsStore';
 import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
 import { COUNT_TASK_LABEL, useCountTasks, whenDate } from '@/components/Pret/countStore';
 import {
-  cashTasksFor, rulesFor, useCashCloses, useCashCollections, useCashCounts, useCashRequests, useRuleChanges, type CashTask,
+  cashTasksFor, rulesFor, useCashCloses, useCashCollections, useCashCounts, useCashRequests, useChangeOrders, useRuleChanges, type CashTask,
 } from '@/components/Pret/cashStore';
 import { materialiseSchedules, progressOf, recordDue, useTaskSchedules } from './taskStore';
 import { MANAGER_ROLES, namesIn, teamAt, type TeamMember } from './teams';
@@ -51,9 +51,10 @@ export function useCashTasksAt(siteId: string): CashTask[] {
   const [collections] = useCashCollections();
   const [requests] = useCashRequests();
   const [ruleChanges] = useRuleChanges();
+  const [changeOrders] = useChangeOrders();
   return useMemo(
-    () => cashTasksFor(siteId, { counts, closes, collections, requests, rules: rulesFor(siteId, ruleChanges) }),
-    [siteId, counts, closes, collections, requests, ruleChanges],
+    () => cashTasksFor(siteId, { counts, closes, collections, requests, changeOrders, rules: rulesFor(siteId, ruleChanges) }),
+    [siteId, counts, closes, collections, requests, changeOrders, ruleChanges],
   );
 }
 

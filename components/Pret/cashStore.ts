@@ -4,7 +4,9 @@ import { usePretState } from './pretStore';
 import { whenDate } from './countStore';
 import {
   CASH_SHOPS,
-  PROFILE_RULES,
+  CHARITY_RECORDED_VALUE,
+  HISTORY_CHANGE,
+  POS_EVENT_LABEL,
   TO_GBP,
   at,
   bagLabel,
@@ -17,14 +19,20 @@ import {
   hmLabel,
   historyCloses,
   historyCollections,
+  lastCharityDay,
   money,
+  posEvents,
   round2,
+  shopRules,
   signedMoney,
+  spotChecksThisWeek,
   tillEvents,
   tillPaidOuts,
   totalOf,
+  weekStart,
   type TillEvent,
   type Bag,
+  type BagKind,
   type CashRules,
   type CashShop,
   type Coinage,
@@ -66,23 +74,38 @@ export function nowMinute(now = new Date()): number {
 /** Cash moved without a count: petty cash out of the safe, tips in, till to till, change delivered. Pub set-up only. */
 export type CashMovementKind = 'paid-out' | 'paid-in' | 'transfer' | 'change-in';
 
-export type CashCountKind = 'safe-float' | 'handover' | 'spot-check' | 'skim' | 'cash-out' | CashMovementKind;
+export type CashCountKind =
+  | 'safe-float' | 'handover' | 'safe-close' | 'spot-check' | 'skim' | 'cash-out' | 'charity' | 'payback' | CashMovementKind;
 
 export const COUNT_KIND_LABEL: Record<CashCountKind, string> = {
-  'safe-float': 'Safe float count',
-  handover: 'Handover count',
+  'safe-float': 'Opening safe count',
+  handover: 'Handover safe count',
+  'safe-close': 'Closing safe count',
   'spot-check': 'Spot check',
   skim: 'Skim',
-  'cash-out': 'Cash-out',
+  'cash-out': 'Till close',
+  charity: 'Charity banking',
+  payback: 'Change payback',
   'paid-out': 'Cash paid out',
   'paid-in': 'Cash paid in',
   transfer: 'Till to till',
   'change-in': 'Change received',
 };
 
-export const isSafeCount = (k: CashCountKind) => k === 'safe-float' || k === 'handover';
+export const isSafeCount = (k: CashCountKind) => k === 'safe-float' || k === 'handover' || k === 'safe-close';
 export const isMovement = (k: CashCountKind): k is CashMovementKind =>
   k === 'paid-out' || k === 'paid-in' || k === 'transfer' || k === 'change-in';
+/** Counts that put a sealed bag in the safe on their own, outside the day's close. */
+export const BANKING_KINDS: Partial<Record<CashCountKind, BagKind>> = { skim: 'skim', charity: 'charity', payback: 'payback' };
+
+/** What a manager did about a safe that came up short. */
+export type SafeAction = 'recounted' | 'wait-close' | 'from-till';
+
+export const SAFE_ACTION_LABEL: Record<SafeAction, string> = {
+  recounted: 'Recounted with another manager, still out',
+  'wait-close': 'Waiting for close to check the tills',
+  'from-till': 'Balanced the safe from a till',
+};
 
 export type CashCount = {
   id: string;
@@ -106,6 +129,26 @@ export type CashCount = {
   category?: string;
   /** Set when the count answers a Support Centre request. */
   requestId?: string;
+  /** Pret: every cash action is signed with the manager's PIN; the handover count with both managers'. */
+  signedWithPin?: boolean;
+  /** Pret paperwork: X-read before a skim or spot check, Z-read at till close. */
+  xRead?: boolean;
+  zRead?: boolean;
+  /** Till close: float put back and the till slip filled in. */
+  restocked?: boolean;
+  /** Till close: the time the count came in from the Tellermate. */
+  tellermateAt?: string;
+  /** The till event that started this count. */
+  posEvent?: string;
+  /** Skims, charity and paybacks go straight into their own bag with a paying-in slip. */
+  bagNo?: string;
+  slipNo?: string;
+  /** Change received or paid back against a Loomis order. */
+  orderId?: string;
+  /** What the Loomis receipt says, for change received. */
+  receipt?: number;
+  safeAction?: SafeAction;
+  fromTill?: string;
 };
 
 /** Notes and coins win when both were entered; otherwise the typed total. */
@@ -154,7 +197,7 @@ export const isProfileScope = (scope: string): scope is ShopProfile => (PROFILES
 
 export function rulesFor(siteId: string, changes: RuleChange[], now = new Date()): CashRules {
   const shop = cashShop(siteId);
-  const base: CashRules = { ...PROFILE_RULES[shop?.profile ?? 'high-street'] };
+  const base: CashRules = shopRules(shop ?? CASH_SHOPS[0]);
   const live = changes
     .filter(c => (c.scope === siteId || c.scope === shop?.profile) && whenDate(c.effectiveFrom) <= now)
     .sort((a, b) => {
@@ -236,18 +279,21 @@ export function expectedTills(
 /** Till data this close to the count is treated as current. */
 const FRESH_ENOUGH_MIN = 10;
 
-/** Cash paid into or out of the safe today before a minute, and change delivered to it. */
+/**
+ * Cash paid into or out of the safe today before a minute. Change Loomis
+ * delivers raises the safe until its payback is banked.
+ */
 export function safeMovementsBefore(siteId: string, minute: number, counts: CashCount[], now = new Date()): number {
   return round2(
     counts
-      .filter(c => c.siteId === siteId && !c.till && isMovement(c.kind) && dayOf(c.when, now) === 0 && minuteOf(c.when) < minute)
-      .reduce((s, c) => s + (c.kind === 'paid-out' ? -1 : 1) * (countedOf(c).GBP ?? 0), 0),
+      .filter(c => c.siteId === siteId && !c.till && (isMovement(c.kind) || c.kind === 'payback') && dayOf(c.when, now) === 0 && minuteOf(c.when) < minute)
+      .reduce((s, c) => s + (c.kind === 'paid-out' || c.kind === 'payback' ? -1 : 1) * (countedOf(c).GBP ?? 0), 0),
   );
 }
 
 export function expectedForCount(count: CashCount, counts: CashCount[], rules: CashRules, now = new Date()): Expected | null {
   const shop = cashShop(count.siteId);
-  if (!shop || count.kind === 'skim' || isMovement(count.kind)) return null;
+  if (!shop || count.kind === 'skim' || count.kind === 'charity' || count.kind === 'payback' || isMovement(count.kind)) return null;
   if (isSafeCount(count.kind)) {
     const moved = safeMovementsBefore(count.siteId, minuteOf(count.when), counts, now);
     return { amounts: { GBP: round2(rules.safeFloat + moved) }, provisional: false, dataTo: '' };
@@ -269,7 +315,7 @@ export function toleranceOf(variance: number, rules: CashRules): Tolerance {
 export const TOLERANCE_LABEL: Record<Tolerance, string> = {
   ok: 'Within tolerance',
   flag: 'Flagged',
-  reason: 'Reason needed',
+  reason: 'Comment needed',
 };
 
 export const TOLERANCE_PILL: Record<Tolerance, string> = { ok: 'neutral', flag: 'neutral', reason: 'warn' };
@@ -318,6 +364,8 @@ export type ChangeOrder = {
   note?: string;
   receivedAt?: string;
   receivedBy?: string;
+  /** The order number in the Loomis portal. */
+  loomisRef?: string;
 };
 
 export const changeOrderValue = (o: ChangeOrder) =>
@@ -354,14 +402,22 @@ function safeQty(total: number): Record<string, number> {
 
 function seedCounts(): CashCount[] {
   const out: CashCount[] = [];
-  const safe = (siteId: string, time: string, kind: 'safe-float' | 'handover', total: number, countedBy: string, checkedBy: string) =>
-    out.push({ id: `seed-${siteId}-${kind}-${time}`, siteId, when: at(0, time), kind, qty: { GBP: safeQty(total) }, countedBy, checkedBy });
-  const skim = (siteId: string, till: string, time: string, countedBy: string, checkedBy: string) =>
-    out.push({ id: `seed-${siteId}-skim-${till}-${time}`, siteId, when: at(0, time), kind: 'skim', till, qty: { GBP: { n20: 10 } }, countedBy, checkedBy });
+  const safe = (siteId: string, time: string, kind: 'safe-float' | 'handover', off: number, countedBy: string, checkedBy?: string) =>
+    out.push({
+      id: `seed-${siteId}-${kind}-${time}`, siteId, when: at(0, time), kind, qty: { GBP: safeQty(round2(cashShop(siteId)!.safeFloat + off)) },
+      countedBy, checkedBy, signedWithPin: true,
+    });
+  const skim = (siteId: string, till: string, time: string, countedBy: string, bagNo: string, slipNo: string) => {
+    const event = posEvents(cashShop(siteId)!).find(e => e.code === 910 && e.till === till && e.minute <= hm(time));
+    out.push({
+      id: `seed-${siteId}-skim-${till}-${time}`, siteId, when: at(0, time), kind: 'skim', till, qty: { GBP: { n20: 10 } }, countedBy,
+      signedWithPin: true, xRead: true, bagNo, slipNo, posEvent: event ? `${POS_EVENT_LABEL[910]} at ${hmLabel(event.minute)}` : undefined,
+    });
+  };
   /** A till count that lands `off` away from the expected cash, worked out from the seeded sales. */
-  const spot = (siteId: string, till: string, time: string, off: number, countedBy: string, checkedBy: string) => {
+  const spot = (siteId: string, till: string, time: string, off: number, countedBy: string) => {
     const shop = cashShop(siteId)!;
-    const rules = PROFILE_RULES[shop.profile];
+    const rules = shopRules(shop);
     const i = shop.tills.indexOf(till);
     const sales = cashSalesUpTo(shop, i, 0, hm(time), rules.tenders);
     const skims = out.filter(c => c.siteId === siteId && c.till === till && c.kind === 'skim' && hm(c.when.slice(-5)) < hm(time));
@@ -369,25 +425,28 @@ function seedCounts(): CashCount[] {
     const qty: CashCount['qty'] = { GBP: breakdown(gbp, 'GBP', 20) };
     if (sales.EUR) qty.EUR = breakdown(sales.EUR, 'EUR', 20);
     if (sales.USD) qty.USD = breakdown(sales.USD, 'USD', 20);
-    out.push({ id: `seed-${siteId}-spot-${till}-${time}`, siteId, when: at(0, time), kind: 'spot-check', till, qty, vouchers: sales.VOUCHER, countedBy, checkedBy });
+    out.push({
+      id: `seed-${siteId}-spot-${till}-${time}`, siteId, when: at(0, time), kind: 'spot-check', till, qty, vouchers: sales.VOUCHER, countedBy,
+      signedWithPin: true, xRead: true,
+    });
   };
 
-  safe('fitzroy-kings-cross', '05:45', 'safe-float', 398.5, 'Priya Shah', 'Ade Okoro');
-  spot('fitzroy-kings-cross', 'Till 2', '10:30', -0.4, 'Priya Shah', 'Lena Novak');
-  skim('fitzroy-kings-cross', 'Till 1', '11:30', 'Priya Shah', 'Ade Okoro');
+  safe('fitzroy-kings-cross', '05:45', 'safe-float', -1.5, 'Priya Shah');
+  spot('fitzroy-kings-cross', 'Till 2', '10:30', -0.4, 'Priya Shah');
+  skim('fitzroy-kings-cross', 'Till 1', '11:30', 'Priya Shah', '48812', '637204');
 
-  safe('fitzroy-heathrow', '04:45', 'safe-float', 600, 'Marta Silva', 'Raj Patel');
-  spot('fitzroy-heathrow', 'Till 4', '07:30', -2.1, 'Marta Silva', 'Raj Patel');
-  skim('fitzroy-heathrow', 'Till 1', '08:10', 'Marta Silva', 'Raj Patel');
-  safe('fitzroy-heathrow', '08:30', 'handover', 599.2, 'Raj Patel', 'Chloe Dunn');
-  skim('fitzroy-heathrow', 'Till 2', '12:05', 'Chloe Dunn', 'Kofi Mensah');
-  safe('fitzroy-heathrow', '12:35', 'handover', 600, 'Chloe Dunn', 'Kofi Mensah');
+  safe('fitzroy-heathrow', '04:45', 'safe-float', 0, 'Marta Silva');
+  spot('fitzroy-heathrow', 'Till 4', '07:30', -2.1, 'Marta Silva');
+  skim('fitzroy-heathrow', 'Till 1', '08:10', 'Marta Silva', '45120', '628841');
+  safe('fitzroy-heathrow', '08:30', 'handover', -0.8, 'Raj Patel', 'Chloe Dunn');
+  skim('fitzroy-heathrow', 'Till 2', '12:05', 'Chloe Dunn', '45133', '628902');
+  safe('fitzroy-heathrow', '12:35', 'handover', 0, 'Chloe Dunn', 'Kofi Mensah');
 
-  safe('fitzroy-espresso', '06:45', 'safe-float', 400, 'Tom Bailey', 'Grace Lin');
-  skim('fitzroy-espresso', 'Till 1', '09:40', 'Tom Bailey', 'Femi Adebayo');
-  spot('fitzroy-espresso', 'Till 3', '10:20', 1.1, 'Grace Lin', 'Tom Bailey');
+  safe('fitzroy-espresso', '06:45', 'safe-float', 0, 'Tom Bailey');
+  skim('fitzroy-espresso', 'Till 1', '09:40', 'Tom Bailey', '47309', '655318');
+  spot('fitzroy-espresso', 'Till 3', '10:20', 1.1, 'Grace Lin');
 
-  safe('fitzroy-islington', '07:10', 'safe-float', 400, 'Jo Evans', 'Casey Park');
+  safe('fitzroy-islington', '07:10', 'safe-float', 0, 'Jo Evans');
   return out;
 }
 
@@ -395,7 +454,14 @@ const SEED_COUNTS = seedCounts();
 const SEED_CLOSES: DayClose[] = [];
 const SEED_COLLECTIONS: Collection[] = [];
 const SEED_CHANGE_ORDERS: ChangeOrder[] = [
-  { id: 'chg-kx-1', siteId: 'fitzroy-kings-cross', when: 'd-6@09:10', by: 'Priya Shah', bags: { c100: 3, c50: 2, c20: 2, c10: 2 }, deliverOn: 'd-3@10:00', receivedAt: 'd-3@10:20', receivedBy: 'Priya Shah' },
+  ...HISTORY_CHANGE.map((c, i) => ({
+    id: `chg-hist-${i}`, siteId: c.siteId, when: at(c.orderedDay, '09:10'), by: cashShop(c.siteId)!.team[0], bags: c.bags,
+    deliverOn: at(c.day, '10:00'), receivedAt: at(c.day, '10:20'), receivedBy: cashShop(c.siteId)!.team[0], loomisRef: `LMS-${88410 + i * 37}`,
+  })),
+  {
+    id: 'chg-kx-today', siteId: 'fitzroy-kings-cross', when: at(-1, '10:40'), by: 'Priya Shah', bags: { c100: 2, c50: 2, c20: 2, c10: 2, c5: 1 },
+    deliverOn: at(0, '10:00'), loomisRef: 'LMS-88702',
+  },
 ];
 const SEED_CORRECTIONS: Correction[] = [
   {
@@ -405,12 +471,8 @@ const SEED_CORRECTIONS: Correction[] = [
 ];
 const SEED_RULE_CHANGES: RuleChange[] = [
   {
-    id: 'rule-1', scope: 'high-street', field: 'spotChecksPerDay', value: 2, effectiveFrom: 'd-10@00:00',
-    by: 'Ruth Adeyemi', when: 'd-12@15:20', note: 'Up from one a day after the October audit.',
-  },
-  {
-    id: 'rule-2', scope: 'airport', field: 'reasonAt', value: 25, effectiveFrom: 'd5@00:00',
-    by: 'Ruth Adeyemi', when: 'd-1@11:05', note: 'Airports handle more cash. Trial a higher threshold.',
+    id: 'rule-1', scope: 'fitzroy-kings-cross', field: 'tillFloat', value: 120, effectiveFrom: 'd-10@00:00',
+    by: 'Ruth Adeyemi', when: 'd-12@15:20', note: 'Up from £100. The station trade needs more change at the morning peak.',
   },
 ];
 const SEED_REQUESTS: CashRequest[] = [];
@@ -469,9 +531,21 @@ export function allCollections(siteId: string, stored: Collection[]): Collection
 
 export type BagView = Bag & { shownBagNo: string; collectedBy?: Collection };
 
-export function allBags(siteId: string, closes: DayClose[], collections: Collection[], corrections: Correction[], now = new Date()): BagView[] {
+/** Skims, charity and change paybacks recorded during the walkthrough, each in its own bag. */
+export function bagsFromCounts(siteId: string, counts: CashCount[], now = new Date()): Bag[] {
+  return counts
+    .filter(c => c.siteId === siteId && c.bagNo && BANKING_KINDS[c.kind] && whenDate(c.when) <= now)
+    .map(c => ({
+      bagNo: c.bagNo!, siteId, day: dayOf(c.when, now), kind: BANKING_KINDS[c.kind]!, banking: 1,
+      value: c.kind === 'charity' ? CHARITY_RECORDED_VALUE : countedOf(c).GBP ?? 0, closeId: c.id, slipNo: c.slipNo, till: c.till,
+    }));
+}
+
+export function allBags(
+  siteId: string, closes: DayClose[], collections: Collection[], corrections: Correction[], now = new Date(), counts: CashCount[] = [],
+): BagView[] {
   const colls = allCollections(siteId, collections);
-  return allCloses(siteId, closes, now).flatMap(c => {
+  const fromCloses = allCloses(siteId, closes, now).flatMap(c => {
     const bags = bagsFromClose(c);
     return bags.map(b => ({
       ...b,
@@ -480,6 +554,13 @@ export function allBags(siteId: string, closes: DayClose[], collections: Collect
       collectedBy: colls.find(x => x.bagNos.includes(b.bagNo)),
     }));
   });
+  const fromCounts = bagsFromCounts(siteId, counts, now).map(b => ({
+    ...b,
+    value: b.kind === 'charity' ? b.value : corrected(b.closeId, 'counted', b.value, corrections),
+    shownBagNo: b.bagNo,
+    collectedBy: colls.find(x => x.bagNos.includes(b.bagNo)),
+  }));
+  return [...fromCloses, ...fromCounts].sort((a, b) => a.day - b.day);
 }
 
 export const bagGbp = (b: Bag) => round2(b.value + gbpValue(b.foreign));
@@ -501,12 +582,13 @@ export function exposureFor(
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
   now = new Date(),
 ): Exposure {
-  const bags = allBags(siteId, data.closes, data.collections, data.corrections, now).filter(b => !b.collectedBy);
+  const bags = allBags(siteId, data.closes, data.collections, data.corrections, now, data.counts).filter(b => !b.collectedBy);
   const bagsValue = round2(bags.reduce((s, b) => s + bagGbp(b), 0));
   const closed = !!closeToday(siteId, data.closes, now);
+  // Skims without a bag of their own wait in the safe for the close.
   const skims = closed
     ? 0
-    : round2(todaysCounts(data.counts, siteId, now).filter(c => c.kind === 'skim').reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0));
+    : round2(todaysCounts(data.counts, siteId, now).filter(c => c.kind === 'skim' && !c.bagNo).reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0));
   const movements = safeMovementsBefore(siteId, nowMinute(now) + 1, data.counts, now);
   return {
     total: round2(data.rules.safeFloat + bagsValue + skims + movements),
@@ -556,7 +638,7 @@ function countHref(kind: CashCountKind, till?: string, request?: string) {
 
 export function cashTasksFor(
   siteId: string,
-  data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; requests: CashRequest[]; rules: CashRules },
+  data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; requests: CashRequest[]; rules: CashRules; changeOrders?: ChangeOrder[] },
   now = new Date(),
 ): CashTask[] {
   const shop = cashShop(siteId);
@@ -570,31 +652,45 @@ export function cashTasksFor(
 
   const safeCount = today.find(c => c.kind === 'safe-float');
   tasks.push({
-    id: 'safe-float', label: 'Count the safe float', detail: 'Before the first till opens',
+    id: 'safe-float', label: 'Opening safe count', detail: 'Safe float before the first till opens',
     status: statusOf(!!safeCount, open + 30, m), due: open + 30, href: countHref('safe-float'), required: true, ...doneInfo(safeCount),
   });
 
-  const spots = today.filter(c => c.kind === 'spot-check');
-  const n = data.rules.spotChecksPerDay;
-  for (let i = 0; i < n; i += 1) {
-    const due = Math.round(open + ((close - open) * (i + 1)) / (n + 1));
-    tasks.push({
-      id: `spot-${i + 1}`, label: `Spot check ${i + 1} of ${n}`, detail: 'Any till',
-      status: statusOf(!!spots[i], due, m), due, href: countHref('spot-check'), required: true, ...doneInfo(spots[i]),
-    });
-  }
-  spots.slice(n).forEach((c, i) => {
-    tasks.push({ id: `spot-extra-${i}`, label: `Extra spot check, ${c.till}`, status: 'done', due: minuteOf(c.when), href: countHref('spot-check'), required: false, ...doneInfo(c) });
+  // At least twice a week, any day: due only once the days left run out.
+  const spotsToday = today.filter(c => c.kind === 'spot-check');
+  const spotsDone = spotChecksThisWeek(shop, now).length + spotsToday.length;
+  const spotsNeeded = data.rules.spotChecksPerWeek;
+  const daysLeft = 7 + weekStart(now);
+  const lastSpot = spotsToday.at(-1);
+  tasks.push({
+    id: 'spot-week', label: `Spot checks this week: ${Math.min(spotsDone, spotsNeeded)} of ${spotsNeeded}`,
+    detail: 'Any till, with an X-read. At least twice a week.',
+    status: spotsDone >= spotsNeeded ? 'done' : spotsNeeded - spotsDone >= daysLeft ? statusOf(false, close, m) : 'later',
+    due: close, href: countHref('spot-check'), required: false,
+    ...(spotsDone >= spotsNeeded ? (lastSpot ? doneInfo(lastSpot) : { doneBy: 'Earlier this week', doneAt: 'This week' }) : {}),
   });
 
   const handovers = today.filter(c => c.kind === 'handover');
   shop.handovers.forEach((time, i) => {
     const due = hm(time) + 30;
     tasks.push({
-      id: `handover-${i + 1}`, label: `Handover count at ${time}`, detail: 'Both managers count the safe',
+      id: `handover-${i + 1}`, label: `Handover safe count at ${time}`, detail: 'Both managers count the safe and sign with their PINs',
       status: statusOf(!!handovers[i], due, m), due, href: countHref('handover'), required: true, ...doneInfo(handovers[i]),
     });
   });
+
+  // Each End of Shift (910) the till sends starts a skim of that till.
+  const skims = today.filter(c => c.kind === 'skim');
+  const usedSkims = new Set<string>();
+  for (const e of posEvents(shop).filter(x => x.code === 910 && x.minute <= m)) {
+    const done = skims.find(c => c.till === e.till && minuteOf(c.when) >= e.minute && !usedSkims.has(c.id));
+    if (done) usedSkims.add(done.id);
+    tasks.push({
+      id: `skim-${e.till}-${e.minute}`, label: `Skim ${e.till}`,
+      detail: `${e.till} sent ${POS_EVENT_LABEL[910]} at ${hmLabel(e.minute)}. X-read, then bank it.`,
+      status: statusOf(!!done, e.minute + 30, m), due: e.minute + 30, href: countHref('skim', e.till), required: false, ...doneInfo(done),
+    });
+  }
   handovers.slice(shop.handovers.length).forEach((c, i) => {
     tasks.push({ id: `handover-extra-${i}`, label: 'Extra handover count', status: 'done', due: minuteOf(c.when), href: countHref('handover'), required: false, ...doneInfo(c) });
   });
@@ -609,18 +705,56 @@ export function cashTasksFor(
     });
   }
 
+  // Each till's End of Day (909) starts its close.
   const cashOuts = today.filter(c => c.kind === 'cash-out');
-  shop.tills.forEach(till => {
-    const c = cashOuts.find(x => tillsOf(x).includes(till));
+  for (const e of posEvents(shop).filter(x => x.code === 909)) {
+    const c = cashOuts.find(x => tillsOf(x).includes(e.till));
+    const sent = e.minute <= m;
     tasks.push({
-      id: `cash-out-${till}`, label: `Cash-out ${till}`, detail: 'Float stays in the till',
-      status: statusOf(!!c, close + 20, m), due: close + 20, href: countHref('cash-out', till), required: true, ...doneInfo(c),
+      id: `cash-out-${e.till}`, label: `Close ${e.till}`,
+      detail: sent ? `${POS_EVENT_LABEL[909]} at ${hmLabel(e.minute)}. Z-read, Tellermate, reconcile.` : `Starts when the till sends ${POS_EVENT_LABEL[909]}`,
+      status: c ? 'done' : sent ? statusOf(false, e.minute + 20, m) : 'later', due: e.minute + 20,
+      href: countHref('cash-out', e.till), required: true, ...doneInfo(c),
     });
+  }
+
+  const closingSafe = today.find(c => c.kind === 'safe-close');
+  tasks.push({
+    id: 'safe-close', label: 'Closing safe count', detail: 'Once the tills are closed',
+    status: statusOf(!!closingSafe, close + 30, m), due: close + 30, href: countHref('safe-close'), required: true, ...doneInfo(closingSafe),
   });
+
+  for (const o of (data.changeOrders ?? []).filter(x => x.siteId === siteId && dayOf(x.deliverOn, now) <= 0)) {
+    const received = data.counts.find(c => c.kind === 'change-in' && c.orderId === o.id);
+    const paid = data.counts.find(c => c.kind === 'payback' && c.orderId === o.id);
+    if (!received && !o.receivedAt && dayOf(o.deliverOn, now) === 0) {
+      const due = minuteOf(o.deliverOn) + 60;
+      tasks.push({
+        id: `change-in-${o.id}`, label: 'Receive the Loomis change', detail: `${money(changeOrderValue(o))} due ${timeOf(o.deliverOn)}. Count it against the receipt.`,
+        status: statusOf(false, due, m), due, href: '/cash/change', required: false,
+      });
+    }
+    if (received && dayOf(received.when, now) === 0) {
+      tasks.push({
+        id: `payback-${o.id}`, label: 'Bank the change payback', detail: 'Notes for the coins, in their own bag with a slip',
+        status: statusOf(!!paid, close, m), due: close, href: '/cash/change', required: false, ...doneInfo(paid),
+      });
+    }
+  }
+
+  const charity = data.counts.filter(c => c.siteId === siteId && c.kind === 'charity');
+  const lastCharity = Math.max(lastCharityDay(siteId), ...charity.map(c => dayOf(c.when, now)));
+  const charityToday = charity.find(c => dayOf(c.when, now) === 0);
+  if (charityToday || lastCharity + data.rules.charityEveryDays <= 0) {
+    tasks.push({
+      id: 'charity', label: 'Charity banking', detail: `Every ${data.rules.charityEveryDays} days. Coin-only bag with its own slip.`,
+      status: statusOf(!!charityToday, close, m), due: close, href: '/cash/charity', required: false, ...doneInfo(charityToday),
+    });
+  }
 
   const closed = closeToday(siteId, data.closes, now);
   tasks.push({
-    id: 'close', label: 'Close the day and bank', detail: 'Takings, waste and banking',
+    id: 'close', label: 'Close the day', detail: 'Daily reconciliation and final sign-off',
     status: statusOf(!!closed, close + 45, m), due: close + 45, href: '/cash/close', required: false,
     ...(closed ? { doneBy: closed.by, doneAt: timeOf(closed.when) } : {}),
   });
@@ -630,8 +764,8 @@ export function cashTasksFor(
   if (collectionDay || extra) {
     const collected = data.collections.find(c => c.siteId === siteId && dayOf(c.when, now) === 0);
     tasks.push({
-      id: 'collection', label: extra && !collectionDay ? 'Extra collection' : 'Hand bags to the collector',
-      detail: `Collector due ${COLLECTION_WINDOW}`, status: statusOf(!!collected, hm('12:00'), m), due: hm('12:00'), href: '/cash/collection', required: false,
+      id: 'collection', label: extra && !collectionDay ? 'Extra Loomis collection' : 'Hand bags to Loomis',
+      detail: `Check every inner bag. Loomis due ${COLLECTION_WINDOW}`, status: statusOf(!!collected, hm('12:00'), m), due: hm('12:00'), href: '/cash/collection', required: false,
       ...(collected ? { doneBy: collected.handedOverBy, doneAt: timeOf(collected.when) } : {}),
     });
   }
@@ -666,7 +800,7 @@ export type CashAlert = { id: string; siteId: string; rule: string; detail: stri
 export const ALERT_RULES = {
   noSale: 'Five or more drawer opens without a sale at one till within an hour',
   refunds: 'Refunds over £40 at a shop in a day',
-  variance: 'Day variance over the reason threshold at banking',
+  variance: 'Day variance over £10 at close',
   bags: 'Bags in the safe for three days or more',
   streak: 'Cash short by more than £5 three days or more in a row',
 } as const;
@@ -701,7 +835,7 @@ export function alertsFor(
   shop: CashShop,
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
   now = new Date(),
-  opts: { operators?: boolean } = {},
+  opts: { streaks?: boolean } = {},
 ): CashAlert[] {
   const out: CashAlert[] = [];
   for (let day = -6; day <= 0; day += 1) {
@@ -732,7 +866,7 @@ export function alertsFor(
       });
     }
   }
-  if (opts.operators) {
+  if (opts.streaks ?? true) {
     for (const run of shortStreaks(allCloses(shop.siteId, data.closes, now).filter(x => x.day >= -13))) {
       const last = run[run.length - 1];
       if (last.day < -6) continue;

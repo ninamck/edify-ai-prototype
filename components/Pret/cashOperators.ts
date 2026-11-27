@@ -62,6 +62,11 @@ export function useOperatorCash(): boolean {
   return useCashAudience()[0] === 'pub';
 }
 
+/** Pret's own process, from Natalia's October 2025 maps: PINs, Tellermate, Loomis, Audit and Finance. */
+export function usePretProcess(): boolean {
+  return useCashAudience()[0] === 'pret';
+}
+
 /** Kyle's simple end of day and bank deposit flow. */
 export function useDunkinCash(): boolean {
   return useCashAudience()[0] === 'dunkin';

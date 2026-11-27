@@ -49,7 +49,9 @@ export const STAGES: Stage[] = [
         options: ['Note and coin', 'Typed total', 'Either'], value: { pret: 'Note and coin', pub: 'Either', dunkin: 'Typed total' }, pretRef: 'CAS-005',
       },
       { id: 'skims', kind: 'switch', label: 'Skims and spot checks', help: 'Take cash out of a till during the day and count a till at any time.', use: on('pret', 'pub', 'dunkin'), pretRef: 'CAS-005' },
-      { id: 'two-person', kind: 'switch', label: 'Second person checks the count', help: 'One person counts, another confirms. The same person cannot do both.', use: on('pret'), pretRef: 'CAS-004' },
+      { id: 'pin-sign-off', kind: 'switch', label: 'Manager signs off with a PIN', help: 'The manager on duty enters their PIN on every count, banking and handover.', use: on('pret'), pretRef: 'CAS-004' },
+      { id: 'two-person', kind: 'switch', label: 'Two managers at handover', help: 'The outgoing and incoming managers both count the safe and enter their PINs.', use: on('pret'), pretRef: 'CAS-001' },
+      { id: 'till-close', kind: 'switch', label: 'Till close from the till', help: 'End of Day on the till starts the Z-read, the Tellermate count, the reconciliation and the key indicators.', use: on('pret'), pretRef: 'CAS-005' },
       { id: 'handovers', kind: 'switch', label: 'Shift handovers', help: 'Count the tills when a new shift takes over. Any number a day.', use: on('pret'), pretRef: 'CAS-001' },
       { id: 'safe-float', kind: 'switch', label: 'Safe float count', help: 'Count the change float in the safe by note and coin.', use: on('pret', 'pub'), pretRef: 'CAS-007' },
       {
@@ -91,7 +93,8 @@ export const STAGES: Stage[] = [
         use: { pret: 'ask', pub: 'on', dunkin: 'off' }, ask: { pret: 'Ask whether Pret Catering is paid on account.' },
       },
       { id: 'gift-cards', kind: 'switch', label: 'Gift card sales held back', help: 'Gift card sales count when they are spent, not when they are sold.', use: on('pub') },
-      { id: 'block-close', kind: 'switch', label: 'Cash tasks must be done before close', help: 'The day cannot close with a count or banking missing.', use: on('pret'), pretRef: 'CAS-013' },
+      { id: 'block-close', kind: 'switch', label: 'Cash tasks must be done before close', help: 'The day cannot close with a count or banking missing.', use: on(), pretRef: 'CAS-013' },
+      { id: 'report-close', kind: 'switch', label: 'Incomplete close goes to Audit', help: 'The day can close with a section incomplete. The manager adds a note and Audit is told.', use: on('pret'), pretRef: 'CAS-013' },
     ],
   },
   {
@@ -123,7 +126,7 @@ export const STAGES: Stage[] = [
       { id: 'statement', kind: 'switch', label: 'Statement of trade', help: 'Seven days side by side, from sales to declared payments and the variance.', use: on('pub') },
       {
         id: 'export', kind: 'switch', label: 'Accounts export', help: 'A file that posts each line to the right account, cost centre and VAT.',
-        use: { pret: 'ask', pub: 'on', dunkin: 'on' }, ask: { pret: 'Ask which finance system Pret\u2019s cash posts to today.' },
+        use: { pret: 'ask', pub: 'on', dunkin: 'on' }, ask: { pret: 'Pret uses NetSuite and Blackline. Ask Natalia for a sample Banking Summary and Blackline file.' },
       },
       {
         id: 'currency', kind: 'choice', label: 'Currency', help: 'The currency shops count and bank in.',

@@ -1,16 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { IdCard, Package, Receipt } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { IdCard, ListChecks, Package, Receipt } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
-import { NoShop, Notice, PersonSelect } from '@/components/Pret/cash/CashUi';
+import { NoShop, Notice, PersonSelect, SignOff, signed, type Signature } from '@/components/Pret/cash/CashUi';
 import {
-  COLLECTION_COMPANY, TENDER_LABEL, WEEKDAY, dayLabel, money, round2, type Collection, type Tender,
+  BAG_KIND_LABEL, COLLECTION_COMPANY, TENDER_LABEL, WEEKDAY, dayLabel, money, round2, type BagCheck, type Collection, type Tender,
 } from '@/components/Pret/cashFixtures';
 import { COLLECTION_WINDOW, allBags, allCollections, bagGbp, exposureFor, newId } from '@/components/Pret/cashStore';
 import { whenLabel } from '@/components/Pret/countStore';
-import { asDeposit, coveredDays, useDunkinCash, useOperatorCash } from '@/components/Pret/cashOperators';
+import { asDeposit, coveredDays, useDunkinCash, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
 import SlipField, { SlipCell } from '@/components/Pret/cash/SlipField';
 
 export default function CashCollectionPage() {
@@ -28,8 +28,11 @@ export default function CashCollectionPage() {
   const [bankName, setBankName] = useState('');
   const [comment, setComment] = useState('');
   const [slip, setSlip] = useState('');
+  const [checks, setChecks] = useState<Record<string, BagCheck>>({});
+  const [sign, setSign] = useState<Signature>({ name: '', pin: '' });
   const pub = useOperatorCash();
   const dunkin = useDunkinCash();
+  const pret = usePretProcess();
   const operators = pub || dunkin;
 
   if (!shop) return <NoShop />;
@@ -37,7 +40,7 @@ export default function CashCollectionPage() {
   const bankRun = method === 'bank-run';
   const now = new Date();
   const team = shop.team;
-  const handedOverBy = team.includes(handedChoice) ? handedChoice : team.includes(me.name) ? me.name : team[0];
+  const handedOverBy = pret ? sign.name : team.includes(handedChoice) ? handedChoice : team.includes(me.name) ? me.name : team[0];
   const exposure = exposureFor(shop.siteId, { ...cash, rules }, now);
   const bags = exposure.bags.filter(b => !dunkin || b.kind === 'takings').sort((a, b) => a.day - b.day || a.banking - b.banking);
   const picked = bags.filter(b => !unticked.has(b.bagNo));
@@ -55,7 +58,16 @@ export default function CashCollectionPage() {
   if (bankRun && bankName.trim().length < 3) problems.push('Enter the bank and branch.');
   if (bankRun && reference.trim().length < 4) problems.push('Enter the paying-in reference.');
   if (dunkin && !slip) problems.push('Add a photo of the paying-in slip.');
-  if (rules.dualConfirm && !witness) problems.push(bankRun ? 'Choose who checked the bags.' : 'Choose a witness.');
+  if (pret) {
+    const unchecked = picked.filter(b => !checks[b.bagNo]);
+    if (unchecked.length) problems.push(`Check the number and total on ${unchecked.length === 1 ? `bag ${unchecked[0].shownBagNo}` : `${unchecked.length} bags`}.`);
+    if (picked.some(b => checks[b.bagNo] && !checks[b.bagNo].matches && (checks[b.bagNo].note ?? '').trim().length < 4)) {
+      problems.push('Say what is wrong with each bag that does not match.');
+    }
+    if (picked.some(b => checks[b.bagNo] && !checks[b.bagNo].matches && !checks[b.bagNo].photo)) problems.push('Add a photo of each bag that does not match.');
+    if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+  } else if (rules.dualConfirm && !witness) problems.push(bankRun ? 'Choose who checked the bags.' : 'Choose a witness.');
+  const mismatched = picked.filter(b => checks[b.bagNo] && !checks[b.bagNo].matches);
 
   const save = () => {
     setTried(true);
@@ -75,6 +87,7 @@ export default function CashCollectionPage() {
         ? { method, reference: reference.trim() || undefined, bankName: bankRun ? bankName.trim() : undefined, comment: comment.trim() || undefined }
         : {}),
       ...(slip ? { slip } : {}),
+      ...(pret ? { bagChecks: picked.map(b => checks[b.bagNo]), signedWithPin: true } : {}),
     };
     cash.setCollections(prev => [...prev, record]);
     setSavedId(record.id);
@@ -85,7 +98,11 @@ export default function CashCollectionPage() {
     setComment('');
     setSlip('');
     setUnticked(new Set());
+    setChecks({});
+    setSign({ name: '', pin: '' });
   };
+  const setCheck = (bagNo: string, patch: Partial<BagCheck>) =>
+    setChecks(prev => ({ ...prev, [bagNo]: { ...(prev[bagNo] ?? { bagNo, matches: true }), ...patch } }));
   const activeBtn = { background: 'var(--color-accent-active)', color: 'var(--color-text-on-active)', border: '1px solid var(--color-accent-active)' };
 
   return (
@@ -99,6 +116,7 @@ export default function CashCollectionPage() {
           {saved.method === 'bank-run'
             ? `${dunkin ? 'Deposit' : 'Bank run'} saved: ${saved.bagNos.length} ${saved.bagNos.length === 1 ? 'bag' : 'bags'}, ${money(saved.value)}, ${saved.bankName}, ref ${saved.reference}.`
             : `Collection saved: ${saved.bagNos.length} bags, ${money(saved.value)}, outer bag ${saved.outerBag}.`}
+          {saved.bagChecks?.some(c => !c.matches) && ` ${saved.bagChecks.filter(c => !c.matches).length} bag did not match. Audit has the photo and will tell Finance.`}
         </Notice>
       )}
 
@@ -121,11 +139,15 @@ export default function CashCollectionPage() {
           ...ui.card, padding: 0, margin: 0, listStyle: 'none', overflow: 'hidden', display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 1, background: 'var(--color-border-subtle)',
         }}>
-          {[
+          {(pret ? [
+            { Icon: ListChecks, title: 'Check every inner bag', detail: 'Number and total against the list below. If one is wrong, photograph it. It still goes.' },
+            { Icon: Package, title: 'Seal the outer bag', detail: <>All inner bags, charity too. <strong>Max {money(rules.maxOuterBag)}.</strong></> },
+            { Icon: IdCard, title: 'Check their ID, get a receipt', detail: `Their ${COLLECTION_COMPANY} badge. The receipt shows the outer bag number.` },
+          ] : [
             { Icon: IdCard, title: 'Check their ID', detail: `Their ${COLLECTION_COMPANY} badge.` },
             { Icon: Package, title: 'Seal in front of them', detail: <>All inner bags, charity too, in one outer bag. <strong>Max {money(rules.maxOuterBag)}.</strong></> },
             { Icon: Receipt, title: 'Get a receipt', detail: 'It must show the outer bag number.' },
-          ].map(({ Icon, title, detail }, i) => (
+          ]).map(({ Icon, title, detail }, i) => (
             <li key={title} style={{ background: '#ffffff', padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <span aria-hidden style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--color-bg-hover)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                 <Icon size={18} />
@@ -155,15 +177,19 @@ export default function CashCollectionPage() {
                   <th style={ui.th}>{dunkin ? 'End of day' : 'Banked'}</th>
                   {!dunkin && <th style={ui.th}>Banking</th>}
                   <th style={ui.th}>{dunkin ? 'Bag number' : 'Inner bag'}</th>
+                  {pret && <th style={ui.th}>Paying-in slip</th>}
                   <th style={ui.thNum}>Value</th>
+                  {pret && <th style={ui.th}>Number and total on the bag</th>}
                 </tr>
               </thead>
               <tbody>
                 {bags.map(b => {
                   const on = !unticked.has(b.bagNo);
                   const age = -b.day;
+                  const check = checks[b.bagNo];
                   return (
-                    <tr key={b.bagNo}>
+                    <Fragment key={b.bagNo}>
+                    <tr>
                       <td style={ui.td}>
                         <input
                           type="checkbox"
@@ -181,15 +207,52 @@ export default function CashCollectionPage() {
                         {dayLabel(b.day, now)}
                         {age >= 3 && !dunkin && <span style={{ ...ui.pill('warn'), marginLeft: 6 }}>{age} days</span>}
                       </td>
-                      {!dunkin && <td style={ui.td}>{b.kind === 'charity' ? 'Charity' : b.banking === 1 ? 'First' : 'Second'}</td>}
+                      {!dunkin && (
+                        <td style={ui.td}>
+                          {pret ? `${BAG_KIND_LABEL[b.kind]}${b.till ? `, ${b.till}` : ''}` : b.kind === 'charity' ? 'Charity' : b.banking === 1 ? 'First' : 'Second'}
+                        </td>
+                      )}
                       <td style={ui.td}>{b.shownBagNo}</td>
+                      {pret && <td style={ui.td}>{b.slipNo ?? <span style={ui.muted}>None</span>}</td>}
                       <td style={ui.tdNum}>
                         {money(b.value)}
                         {b.foreign && (Object.keys(b.foreign) as Tender[]).map(t => (
                           <div key={t} style={ui.muted}>{TENDER_LABEL[t]} {money(b.foreign?.[t] ?? 0, t)}</div>
                         ))}
                       </td>
+                      {pret && (
+                        <td style={ui.td}>
+                          {on ? (
+                            <div role="radiogroup" aria-label={`Bag ${b.shownBagNo} number and total`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {([[true, 'Matches'], [false, 'Does not match']] as const).map(([v, label]) => (
+                                <button key={label} type="button" role="radio" aria-checked={check?.matches === v}
+                                  onClick={() => setCheck(b.bagNo, { matches: v })}
+                                  style={{ ...ui.ghostBtn, ...(check?.matches === v ? activeBtn : {}) }}>
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          ) : <span style={ui.muted}>Not going</span>}
+                        </td>
+                      )}
                     </tr>
+                    {pret && on && check && !check.matches && (
+                      <tr>
+                        <td colSpan={7} style={{ ...ui.td, background: 'var(--color-bg-surface)' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <label style={ui.field}>
+                              <span style={ui.fieldLabel}>What is wrong with bag {b.shownBagNo}</span>
+                              <input style={ui.input} value={check.note ?? ''} placeholder="For example, the total on the bag is £20 less"
+                                onChange={e => setCheck(b.bagNo, { note: e.target.value })} />
+                            </label>
+                            <SlipField id={`photo-${b.bagNo}`} label="Photo of the bag" value={check.photo ?? ''} onChange={photo => setCheck(b.bagNo, { photo })}
+                              amount={b.value} reference={`Bag ${b.shownBagNo}`} shop={shop.name} required />
+                            <span style={ui.muted}>Audit gets the photo and tells Finance. The bag still goes with {COLLECTION_COMPANY}.</span>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -226,20 +289,30 @@ export default function CashCollectionPage() {
               <input style={ui.input} value={reference} placeholder={dunkin ? 'From the slip' : 'HCS 16.11.26 - 4798664'} onChange={e => setReference(e.target.value)} />
             </label>
           )}
-          <div style={{ flex: '1 1 180px' }}>
-            <PersonSelect id="handed" label={dunkin ? 'Deposited by' : bankRun ? 'Taken by' : 'Handed over by'} value={handedOverBy} onChange={setHanded} people={team} />
-          </div>
-          <div style={{ flex: '1 1 180px' }}>
-            <PersonSelect
-              id="witness"
-              label={`${dunkin ? 'Checked by' : bankRun ? 'Bags checked by' : 'Witnessed by'} ${rules.dualConfirm ? '(required)' : '(optional)'}`}
-              value={witness}
-              onChange={setWitness}
-              people={team.filter(p => p !== handedOverBy)}
-              allowNone
-            />
-          </div>
+          {!pret && (
+            <>
+              <div style={{ flex: '1 1 180px' }}>
+                <PersonSelect id="handed" label={dunkin ? 'Deposited by' : bankRun ? 'Taken by' : 'Handed over by'} value={handedOverBy} onChange={setHanded} people={team} />
+              </div>
+              <div style={{ flex: '1 1 180px' }}>
+                <PersonSelect
+                  id="witness"
+                  label={`${dunkin ? 'Checked by' : bankRun ? 'Bags checked by' : 'Witnessed by'} ${rules.dualConfirm ? '(required)' : '(optional)'}`}
+                  value={witness}
+                  onChange={setWitness}
+                  people={team.filter(p => p !== handedOverBy)}
+                  allowNone
+                />
+              </div>
+            </>
+          )}
         </div>
+        {pret && mismatched.length > 0 && (
+          <Notice tone="warn">
+            {mismatched.length} {mismatched.length === 1 ? 'bag does' : 'bags do'} not match. {mismatched.length === 1 ? 'It goes' : 'They go'} with {COLLECTION_COMPANY} and Audit gets the photo.
+          </Notice>
+        )}
+        {pret && <SignOff id="collection-sign" value={sign} onChange={setSign} people={team} />}
         {dunkin && bags.length > 0 && (
           <SlipField id="deposit-slip" value={slip} onChange={setSlip} amount={pickedValue} reference={reference} shop={shop.name} required />
         )}
@@ -261,7 +334,7 @@ export default function CashCollectionPage() {
 
       <section style={ui.card} aria-labelledby="past-h">
         <h2 id="past-h" style={ui.h2}>{dunkin ? 'Past deposits' : 'Past collections'}</h2>
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-labelledby="past-h">
           <table style={ui.table}>
             <thead>
               <tr>
@@ -295,6 +368,9 @@ export default function CashCollectionPage() {
                   <td style={ui.td}>
                     {c.handedOverBy}
                     {c.witnessedBy && <div style={ui.muted}>{dunkin ? 'Checked by' : 'Witness:'} {c.witnessedBy}</div>}
+                    {c.bagChecks?.some(x => !x.matches) && (
+                      <div><span style={ui.pill('warn')}>{c.bagChecks.filter(x => !x.matches).length} bag did not match, sent to Audit</span></div>
+                    )}
                   </td>
                   {dunkin && <td style={ui.td}><SlipCell c={c} /></td>}
                 </tr>

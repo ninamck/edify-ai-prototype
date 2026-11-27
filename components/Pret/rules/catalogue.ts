@@ -303,27 +303,33 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
 
   // Cash
   {
-    id: 'cash-second-person', area: 'cash', kind: 'rule',
-    sentence: 'Every cash count needs a second person, never the person who counted.',
-    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Check the count' }],
+    id: 'cash-sign-off', area: 'cash', kind: 'rule',
+    sentence: 'Every cash action is signed off by the manager on duty with their PIN.',
+    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Manager on duty, with PIN' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-004', 'SEC-002'], firedLastWeek: 84,
   },
   {
+    id: 'cash-second-person', area: 'cash', kind: 'rule',
+    sentence: 'A handover safe count needs both managers, outgoing and incoming, each with their PIN.',
+    when: 'cash-count-saved', if: 'It is a handover safe count', then: [{ effect: 'second-person', detail: 'The incoming manager' }],
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-001', 'CAS-004'], firedLastWeek: 21,
+  },
+  {
     id: 'cash-tolerance', area: 'cash', kind: 'rule',
-    sentence: 'A cash count more than £5 out is flagged. More than £20 needs a reason.',
-    when: 'cash-count-saved', if: 'More than £5 out, then more than £20', then: [{ effect: 'warn' }, { effect: 'ask-reason', detail: 'A reason, over £20' }],
+    sentence: 'A till or safe more than £10 out needs a comment, and Ops and Audit are told.',
+    when: 'cash-count-saved', if: 'More than £10 out', then: [{ effect: 'ask-reason', detail: 'A comment' }, { effect: 'notify', detail: 'Ops and Audit' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-007', 'CAS-019'], firedLastWeek: 11,
   },
   {
-    id: 'cash-tolerance-airport', area: 'cash', kind: 'rule',
-    sentence: 'Airport shops: a reason is needed over £25, not £20.',
-    when: 'cash-count-saved', if: 'More than £25 out', then: [{ effect: 'ask-reason', detail: 'A reason' }],
-    where: { kind: 'types', types: ['airport'] }, from: '2026-11-17', setBy: RUTH, why: 'Airports handle more cash. Trial a higher threshold.', reqs: ['CAS-019'],
+    id: 'cash-finance-threshold', area: 'cash', kind: 'rule',
+    sentence: 'A shop day £50 or more out at the bank is followed up with the shop by Finance.',
+    when: 'cash-count-saved', if: '£50 or more out at the bank for the day', then: [{ effect: 'notify', detail: 'Finance (OTC)' }],
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-017', 'CAS-020'], firedLastWeek: 3,
   },
   {
     id: 'cash-close-missing', area: 'cash', kind: 'rule',
-    sentence: 'Closing the day with cash tasks missing is blocked at airport and station shops. High street shops can close with a reason.',
-    when: 'cash-close-started', if: 'A cash task is still open', then: [{ effect: 'block', detail: 'Airport and station shops' }, { effect: 'ask-reason', detail: 'High street shops' }],
+    sentence: 'A shop can close the day with a section incomplete, but it is reported to Audit with a note.',
+    when: 'cash-close-started', if: 'A section of the daily reconciliation is incomplete', then: [{ effect: 'ask-reason', detail: 'A note for Audit' }, { effect: 'notify', detail: 'Audit' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-013'], firedLastWeek: 2,
   },
   {
@@ -346,7 +352,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-floats', area: 'cash', kind: 'value',
-    sentence: 'Till float £150 at airport shops and £100 elsewhere. Safe float £600 at airport shops and £400 elsewhere.',
+    sentence: 'Till and safe floats are set for each shop by how much it trades.',
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-007', 'CAS-019'],
   },
   {
@@ -361,13 +367,23 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-spot-checks', area: 'cash', kind: 'schedule',
-    sentence: 'Spot checks: three a day at airport shops, two elsewhere.',
+    sentence: 'At least two till spot checks a week, each with an X-read.',
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-005', 'CAS-019'],
   },
   {
     id: 'cash-handovers', area: 'cash', kind: 'schedule',
     sentence: 'Airport shops hand over at 08:30, 12:30, 16:30 and 20:30. Station shops hand over at 13:30.',
     where: { kind: 'types', types: ['airport', 'station'] }, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-001'],
+  },
+  {
+    id: 'cash-change-cutoff', area: 'cash', kind: 'schedule',
+    sentence: 'Change is ordered in the Loomis portal by 11:00 for delivery the next day.',
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CM035'],
+  },
+  {
+    id: 'cash-charity', area: 'cash', kind: 'schedule',
+    sentence: 'Charity coins are banked every two weeks in their own bag, recorded as £1.',
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-009'],
   },
   {
     id: 'cash-collections', area: 'cash', kind: 'schedule',

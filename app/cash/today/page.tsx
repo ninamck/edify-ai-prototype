@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense } from 'react';
+import { Suspense, useState, type CSSProperties } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import {
   Corrected, CorrectionControl, CorrectionTrail, NoShop, Notice, Stat, VarianceText,
 } from '@/components/Pret/cash/CashUi';
-import { WEEKDAY, dayPhrase, money, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
+import { WEEKDAY, dayPhrase, money, posEvents, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
 import {
   COUNT_KIND_LABEL,
   REQUEST_LABEL,
@@ -26,11 +27,58 @@ import {
   timeOf,
   tillDataTo,
   todaysCounts,
+  type CashTask,
 } from '@/components/Pret/cashStore';
 import { hmLabel } from '@/components/Pret/cashFixtures';
-import { useDunkinCash, useOperatorCash } from '@/components/Pret/cashOperators';
+import { useDunkinCash, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
 import { paidOutSummary, paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
 import DunkinToday, { PaidOutStat } from '@/components/Pret/cash/DunkinToday';
+
+const TASK_BTN: CSSProperties = {
+  boxSizing: 'border-box', width: 156, minHeight: 44, padding: '0 12px', fontSize: 13, fontWeight: 700,
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', textDecoration: 'none', flexShrink: 0,
+};
+
+const SUBHEAD: CSSProperties = { margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--color-text-secondary)', fontFamily: 'var(--font-primary)' };
+
+function TaskRow({ t, lead }: { t: CashTask; lead?: string }) {
+  const done = t.status === 'done';
+  const now = t.status === 'overdue' || t.status === 'due';
+  return (
+    <li style={{ ...ui.listRow, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 320px' }}>
+        {now ? (
+          <span style={{ ...ui.pill(TASK_STATUS_PILL[t.status]), minWidth: 84, textAlign: 'center' }}>{TASK_STATUS_LABEL[t.status]}</span>
+        ) : (
+          <span style={{ ...ui.muted, minWidth: 84, textAlign: 'center', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+            {done ? t.doneAt : lead ?? `By ${hmLabel(t.due)}`}
+          </span>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <span style={{ fontWeight: 600, color: done ? 'var(--color-text-secondary)' : undefined }}>{t.label}</span>
+          <span style={ui.muted}>
+            {done ? t.doneBy : now ? `By ${hmLabel(t.due)}${t.detail ? `. ${t.detail}` : ''}` : t.detail}
+          </span>
+        </div>
+      </div>
+      {!done && (
+        <Link href={t.href} style={{ ...(now ? { ...ui.primaryBtn, border: '1px solid transparent' } : ui.ghostBtn), ...TASK_BTN }}>
+          {taskButton(t.id)}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+function taskButton(id: string): string {
+  if (id === 'close') return 'Close the day';
+  if (id === 'collection') return 'Record collection';
+  if (id === 'charity') return 'Bank it';
+  if (id.startsWith('change-in-') || id.startsWith('payback-')) return 'Go to change';
+  if (id.startsWith('skim-')) return 'Skim now';
+  if (id.startsWith('cash-out-')) return 'Close till';
+  return 'Count now';
+}
 
 export default function CashTodayPage() {
   return (
@@ -45,14 +93,18 @@ function CashToday() {
   const params = useSearchParams();
   const operators = useOperatorCash();
   const dunkin = useDunkinCash();
+  const pret = usePretProcess();
   const [notes] = usePaidOutNotes();
+  const [showDone, setShowDone] = useState(false);
   const { shop, rules } = cash;
   if (!shop) return <NoShop />;
   if (dunkin) return <DunkinToday />;
   const paidOuts = paidOutSummary(paidOutsFor(shop, notes));
 
   const now = new Date();
-  const data = { counts: cash.counts, closes: cash.closes, collections: cash.collections, requests: cash.requests, rules, corrections: cash.corrections };
+  const data = {
+    counts: cash.counts, closes: cash.closes, collections: cash.collections, requests: cash.requests, rules, corrections: cash.corrections, changeOrders: cash.changeOrders,
+  };
   const tasks = cashTasksFor(shop.siteId, data, now);
   const exposure = exposureFor(shop.siteId, data, now);
   const today = todaysCounts(cash.counts, shop.siteId, now);
@@ -61,7 +113,18 @@ function CashToday() {
   const savedCount = saved ? cash.counts.find(c => c.id === saved) : undefined;
   const closedNow = params.get('closed') === '1';
   const open = tasks.filter(t => t.status !== 'done');
-  const overdue = tasks.filter(t => t.status === 'overdue');
+  const nowTasks = tasks.filter(t => t.status === 'overdue' || t.status === 'due');
+  const laterTasks = tasks.filter(t => t.status === 'later');
+  const doneTasks = tasks.filter(t => t.status === 'done');
+  // Until the first till sends End of Day, the whole evening close is one row.
+  const closeIds = (t: CashTask) => t.id.startsWith('cash-out-') || t.id === 'safe-close' || t.id === 'close';
+  const tillCloses = tasks.filter(t => t.id.startsWith('cash-out-'));
+  const firstEndOfDay = posEvents(shop).filter(e => e.code === 909).map(e => e.minute).sort((a, b) => a - b)[0];
+  const closeGroup = tillCloses.length > 0 && tillCloses.every(t => t.status === 'later') && firstEndOfDay !== undefined
+    ? { from: firstEndOfDay, tills: tillCloses.length }
+    : null;
+  const laterShown = closeGroup ? laterTasks.filter(t => !closeIds(t)) : laterTasks;
+  const laterRows = laterShown.length + (closeGroup ? 1 : 0);
   const requests = cash.requests.filter(r => r.siteId === shop.siteId && dayOf(r.when, now) >= -1);
   const nextCollection = (() => {
     for (let i = 0; i < 8; i += 1) {
@@ -81,8 +144,10 @@ function CashToday() {
 
       {savedCount && (
         <Notice tone="good">
-          Saved: {COUNT_KIND_LABEL[savedCount.kind]}{countPlace(savedCount) ? `, ${countPlace(savedCount)}` : ''} at {timeOf(savedCount.when)}, counted by {savedCount.countedBy}
-          {savedCount.checkedBy ? ` and checked by ${savedCount.checkedBy}` : ''}.
+          Saved: {COUNT_KIND_LABEL[savedCount.kind]}{countPlace(savedCount) ? `, ${countPlace(savedCount)}` : ''} at {timeOf(savedCount.when)},{' '}
+          {savedCount.signedWithPin ? 'signed by' : 'counted by'} {savedCount.countedBy}
+          {savedCount.checkedBy ? ` and ${savedCount.signedWithPin ? '' : 'checked by '}${savedCount.checkedBy}` : ''}{savedCount.signedWithPin ? ' with PIN' : ''}.
+          {savedCount.signedWithPin && savedCount.reason && ' Ops and Audit have been told.'}
         </Notice>
       )}
       {closedNow && <Notice tone="good">Day closed. Bags are in the safe for collection.</Notice>}
@@ -98,7 +163,7 @@ function CashToday() {
         <Stat
           label="Cash in the safe"
           value={`${money(exposure.total)} of ${money(exposure.limit)}`}
-          sub={`Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}, skims ${money(exposure.skims)}${exposure.movements ? `, cash in and out ${money(exposure.movements)}` : ''}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`}
+          sub={`Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}${exposure.skims ? `, skims ${money(exposure.skims)}` : ''}${exposure.movements ? `, ${pret ? 'Loomis change not paid back' : 'cash in and out'} ${money(exposure.movements)}` : ''}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`}
           tone={safePct > 0.8 ? 'warn' : 'neutral'}
         />
         <Stat
@@ -117,44 +182,61 @@ function CashToday() {
           sub={lag > 20 ? `${lag} minutes behind. Expected cash updates when it arrives.` : `${lag} minutes behind.`}
           tone={lag > 20 ? 'warn' : 'neutral'}
         />
-        <PaidOutStat summary={paidOuts} />
+        {!pret && <PaidOutStat summary={paidOuts} />}
       </div>
 
       <section style={ui.card} aria-labelledby="tasks-h">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <h2 id="tasks-h" style={ui.h2}>Tasks</h2>
           <span style={ui.muted}>
-            {open.length ? `${open.length} to do${overdue.length ? `, ${overdue.length} overdue` : ''}` : 'All done'}
+            {open.length ? `${nowTasks.length ? `${nowTasks.length} to do now` : 'Nothing to do now'}${laterRows ? `, ${laterRows} later today` : ''}` : 'All done'}
           </span>
         </div>
-        <ul className="row-list" style={ui.rowList}>
-          {tasks.map(t => (
-            <li key={t.id} style={{ ...ui.listRow, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 320px' }}>
-                {t.status === 'overdue' || t.status === 'due' ? (
-                  <span style={{ ...ui.pill(TASK_STATUS_PILL[t.status]), minWidth: 74, textAlign: 'center' }}>{TASK_STATUS_LABEL[t.status]}</span>
-                ) : (
-                  <span style={{ ...ui.muted, minWidth: 74, textAlign: 'center', fontWeight: 600 }}>{TASK_STATUS_LABEL[t.status]}</span>
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                  <span style={{ fontWeight: 600, color: t.status === 'done' ? 'var(--color-text-secondary)' : undefined }}>{t.label}</span>
-                  <span style={ui.muted}>
-                    {t.status === 'done' ? `${t.doneAt}, ${t.doneBy}` : `By ${hmLabel(t.due)}${t.detail ? `. ${t.detail}` : ''}`}
-                  </span>
-                </div>
-              </div>
-              {t.status !== 'done' && (
-                <Link href={t.href} style={{ ...(t.status === 'later' ? ui.ghostBtn : ui.primaryBtn), textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
-                  {t.id === 'close' ? 'Close the day' : t.id === 'collection' ? 'Record collection' : 'Count now'}
-                </Link>
+
+        <h3 style={SUBHEAD}>Now</h3>
+        {nowTasks.length ? (
+          <ul className="row-list" style={ui.rowList}>{nowTasks.map(t => <TaskRow key={t.id} t={t} />)}</ul>
+        ) : <p style={ui.muted}>Nothing needs doing right now.</p>}
+
+        {(laterTasks.length > 0) && (
+          <>
+            <h3 style={SUBHEAD}>Later today</h3>
+            <ul className="row-list" style={ui.rowList}>
+              {laterShown.map(t => <TaskRow key={t.id} t={t} />)}
+              {closeGroup && (
+                <TaskRow
+                  t={{
+                    id: 'close', status: 'later', due: closeGroup.from, href: '/cash/close', required: true,
+                    label: 'Close the tills and the day',
+                    detail: `As each till sends End of Day: close ${closeGroup.tills === 1 ? 'the till' : `all ${closeGroup.tills} tills`}, count the safe, then close the day`,
+                  }}
+                  lead={`From ${hmLabel(closeGroup.from)}`}
+                />
               )}
-            </li>
-          ))}
-        </ul>
+            </ul>
+          </>
+        )}
+
+        {doneTasks.length > 0 && (
+          <div>
+            <button type="button" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}
+              style={{ ...SUBHEAD, background: 'none', border: 'none', padding: 0, minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {showDone ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+              Done ({doneTasks.length})
+            </button>
+            {showDone && <ul className="row-list" style={ui.rowList}>{doneTasks.map(t => <TaskRow key={t.id} t={t} />)}</ul>}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/cash/count?kind=handover" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Handover count</Link>
+          <Link href="/cash/count?kind=handover" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>{pret ? 'Handover safe count' : 'Handover count'}</Link>
           <Link href="/cash/count?kind=spot-check" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Spot check</Link>
           <Link href="/cash/count?kind=skim" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Skim</Link>
+          {pret && (
+            <>
+              <Link href="/cash/charity" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Charity banking</Link>
+              <Link href="/cash/change" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Change</Link>
+            </>
+          )}
           {operators && (
             <>
               <Link href="/cash/count?kind=cash-out" style={{ ...ui.ghostBtn, textDecoration: 'none' }}>Early cash-out</Link>

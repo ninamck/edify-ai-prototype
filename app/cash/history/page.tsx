@@ -68,7 +68,7 @@ function CashHistory() {
   const periodLabel = rangeLabel(range, now);
 
   const closes = allCloses(shop.siteId, cash.closes, now).filter(c => inRange(c.day)).reverse();
-  const bags = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now);
+  const bags = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now, cash.counts);
   const collections = allCollections(shop.siteId, cash.collections).filter(c => inRange(dayOf(c.when, now))).reverse()
     .map(c => (dunkin ? asDeposit(c) : c));
   const today = todaysCounts(cash.counts, shop.siteId, now);
@@ -81,7 +81,7 @@ function CashHistory() {
       })),
     ),
     ...(dunkin ? [] : historySafeCounts(cashShop(shop.siteId)!)).map(s => ({
-      key: s.id, day: s.day, time: timeOf(s.when), what: COUNT_KIND_LABEL[s.kind], expected: s.expected, counted: s.counted, by: `${s.countedBy}, ${s.checkedBy}`,
+      key: s.id, day: s.day, time: timeOf(s.when), what: COUNT_KIND_LABEL[s.kind], expected: s.expected, counted: s.counted, by: [s.countedBy, s.checkedBy].filter(Boolean).join(', '),
     })),
     ...(dunkin ? [] : today).filter(c => c.kind !== 'skim' && c.kind !== 'cash-out').flatMap(c => {
       const exp = expectedForCount(c, cash.counts, rules, now);
@@ -96,7 +96,7 @@ function CashHistory() {
     .filter(r => inRange(r.day))
     .sort((a, b) => b.day - a.day || b.time.localeCompare(a.time));
   const variances = varRows.filter(r => round2(r.counted - r.expected) !== 0 && (!flaggedOnly || toleranceOf(r.counted - r.expected, rules) !== 'ok'));
-  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover);
+  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover || r.what === COUNT_KIND_LABEL['safe-close']);
   const ledger = operators
     ? safeLedger(shop.siteId, { ...cash, rules }, Array.from({ length: hi - lo + 1 }, (_, i) => hi - i), now)
     : [];
@@ -271,6 +271,13 @@ function CashHistory() {
                       <td style={ui.td}>
                         {c.handedOverBy}
                         {c.witnessedBy && <div style={ui.muted}>{dunkin ? 'Checked by' : 'Witness:'} {c.witnessedBy}</div>}
+                        {c.bagChecks && (
+                          <div style={ui.muted}>
+                            {c.bagChecks.every(b => b.matches)
+                              ? 'Every bag checked'
+                              : `${c.bagChecks.filter(b => !b.matches).length} did not match, sent to Audit`}
+                          </div>
+                        )}
                       </td>
                       {dunkin && <td style={ui.td}><SlipCell c={c} /></td>}
                       {banked && (

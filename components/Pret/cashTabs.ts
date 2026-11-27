@@ -7,6 +7,7 @@ const T = {
   collection: { id: 'collection', label: 'Collection', href: '/cash/collection' },
   paidOuts: { id: 'paid-outs', label: 'Paid outs', href: '/cash/paid-outs' },
   change: { id: 'change', label: 'Order change', href: '/cash/change' },
+  pretChange: { id: 'change', label: 'Change', href: '/cash/change' },
   activity: { id: 'activity', label: 'Till activity', href: '/cash/activity' },
   statement: { id: 'statement', label: 'Statement', href: '/cash/statement' },
   history: { id: 'history', label: 'History', href: '/cash/history' },
@@ -16,7 +17,7 @@ const T = {
 } satisfies Record<string, AreaRouteTab>;
 
 export const CASH_TABS: Record<CashAudience, AreaRouteTab[]> = {
-  pret: [T.today, T.collection, T.paidOuts, T.change, T.activity, T.history, T.setup],
+  pret: [T.today, T.collection, T.pretChange, T.activity, T.history, T.setup],
   pub: [T.today, T.movements, T.collection, T.paidOuts, T.change, T.activity, T.statement, T.history, T.setup],
   dunkin: [T.today, T.endOfDay, T.deposit, T.paidOuts, T.activity, T.history, T.setup],
 };

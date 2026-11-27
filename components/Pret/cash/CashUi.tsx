@@ -115,6 +115,48 @@ export function PersonSelect({
   );
 }
 
+export type Signature = { name: string; pin: string };
+
+export const signed = (s: Signature) => !!s.name && /^\d{4}$/.test(s.pin);
+
+/** A manager on duty and their PIN, as Pret signs every cash action in Mx. */
+export function SignOff({
+  id, label = 'Manager on duty', value, onChange, people,
+}: { id: string; label?: string; value: Signature; onChange: (s: Signature) => void; people: string[] }) {
+  return (
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <div style={{ flex: '2 1 180px' }}>
+        <PersonSelect id={`${id}-name`} label={label} value={value.name} onChange={name => onChange({ ...value, name })} people={people} allowNone />
+      </div>
+      <label style={{ ...ui.field, flex: '1 1 110px' }} htmlFor={`${id}-pin`}>
+        <span style={ui.fieldLabel}>PIN</span>
+        <input
+          id={`${id}-pin`}
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          aria-describedby={`${id}-pin-hint`}
+          value={value.pin}
+          onChange={e => onChange({ ...value, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+          style={{ ...ui.input, letterSpacing: 4 }}
+        />
+      </label>
+      <span id={`${id}-pin-hint`} style={{ ...ui.muted, flexBasis: '100%' }}>Demo: any four digits.</span>
+    </div>
+  );
+}
+
+/** A tick box for a step done on paper or at the till, such as printing the Z-read. */
+export function Check({ id, label, checked, onChange }: { id: string; label: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label htmlFor={id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
+      <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 20, height: 20, margin: 0, accentColor: 'var(--color-accent-active)' }} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
 /**
  * Change a saved value without losing it. Keeps the original, the new value,
  * who, when, why and (for money) who approved it.

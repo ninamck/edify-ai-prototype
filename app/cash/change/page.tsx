@@ -9,6 +9,8 @@ import { control } from '@/components/Pret/cash/DayRangePicker';
 import { WEEKDAY, at, money, round2 } from '@/components/Pret/cashFixtures';
 import { CHANGE_BAGS, changeOrderValue, dayOf, newId, type ChangeOrder } from '@/components/Pret/cashStore';
 import { whenLabel } from '@/components/Pret/countStore';
+import { usePretProcess } from '@/components/Pret/cashOperators';
+import PretChange from '@/components/Pret/cash/PretChange';
 
 /** Next collection day, as a day offset from today (1 at the earliest). */
 function nextCollectionDay(days: number[], now: Date): number {
@@ -26,8 +28,10 @@ export default function CashChangePage() {
   const [bags, setBags] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const pret = usePretProcess();
 
   if (!shop) return <NoShop />;
+  if (pret) return <PretChange />;
   const now = new Date();
   const deliverDay = nextCollectionDay(rules.collectionDays, now);
   const lines = CHANGE_BAGS.map(b => ({ ...b, qty: Math.max(0, Math.floor(Number(bags[b.id]) || 0)) }));

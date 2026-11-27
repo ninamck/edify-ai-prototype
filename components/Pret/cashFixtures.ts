@@ -141,9 +141,12 @@ export type CashShop = {
   handovers: string[];
   /** How far behind the till data runs, in minutes. */
   tillDataLagMin: number;
-  /** Who can count or check. The first name is the manager. */
+  /** Who can count or check. Every name is a manager on duty for some shifts. */
   team: string[];
   cashPerTill: number;
+  /** Set per shop by its trade, not by shop type. */
+  tillFloat: number;
+  safeFloat: number;
 };
 
 const tills = (n: number) => Array.from({ length: n }, (_, i) => `Till ${i + 1}`);
@@ -152,22 +155,22 @@ export const CASH_SHOPS: CashShop[] = [
   {
     siteId: 'fitzroy-kings-cross', name: "King's Cross", profile: 'station', tills: tills(3),
     open: '05:30', close: '21:00', handovers: ['13:30'], tillDataLagMin: 47,
-    team: ['Priya Shah', 'Ade Okoro', 'Lena Novak'], cashPerTill: 340,
+    team: ['Priya Shah', 'Ade Okoro', 'Lena Novak'], cashPerTill: 340, tillFloat: 120, safeFloat: 450,
   },
   {
     siteId: 'fitzroy-heathrow', name: 'Heathrow T5', profile: 'airport', tills: tills(5),
     open: '04:30', close: '22:00', handovers: ['08:30', '12:30', '16:30', '20:30'], tillDataLagMin: 4,
-    team: ['Marta Silva', 'Raj Patel', 'Chloe Dunn', 'Kofi Mensah'], cashPerTill: 410,
+    team: ['Marta Silva', 'Raj Patel', 'Chloe Dunn', 'Kofi Mensah'], cashPerTill: 410, tillFloat: 150, safeFloat: 600,
   },
   {
     siteId: 'fitzroy-espresso', name: 'Pret Victoria Hub', profile: 'high-street', tills: tills(4),
     open: '06:30', close: '19:00', handovers: ['14:30'], tillDataLagMin: 6,
-    team: ['Tom Bailey', 'Grace Lin', 'Femi Adebayo'], cashPerTill: 260,
+    team: ['Tom Bailey', 'Grace Lin', 'Femi Adebayo'], cashPerTill: 260, tillFloat: 100, safeFloat: 400,
   },
   {
     siteId: 'fitzroy-islington', name: 'Islington', profile: 'high-street', tills: tills(2),
     open: '07:00', close: '18:00', handovers: [], tillDataLagMin: 9,
-    team: ['Jo Evans', 'Casey Park', 'Sam Hill'], cashPerTill: 180,
+    team: ['Jo Evans', 'Casey Park', 'Sam Hill'], cashPerTill: 180, tillFloat: 80, safeFloat: 300,
   },
 ];
 
@@ -182,59 +185,77 @@ export type CashRules = {
   safeFloat: number;
   /** Most cash the safe should hold before Support Centre wants it collected. */
   safeLimit: number;
-  spotChecksPerDay: number;
+  spotChecksPerWeek: number;
   /** Variance that shows as flagged. */
   flagAt: number;
-  /** Variance that needs a written reason before saving. */
+  /** Variance that needs a comment before saving. Ops and Audit are told. */
   reasonAt: number;
+  /** Finance follows up a shop's banking that is this far out from the bank in a day. */
+  financeAt: number;
+  /** Two managers count and sign the handover safe count. Other counts take the manager on duty. */
   dualConfirm: boolean;
   incompleteClose: IncompleteClose;
   /** 0 Sunday to 6 Saturday. */
   collectionDays: number[];
   maxOuterBag: number;
   tenders: Tender[];
+  charityEveryDays: number;
+  /** Latest time to order change in the Loomis portal for the next delivery. */
+  changeCutOff: string;
 };
 
+const PRET_PROCESS = {
+  spotChecksPerWeek: 2, flagAt: 10, reasonAt: 10, financeAt: 50, dualConfirm: true, incompleteClose: 'flag' as const,
+  charityEveryDays: 14, changeCutOff: '11:00',
+};
+
+/** Defaults by shop type. Floats come from the shop, see shopRules. */
 export const PROFILE_RULES: Record<ShopProfile, CashRules> = {
   airport: {
-    tillFloat: 150, safeFloat: 600, safeLimit: 6000, spotChecksPerDay: 3, flagAt: 5, reasonAt: 20,
-    dualConfirm: true, incompleteClose: 'block', collectionDays: [1, 3, 5], maxOuterBag: 7000,
+    ...PRET_PROCESS, tillFloat: 150, safeFloat: 600, safeLimit: 6000, collectionDays: [1, 3, 5], maxOuterBag: 7000,
     tenders: ['GBP', 'EUR', 'USD', 'VOUCHER'],
   },
   station: {
-    tillFloat: 100, safeFloat: 400, safeLimit: 3500, spotChecksPerDay: 2, flagAt: 5, reasonAt: 20,
-    dualConfirm: true, incompleteClose: 'block', collectionDays: [2, 5], maxOuterBag: 5000,
+    ...PRET_PROCESS, tillFloat: 100, safeFloat: 400, safeLimit: 3500, collectionDays: [2, 5], maxOuterBag: 5000,
     tenders: ['GBP'],
   },
   'high-street': {
-    tillFloat: 100, safeFloat: 400, safeLimit: 3500, spotChecksPerDay: 2, flagAt: 5, reasonAt: 20,
-    dualConfirm: true, incompleteClose: 'flag', collectionDays: [2, 5], maxOuterBag: 5000,
+    ...PRET_PROCESS, tillFloat: 100, safeFloat: 400, safeLimit: 3500, collectionDays: [2, 5], maxOuterBag: 5000,
     tenders: ['GBP'],
   },
 };
+
+export function shopRules(shop: CashShop): CashRules {
+  return { ...PROFILE_RULES[shop.profile], tillFloat: shop.tillFloat, safeFloat: shop.safeFloat };
+}
 
 export const RULE_LABEL: Record<keyof CashRules, string> = {
   tillFloat: 'Till float',
   safeFloat: 'Safe float',
   safeLimit: 'Safe limit',
-  spotChecksPerDay: 'Spot checks a day',
+  spotChecksPerWeek: 'Spot checks a week, at least',
   flagAt: 'Flag variance over',
-  reasonAt: 'Reason needed over',
-  dualConfirm: 'Second person checks every count',
-  incompleteClose: 'Closing with tasks missing',
-  collectionDays: 'Collection days',
+  reasonAt: 'Comment needed, Ops and Audit told, over',
+  financeAt: 'Finance follows up a day over',
+  dualConfirm: 'Two managers sign the handover safe count',
+  incompleteClose: 'Closing with sections incomplete',
+  collectionDays: 'Loomis days',
   maxOuterBag: 'Most value in one outer bag',
   tenders: 'Tenders taken',
+  charityEveryDays: 'Charity banking',
+  changeCutOff: 'Order change in Loomis by',
 };
 
 export const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function ruleValueLabel(field: keyof CashRules, value: CashRules[keyof CashRules]): string {
   if (field === 'dualConfirm') return value ? 'On' : 'Off';
-  if (field === 'incompleteClose') return value === 'block' ? 'Blocked' : 'Allowed with a reason';
+  if (field === 'incompleteClose') return value === 'block' ? 'Blocked' : 'Allowed, reported to Audit';
   if (field === 'collectionDays') return (value as number[]).map(d => WEEKDAY[d]).join(', ');
   if (field === 'tenders') return (value as Tender[]).map(t => TENDER_LABEL[t]).join(', ');
-  if (field === 'spotChecksPerDay') return String(value);
+  if (field === 'spotChecksPerWeek') return String(value);
+  if (field === 'charityEveryDays') return `Every ${value} days`;
+  if (field === 'changeCutOff') return `${value} the day before`;
   return money(value as number);
 }
 
@@ -277,7 +298,9 @@ export function cashSalesUpTo(shop: CashShop, tillIndex: number, day: number, mi
   const out: Partial<Record<Tender, number>> = { GBP: round2(shop.cashPerTill * tillShare * f * share) };
   for (const t of tenders) {
     if (t === 'GBP') continue;
-    out[t] = round2((FOREIGN_PER_TILL[t] ?? 0) * f * share);
+    // Tills give change in the coins the shop holds, so foreign cash lands on the smallest coin.
+    const step = t in DENOMS ? Math.min(...DENOMS[t as Coinage].map(d => d.value)) : 0.01;
+    out[t] = round2(Math.round(((FOREIGN_PER_TILL[t] ?? 0) * f * share) / step) * step);
   }
   return out;
 }
@@ -286,21 +309,69 @@ export function cardSalesForDay(shop: CashShop, day: number, cashTotal: number):
   return round2(cashTotal * (11 + rng(`${shop.siteId}|${day}|card`)() * 3));
 }
 
+/** Tenders the till records that never reach the drawer, for the till reconciliation. */
+export type OtherTender = 'card' | 'pret-card' | 'deliveries' | 'icoupon' | 'vouchers';
+
+export const OTHER_TENDER_LABEL: Record<OtherTender, string> = {
+  card: 'Credit and debit card',
+  'pret-card': 'Pret card',
+  deliveries: 'Deliveries',
+  icoupon: 'iCoupon',
+  vouchers: 'Vouchers',
+};
+
+export function otherTenders(shop: CashShop, tillIndex: number, day: number, minute: number): Record<OtherTender, number> {
+  const cash = cashSalesUpTo(shop, tillIndex, day, minute, ['GBP']).GBP ?? 0;
+  const r = rng(`${shop.siteId}|${day}|${tillIndex}|tenders`);
+  return {
+    card: round2(cash * (9 + r() * 3)),
+    'pret-card': round2(cash * (0.3 + r() * 0.2)),
+    deliveries: round2(cash * (0.6 + r() * 0.5)),
+    icoupon: round2(cash * (0.02 + r() * 0.03)),
+    vouchers: round2(cash * (0.01 + r() * 0.02)),
+  };
+}
+
+// ── Events the till sends ──────────────────────────────────────────
+
+/** Oracle POS events: End of Shift (tender 910) starts a skim, End of Day (909) starts the till close. */
+export type PosEvent = { till: string; minute: number; code: 909 | 910 };
+
+export const POS_EVENT_LABEL: Record<PosEvent['code'], string> = { 909: 'End of Day (909)', 910: 'End of Shift (910)' };
+
+const END_OF_SHIFT: Record<string, [string, string][]> = {
+  'fitzroy-kings-cross': [['Till 1', '11:25'], ['Till 2', '15:10']],
+  'fitzroy-heathrow': [['Till 1', '08:05'], ['Till 2', '12:00'], ['Till 3', '15:40']],
+  'fitzroy-espresso': [['Till 1', '09:35'], ['Till 2', '13:50']],
+  'fitzroy-islington': [['Till 1', '13:15']],
+};
+
+/** Today's till events, in time order. */
+export function posEvents(shop: CashShop): PosEvent[] {
+  const shifts = (END_OF_SHIFT[shop.siteId] ?? []).map(([till, time]) => ({ till, minute: hm(time), code: 910 as const }));
+  const days = shop.tills.map((till, i) => ({ till, minute: hm(shop.close) + 2 + i * 4, code: 909 as const }));
+  return [...shifts, ...days].sort((a, b) => a.minute - b.minute);
+}
+
 // ── Till activity ──────────────────────────────────────────────────
 
 export type TillEventType =
-  | 'no-sale' | 'void' | 'refund' | 'discount-staff' | 'discount-customer' | 'joy' | 'paid-out' | 'skim' | 'cash-out';
+  | 'sale' | 'delivery'
+  | 'no-sale' | 'void' | 'refund' | 'discount-staff' | 'discount-customer' | 'joy' | 'paid-out' | 'skim' | 'cash-out' | 'cancel';
 
 export const TILL_EVENT_LABEL: Record<TillEventType, string> = {
+  sale: 'Sale',
+  delivery: 'Delivery order',
   'no-sale': 'Drawer opened, no sale',
-  void: 'Void',
+  void: 'Item void',
   refund: 'Refund',
   'discount-staff': 'Staff discount',
   'discount-customer': 'Customer discount',
   joy: 'Joy of Pret',
   'paid-out': 'Paid out',
   skim: 'Skim',
-  'cash-out': 'Cash-out',
+  'cash-out': 'Till close',
+  cancel: 'Cancelled order',
 };
 
 export type TillEvent = {
@@ -312,6 +383,8 @@ export type TillEvent = {
   type: TillEventType;
   value: number;
   item?: string;
+  /** How a sale was paid: Cash, Card, Pret card, or the delivery partner. */
+  paidBy?: string;
   /** The login on the till. Tills are shared, so this is often not who served. */
   login: string;
 };
@@ -329,6 +402,7 @@ const EVENT_MIX: [TillEventType, number, number, number, number][] = [
   ['discount-staff', 10, 18, 0.8, 3.2],
   ['discount-customer', 2, 5, 1, 4],
   ['joy', 14, 26, 1.6, 4.4],
+  ['cancel', 2, 5, 2, 9],
 ];
 
 const eventCache = new Map<string, TillEvent[]>();
@@ -401,6 +475,77 @@ export function tillEvents(shop: CashShop, day: number): TillEvent[] {
   return out;
 }
 
+const SALE_TENDERS: [OtherTender | 'cash', string, number][] = [
+  // tender, paid by, average ticket
+  ['cash', 'Cash', 5.2],
+  ['card', 'Card', 6.4],
+  ['pret-card', 'Pret card', 5.8],
+  ['icoupon', 'iCoupon', 4],
+  ['vouchers', 'Voucher', 5],
+  ['deliveries', 'Delivery', 14.5],
+];
+const DELIVERY_PARTNERS = ['Deliveroo', 'Uber Eats'];
+const salesCache = new Map<string, TillEvent[]>();
+
+/**
+ * Every sale and delivery order for one shop and day, in time order. Each till's
+ * totals by tender match the figures its till close reconciles against.
+ * Foreign cash isn't included.
+ */
+export function tillSales(shop: CashShop, day: number): TillEvent[] {
+  const key = `${shop.siteId}|${day}`;
+  const cached = salesCache.get(key);
+  if (cached) return cached;
+  const r = rng(`${key}|sales`);
+  const open = hm(shop.open);
+  const close = hm(shop.close);
+  const slots: { m: number; upTo: number }[] = [];
+  let weight = 0;
+  for (let m = open; m < close; m += 15) {
+    weight += hourWeight(Math.floor(m / 60));
+    slots.push({ m, upTo: weight });
+  }
+  const minute = () => {
+    const x = r() * weight;
+    const slot = slots.find(s => s.upTo >= x) ?? slots[slots.length - 1];
+    return Math.min(close - 1, slot.m + Math.floor(r() * 15));
+  };
+  const pick = <T,>(arr: T[]) => arr[Math.floor(r() * arr.length)];
+  const basket = (value: number) => {
+    const n = Math.min(5, Math.max(1, Math.round(value / 3.5)));
+    const names = Array.from({ length: Math.min(n, 2) }, () => pick(ITEMS));
+    return n > 2 ? `${names.join(', ')} and ${n - 2} more` : names.join(', ');
+  };
+  const out: TillEvent[] = [];
+  shop.tills.forEach((till, i) => {
+    const totals: Record<OtherTender | 'cash', number> = {
+      cash: cashSalesUpTo(shop, i, day, close, ['GBP']).GBP ?? 0,
+      ...otherTenders(shop, i, day, close),
+    };
+    for (const [tender, paidBy, avg] of SALE_TENDERS) {
+      const total = totals[tender];
+      if (total <= 0) continue;
+      const n = Math.max(1, Math.round(total / avg));
+      const weights = Array.from({ length: n }, () => 0.4 + r() * 1.2);
+      const scale = total / weights.reduce((s, w) => s + w, 0);
+      let left = total;
+      weights.forEach((w, k) => {
+        const value = k === n - 1 ? round2(left) : round2(w * scale);
+        left = round2(left - value);
+        const delivery = tender === 'deliveries';
+        out.push({
+          id: `${key}|s${i}-${tender}-${k}`, siteId: shop.siteId, till, day, minute: minute(),
+          type: delivery ? 'delivery' : 'sale', value, item: basket(value),
+          paidBy: delivery ? pick(DELIVERY_PARTNERS) : paidBy, login: pick(shop.team),
+        });
+      });
+    }
+  });
+  out.sort((a, b) => a.minute - b.minute);
+  salesCache.set(key, out);
+  return out;
+}
+
 /** Paid outs the till recorded for a day, optionally for one till and up to a minute. */
 export function tillPaidOuts(shop: CashShop, day: number, opts: { till?: string; upTo?: number } = {}): TillEvent[] {
   return tillEvents(shop, day).filter(
@@ -412,7 +557,20 @@ export const eventsTotal = (events: TillEvent[]) => round2(events.reduce((s, e) 
 
 // ── History: closes, bags, collections, safe counts ────────────────
 
-export type BankingLine = { bagNo: string; value: number; foreign?: Partial<Record<Tender, number>> };
+export type BagKind = 'takings' | 'skim' | 'charity' | 'payback';
+
+export const BAG_KIND_LABEL: Record<BagKind, string> = { takings: 'Takings', skim: 'Skim', charity: 'Charity', payback: 'Change payback' };
+
+export type BankingLine = {
+  bagNo: string;
+  value: number;
+  foreign?: Partial<Record<Tender, number>>;
+  /** Paying-in slip number. Every Pret banking has one. */
+  slipNo?: string;
+  /** Takings when left out. */
+  kind?: BagKind;
+  till?: string;
+};
 export type CharityLine = { value: number; slipNo: string; bagNo: string };
 
 export type DayClose = {
@@ -432,9 +590,10 @@ export type DayClose = {
   discounts: number;
   variance: number;
   varianceReason?: string;
-  /** Tasks still open when the day closed, and why. */
+  /** Tasks or reconciliation sections still open when the day closed, and why. Pret reports these to Audit. */
   missing: string[];
   missingReason?: string;
+  signedWithPin?: boolean;
   banking: BankingLine[];
   charity?: CharityLine;
   /** Other operators: what the team declared for each payment type. */
@@ -454,6 +613,28 @@ function bagNumber(siteId: string, day: number, kind: string): string {
   return String(40000 + (hash(`${siteId}|${day}|${kind}`) % 9000) + Math.max(0, day + 20) * 3);
 }
 
+function slipNumber(siteId: string, day: number, kind: string): string {
+  return String(610000 + (hash(`${siteId}|${day}|${kind}|slip`) % 89000));
+}
+
+/** Each shop's charity box goes to the bank every two weeks; this is the last time, as a day offset. */
+const LAST_CHARITY_DAY: Record<string, number> = {
+  'fitzroy-kings-cross': -6, 'fitzroy-heathrow': -9, 'fitzroy-espresso': -14, 'fitzroy-islington': -3,
+};
+
+export const lastCharityDay = (siteId: string) => LAST_CHARITY_DAY[siteId] ?? -14;
+
+/** Charity is banked as £1 whatever the box holds; the bank counts the coins. */
+export const CHARITY_RECORDED_VALUE = 1;
+export const CHARITY_NAME = 'Pret Foundation';
+
+/** Change Loomis delivered in the last fortnight, and the notes the shop banked back for it. */
+export const HISTORY_CHANGE: { siteId: string; orderedDay: number; day: number; bags: Record<string, number>; value: number; payback: number }[] = [
+  { siteId: 'fitzroy-kings-cross', orderedDay: -6, day: -3, bags: { c100: 3, c50: 2, c20: 2, c10: 2 }, value: 110, payback: 110 },
+  { siteId: 'fitzroy-heathrow', orderedDay: -7, day: -5, bags: { n5: 1, c200: 2, c100: 2, c50: 2 }, value: 200, payback: 140 },
+  { siteId: 'fitzroy-espresso', orderedDay: -6, day: -4, bags: { c100: 2, c50: 1, c20: 1 }, value: 60, payback: 45 },
+];
+
 export function summariseEvents(events: TillEvent[]) {
   const of = (t: TillEventType) => events.filter(e => e.type === t);
   const sum = (es: TillEvent[]) => round2(es.reduce((s, e) => s + e.value, 0));
@@ -470,8 +651,8 @@ export function wasteForDay(shop: CashShop, day: number): number {
 }
 
 const SPECIAL_VARIANCE: Record<string, { variance: number; reason?: string }> = {
-  'fitzroy-espresso|-6': { variance: -27.4, reason: 'Till 3 short. A £20 note was likely taken as a £10. Recounted with Grace, same result.' },
-  'fitzroy-heathrow|-2': { variance: 21.6, reason: 'Euro change given in sterling at Till 4 during the morning rush.' },
+  'fitzroy-espresso|-6': { variance: -27.4, reason: 'Till 1 short. A £20 note was likely taken as a £10. Recounted with Grace, same result.' },
+  'fitzroy-heathrow|-2': { variance: 21.6, reason: 'Euro change given in sterling at Till 1 during the morning rush.' },
   // A late cash sale that lands in the next day's till data: over one day, short the next.
   'fitzroy-kings-cross|-5': { variance: 16.4, reason: 'A customer paid £16.40 in cash after Till 1 had closed on the till system.' },
   'fitzroy-kings-cross|-4': { variance: -16.4, reason: "Yesterday's late cash sale came through on today's till data." },
@@ -482,7 +663,7 @@ const SPECIAL_VARIANCE: Record<string, { variance: number; reason?: string }> = 
 };
 
 const MISSING: Record<string, { missing: string[]; reason: string }> = {
-  'fitzroy-islington|-1': { missing: ['Spot check 2 of 2'], reason: 'Two people off sick, nobody free to check at 15:00.' },
+  'fitzroy-islington|-1': { missing: ['Closing safe count'], reason: 'Two people off sick and the safe count was missed. Reported to Audit; counted first thing this morning.' },
 };
 
 const closeCache = new Map<string, DayClose[]>();
@@ -490,7 +671,7 @@ const closeCache = new Map<string, DayClose[]>();
 export function historyCloses(shop: CashShop): DayClose[] {
   const cached = closeCache.get(shop.siteId);
   if (cached) return cached;
-  const rules = PROFILE_RULES[shop.profile];
+  const rules = shopRules(shop);
   const out: DayClose[] = [];
   for (let day = -(HISTORY_DAYS - 1); day <= -1; day += 1) {
     const r = rng(`${shop.siteId}|${day}|close`);
@@ -514,6 +695,12 @@ export function historyCloses(shop: CashShop): DayClose[] {
     }
     const s = summariseEvents(tillEvents(shop, day));
     const missing = MISSING[key];
+    const skims = tillEvents(shop, day).filter(e => e.type === 'skim');
+    const change = HISTORY_CHANGE.find(c => c.siteId === shop.siteId && c.day === day);
+    const charityDay = (lastCharityDay(shop.siteId) - day) % rules.charityEveryDays === 0;
+    const line = (kind: BagKind, value: number, tag: string = kind, till?: string): BankingLine => ({
+      bagNo: bagNumber(shop.siteId, day, tag), slipNo: slipNumber(shop.siteId, day, tag), value, kind, ...(till ? { till } : {}),
+    });
     out.push({
       id: `close-${key}`,
       siteId: shop.siteId,
@@ -530,8 +717,14 @@ export function historyCloses(shop: CashShop): DayClose[] {
       varianceReason: special?.reason,
       missing: missing?.missing ?? [],
       missingReason: missing?.reason,
-      banking: [{ bagNo: bagNumber(shop.siteId, day, 'takings'), value: toBank, foreign: Object.keys(foreign).length ? foreign : undefined }],
-      charity: { value: round2(6 + r() * 22), slipNo: String(2000 + (hash(key) % 900)), bagNo: bagNumber(shop.siteId, day, 'charity') },
+      banking: [
+        { ...line('takings', round2(toBank - eventsTotal(skims))), foreign: Object.keys(foreign).length ? foreign : undefined },
+        ...skims.map(e => line('skim', e.value, `skim-${e.till}`, e.till)),
+        ...(change ? [line('payback', change.payback)] : []),
+      ],
+      charity: charityDay
+        ? { value: CHARITY_RECORDED_VALUE, slipNo: slipNumber(shop.siteId, day, 'charity'), bagNo: bagNumber(shop.siteId, day, 'charity') }
+        : undefined,
     });
   }
   closeCache.set(shop.siteId, out);
@@ -542,23 +735,26 @@ export type Bag = {
   bagNo: string;
   siteId: string;
   day: number;
-  kind: 'takings' | 'charity';
-  /** 1 for the first banking of the day, 2 for the second. */
+  kind: BagKind;
+  /** Position in the close's banking lines, from 1. */
   banking: number;
   value: number;
   foreign?: Partial<Record<Tender, number>>;
+  /** The close or count the bag came from. */
   closeId: string;
+  slipNo?: string;
+  till?: string;
 };
 
 export function bagsFromClose(close: DayClose): Bag[] {
   const bags: Bag[] = close.banking.map((b, i) => ({
-    bagNo: b.bagNo, siteId: close.siteId, day: close.day, kind: 'takings', banking: i + 1,
-    value: b.value, foreign: b.foreign, closeId: close.id,
+    bagNo: b.bagNo, siteId: close.siteId, day: close.day, kind: b.kind ?? 'takings', banking: i + 1,
+    value: b.value, foreign: b.foreign, closeId: close.id, slipNo: b.slipNo, till: b.till,
   }));
   if (close.charity) {
     bags.push({
       bagNo: close.charity.bagNo, siteId: close.siteId, day: close.day, kind: 'charity', banking: 1,
-      value: close.charity.value, closeId: close.id,
+      value: close.charity.value, closeId: close.id, slipNo: close.charity.slipNo,
     });
   }
   return bags;
@@ -586,6 +782,17 @@ export type Collection = {
   slip?: string;
   /** History only: a slip photo is on file. */
   slipOnFile?: boolean;
+  /** Pret: each inner bag's number and total checked at dispatch. A bag that doesn't match still goes. */
+  bagChecks?: BagCheck[];
+  /** Signed with the manager's PIN. */
+  signedWithPin?: boolean;
+};
+
+export type BagCheck = { bagNo: string; matches: boolean; note?: string; photo?: string; photoOnFile?: boolean };
+
+/** Victoria's last collection: one bag's written total didn't match, so Audit had it. */
+const BAG_MISMATCH: Record<string, string> = {
+  'fitzroy-espresso': 'Total written on the bag is £20 less than the banking record. Photo sent to Audit; the bag went with Loomis.',
 };
 
 /** Islington's last deposit carries King's Cross's slip, the mix-up Kyle catches by hand. */
@@ -615,7 +822,7 @@ const collectionCache = new Map<string, Collection[]>();
 export function historyCollections(shop: CashShop): Collection[] {
   const cached = collectionCache.get(shop.siteId);
   if (cached) return cached;
-  const rules = PROFILE_RULES[shop.profile];
+  const rules = shopRules(shop);
   const bags = historyCloses(shop).flatMap(bagsFromClose);
   const out: Collection[] = [];
   let taken = new Set<string>();
@@ -636,13 +843,18 @@ export function historyCollections(shop: CashShop): Collection[] {
       bagNos: due.map(b => b.bagNo),
       value: round2(due.reduce((s, b) => s + b.value, 0)),
       handedOverBy: shop.team[0],
-      witnessedBy: shop.team[1],
       reference: slipReference(shop.siteId, day),
       slipOnFile: true,
+      bagChecks: due.map(b => ({ bagNo: b.bagNo, matches: true })),
+      signedWithPin: true,
     });
   }
-  const twin = SAME_SLIP_AS[shop.siteId];
   const last = out.at(-1);
+  const mismatch = BAG_MISMATCH[shop.siteId];
+  if (mismatch && last?.bagChecks?.length) {
+    last.bagChecks[0] = { ...last.bagChecks[0], matches: false, note: mismatch, photoOnFile: true };
+  }
+  const twin = SAME_SLIP_AS[shop.siteId];
   if (twin && last) {
     const day = Number(last.id.split('|')[1]);
     const theirs = historyCollections(cashShop(twin)!).find(c => c.id === `coll-${twin}|${day}`);
@@ -652,30 +864,71 @@ export function historyCollections(shop: CashShop): Collection[] {
   return out;
 }
 
-export type SafeCountKind = 'safe-float' | 'handover';
+export type SafeCountKind = 'safe-float' | 'handover' | 'safe-close';
 
-export type PastSafeCount = { id: string; siteId: string; day: number; when: string; kind: SafeCountKind; expected: number; counted: number; countedBy: string; checkedBy: string };
+export type PastSafeCount = {
+  id: string; siteId: string; day: number; when: string; kind: SafeCountKind; expected: number; counted: number;
+  countedBy: string;
+  /** The second manager, on a handover count only. */
+  checkedBy?: string;
+  reason?: string;
+};
+
+/** Victoria two days ago: the handover count came up £15 short and was balanced from a till at close. */
+const SAFE_SHORT: Record<string, { off: number; reason: string }> = {
+  'fitzroy-espresso|-2|1': { off: -15, reason: 'Recounted, still £15 short. Balanced the safe from Till 2 at close. Audit told.' },
+};
 
 export function historySafeCounts(shop: CashShop): PastSafeCount[] {
-  const rules = PROFILE_RULES[shop.profile];
+  const rules = shopRules(shop);
   const out: PastSafeCount[] = [];
   for (let day = -(HISTORY_DAYS - 1); day <= -1; day += 1) {
     const r = rng(`${shop.siteId}|${day}|safe`);
-    const times = [hmLabel(hm(shop.open) + 15), ...shop.handovers];
-    times.forEach((time, i) => {
-      const off = r() < 0.75 ? 0 : round2((r() - 0.5) * 4);
+    const slots: [SafeCountKind, string][] = [
+      ['safe-float', hmLabel(hm(shop.open) + 15)],
+      ...shop.handovers.map(t => ['handover', t] as [SafeCountKind, string]),
+      ['safe-close', hmLabel(hm(shop.close) + 25)],
+    ];
+    slots.forEach(([kind, time], i) => {
+      const special = SAFE_SHORT[`${shop.siteId}|${day}|${i}`];
+      const off = special ? special.off : r() < 0.75 ? 0 : round2((r() - 0.5) * 4);
       out.push({
         id: `safe-${shop.siteId}|${day}|${i}`,
         siteId: shop.siteId,
         day,
         when: at(day, time),
-        kind: i === 0 ? 'safe-float' : 'handover',
+        kind,
         expected: rules.safeFloat,
         counted: round2(rules.safeFloat + off),
         countedBy: shop.team[(i + day + 20) % shop.team.length],
-        checkedBy: shop.team[(i + day + 21) % shop.team.length],
+        checkedBy: kind === 'handover' ? shop.team[(i + day + 21) % shop.team.length] : undefined,
+        reason: special?.reason,
       });
     });
   }
   return out;
+}
+
+// ── Spot checks this week ──────────────────────────────────────────
+
+/** Days back to Monday: 0 on a Monday, -6 on a Sunday. */
+export const weekStart = (now = new Date()) => -((now.getDay() + 6) % 7);
+
+/** Weekdays (0 Monday) each shop did a spot check on, before today. */
+const SPOT_WEEKDAYS: Record<string, number[]> = {
+  'fitzroy-kings-cross': [0], 'fitzroy-heathrow': [0, 1], 'fitzroy-espresso': [1], 'fitzroy-islington': [],
+};
+
+export type PastSpotCheck = { id: string; siteId: string; day: number; when: string; till: string; countedBy: string };
+
+/** Spot checks earlier this week. Today's are the counts the shop records. */
+export function spotChecksThisWeek(shop: CashShop, now = new Date()): PastSpotCheck[] {
+  const start = weekStart(now);
+  return (SPOT_WEEKDAYS[shop.siteId] ?? [])
+    .map(wd => start + wd)
+    .filter(day => day < 0)
+    .map((day, i) => ({
+      id: `spot-${shop.siteId}|${day}`, siteId: shop.siteId, day, when: at(day, '11:15'),
+      till: shop.tills[(i + 1) % shop.tills.length], countedBy: shop.team[(i + 1) % shop.team.length],
+    }));
 }

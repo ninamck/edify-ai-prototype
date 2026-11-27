@@ -53,7 +53,7 @@ function sampleSlip(amount: number, reference: string, shop: string): string {
 }
 
 export default function SlipField({
-  id, value, onChange, amount, reference, shop, required,
+  id, value, onChange, amount, reference, shop, required, label = 'Photo of the paying-in slip',
 }: {
   id: string;
   value: string;
@@ -62,11 +62,12 @@ export default function SlipField({
   reference: string;
   shop: string;
   required?: boolean;
+  label?: string;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label style={ui.field} htmlFor={id}>
-        <span style={ui.fieldLabel}>Photo of the paying-in slip {required ? '(required)' : '(optional)'}</span>
+        <span style={ui.fieldLabel}>{label} {required ? '(required)' : '(optional)'}</span>
         <input
           id={id}
           type="file"
@@ -83,11 +84,11 @@ export default function SlipField({
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="Paying-in slip" style={{ width: 180, borderRadius: 8, border: '1px solid var(--color-border-subtle)' }} />
+            <img src={value} alt={label} style={{ width: 180, borderRadius: 8, border: '1px solid var(--color-border-subtle)' }} />
             <button type="button" style={ui.ghostBtn} onClick={() => onChange('')}>Remove photo</button>
           </>
         ) : (
-          <button type="button" style={ui.ghostBtn} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample slip</button>
+          <button type="button" style={ui.ghostBtn} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample photo</button>
         )}
       </div>
     </div>
