@@ -34,7 +34,7 @@ Timing matters. Count tasks are due at 10:00 and 11:00 today, and order cut-offs
 As Pret King's Cross, open **Forecast** (`/forecast`).
 
 1. The card leads with the day's revenue forecast. **Change forecast** moves every product by the same share; **Why this number?** opens the signals, the day in three parts, order types and the last 7 days.
-2. Press **Change forecast**, then **+10%**. Save stays off until Priya picks why she's raising it: Event nearby, Sold out early last time, Sales running ahead lately, Warm, sunny weather, Offices busier, Promotion or new range, Holiday or tourist crowds, Shop nearby closed, Diversion bringing people past us, Large order booked, or None of these. Pick **Event nearby** and save. The card reads "Priya Shah raised this 10% from Edify's £x: Event nearby."
+2. Press **Change forecast**, then **+10%**. Save stays off until Priya picks why she's raising it: Event nearby, Sold out early last time, Sales running ahead lately, Warm, sunny weather, Offices busier, Promotion or new range, Holiday or tourist crowds, Shop nearby closed, Diversion bringing people past us, Large order booked, or None of these. Pick **Event nearby** and save. Under the number the card reads "Up 10% on Edify's £x · Event nearby · Priya Shah", with **Undo** beside it.
 3. Open **By product**. The grid shows the next 5 days per product. Tuna & sweetcorn sandwich carries a "Sold out 12:52 · +2" pill.
 4. Expand Classic club sandwich, raise it from Edify's 36 to 39, pick **Warm, sunny weather** as the reason and save. Lowering a product shows the lowering reasons instead: Closure or roadworks, Strike or travel disruption, Too much waste last time, Sales running behind lately, Cold or wet weather, Offices quiet, or None of these.
 5. The row now reads "Edify 36 · Priya Shah changed it to 39 · Warm, sunny weather · Thu 23 Apr at 22:01. Sent to the order for the Hub and the Hub's plan." **Back to Edify's 36** undoes it.
@@ -353,7 +353,7 @@ As Pret Heathrow T5. A till close starts when that till sends End of Day (909), 
 
 1. **Step 1: Z-read.** Tick that it's printed and in the till.
 2. **Step 2: Count on the Tellermate.** Press **Import count from the Tellermate**. Sterling, Euro, US dollar and vouchers fill in by denomination. Till 3 comes in £14.60 short. Counting by hand still works.
-3. **Step 3: Reconcile against till sales.** Cash counted, less the float, plus foreign cash, skims, card, Pret card, deliveries, iCoupon and vouchers, against the till's sales. The difference matches the cash variance.
+3. **Step 3: Reconcile against till sales.** Cash counted, less the float, plus foreign cash, skims, card, Pret card, deliveries, iCoupon and vouchers, against the till's sales. The difference matches the cash variance. If the till recorded a paid out, it shows here and the manager says what it was for before the close saves. There is no separate paid-outs screen for Pret, because the maps don't have one.
 4. **Step 4: Key indicators.** Cancelled orders, refunds, item voids and discounts on this till today, from the till data.
 5. **Step 5: Restock the till.** Tick that the float is back and the till slip filled in. Add a comment (over £10), sign with a PIN and save. Today shows "Ops and Audit have been told".
 6. Back on **Close the day**, the **Daily reconciliation** lists seven sections (Sales, Tills, Skims, Safe counts, Change, Bankings, Bag and slip numbers), each Complete or Incomplete with a link to fix it. Below: each till's result, **The day in numbers** (cash and card, Joy of Pret, waste, cancelled orders, voids, discounts) and **Bankings**, where skims already sit in their own bags and the takings bag needs its inner bag and paying-in slip numbers.
@@ -389,7 +389,7 @@ Notes:
 As Pret Islington.
 
 1. Open **History** (`/cash/history`). Bankings, collections, variances, safe counts (opening, handover and closing) and change orders by day or week. **Details** opens a closed day; yesterday's shows "Reported to Audit". **Export CSV** and **Print** work on every view.
-2. Open **Till activity** (`/cash/activity`). Drawer opens without a sale, voids, refunds, discounts, Joy of Pret, skims and cash-outs, filtered by till, type and time, today live or any of the last 14 days.
+2. Open **Till activity** (`/cash/activity`). Every transaction on the till: sales with how they were paid, delivery orders with the partner (Deliveroo, Uber Eats), and the exceptions (drawer opens without a sale, voids, refunds, discounts, Joy of Pret, skims and cash-outs). **Show** narrows it to sales and deliveries or exceptions only; each type tile narrows it to one type. Filter by till and time, today live or any of the last 14 days. This covers RFI CM053 and CM054 (live and past till transactions); confirm with Natalia that "transactions" meant every sale.
 
 Decisions on the walk:
 
