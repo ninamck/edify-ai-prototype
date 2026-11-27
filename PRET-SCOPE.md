@@ -676,6 +676,36 @@ Notes:
 | Who does a Support Centre quick count in a shop: the kitchen or front of house? Only kitchen counts belong on the screen | Natalia | Working group |
 | Does the kitchen team feed into the order today, and what's the Hub's own cut-off? The screen uses the shops' 14:00 | Natalia | Working group |
 
+## Segment 7: Staff room screen
+
+**What Pret wants:** a screen in the staff area with how the shop is doing today, the rota and Pret's weekly news. People look at it on a break, standing still for a few minutes, so it holds more than the kitchen screen and uses smaller type. It answers what a team member asks on a break: when am I on, who's on with me, how are we doing, and what's new.
+
+It's one static screen for Victoria Hub, with the kitchen screen's look and colours. Nothing rotates, so nobody waits for the page they wanted. Sales show as items and percent against forecast, never pounds.
+
+### Workflow 7.1: Read the staff room screen
+
+1. Open `/staff-tv`, or press **Staff room screen** in the kitchen screen's demo controls. Press **D** for the demo controls.
+2. **Today's rota**, top left: everyone on today as a bar across the day, with a yellow block at their break and a line at now. Bars are navy while someone's on, light blue before they start and cream once they've finished. The header says how many are on now and who starts next.
+3. **Tomorrow**, bottom left: tomorrow's rota as the same bars, on the same hours as today so they line up, with who's off. A full week grid was too small to read on a TV; the whole week belongs on the phone or the printed rota.
+4. **Sales today**, top right: items sold against the forecast for this time of day, the day by hour, how the last full hour went and today's best seller. Before opening it shows today's forecast.
+5. **Weekly Pret**, bottom right: this week's news from the Support Centre. The demo has a product launch, a thank-you from King's Cross and a reminder about Christmas availability.
+6. Use the jump buttons (Opening, Breakfast, Lunch, Afternoon, Close) to watch the rota and sales move through the day.
+
+Decisions on the walk:
+
+- Items and percent, or should the team see pounds?
+- Is today and tomorrow enough, or does the team need to see further ahead on the wall?
+- Static, or should the news rotate through more items?
+
+### Open questions for segment 7
+
+| Question | Who answers | By when |
+| --- | --- | --- |
+| Where does Pret's rota live, and can Edify read it? | Natalia | Working group |
+| What are Pret's break rules? The screen assumes 30 minutes for any shift over six hours, kept out of the rushes | Natalia | Working group |
+| Who writes the weekly news, how does it reach shops today, and can Edify take it from there? | Natalia | Working group |
+| Does Pret mind names and hours on a screen that can be photographed? | Natalia | Before first feedback |
+
 ## Known limitations
 
 These are prototype shortcuts. None of them is a product decision.
@@ -713,3 +743,5 @@ These are prototype shortcuts. None of them is a product decision.
 - The pace target is the four-week average, as a stand-in until Pret define pace.
 - What you trigger on the TV stays on the TV. It doesn't reach the day plan, the hot line screen or the Hub's plan.
 - The Watching line reads the hot shelf, replayed from an empty morning each time, so it won't match a hot line screen you've been playing with.
+- The staff room rota is demo data. Tom, Grace and Femi keep their usual shifts today, so the day plan agrees; Ola, Maya, Luca, Hana and Kwame are made up for the screen. Breaks are worked out, not planned.
+- Weekly Pret on the staff room screen is demo news. Its sales are the Hub's, so the best seller can be a bakery line.

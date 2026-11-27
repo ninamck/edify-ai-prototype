@@ -11,7 +11,7 @@ function pctText(pct: number, short: boolean) {
 const hourLabel = (h: number) => (h === 12 ? '12pm' : h < 12 ? `${h}am` : `${h - 12}pm`);
 
 /** Past hours solid white, the current hour navy, future hours dashed at forecast height. No legend. */
-function Bars({ hours, gap, radius }: { hours: SalesHour[]; gap: number; radius: string }) {
+export function Bars({ hours, gap, radius }: { hours: SalesHour[]; gap: number; radius: string }) {
   const max = Math.max(1, ...hours.map(h => Math.max(h.forecast, h.actual ?? 0)));
   return (
     <div aria-hidden style={{ flexGrow: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end', gap }}>
@@ -28,12 +28,13 @@ function Bars({ hours, gap, radius }: { hours: SalesHour[]; gap: number; radius:
   );
 }
 
-function HourLabels({ hours }: { hours: SalesHour[] }) {
+export function HourLabels({ hours }: { hours: SalesHour[] }) {
   const current = hours.findIndex(h => h.isCurrent);
   return (
     <div aria-hidden style={{ display: 'flex', gap: 12, fontSize: 24, fontWeight: 600 }}>
       {hours.map((h, i) => {
-        const text = i === current ? 'Now' : i === 0 ? hourLabel(h.hour) : i === hours.length - 1 ? hourLabel(h.hour + 1) : '';
+        const crowded = current >= 0 && Math.abs(i - current) === 1;
+        const text = i === current ? 'Now' : crowded ? '' : i === 0 ? hourLabel(h.hour) : i === hours.length - 1 ? hourLabel(h.hour + 1) : '';
         const align = i === 0 ? 'flex-start' : i === hours.length - 1 ? 'flex-end' : 'center';
         return (
           <div key={h.hour} style={{ flex: 1, display: 'flex', justifyContent: align, whiteSpace: 'nowrap', minWidth: 0, overflow: 'visible' }}>

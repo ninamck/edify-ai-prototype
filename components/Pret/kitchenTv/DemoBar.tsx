@@ -136,6 +136,9 @@ export default function DemoBar({
         >
           <Maximize2 size={13} /> Full screen
         </button>
+        <Link href="/staff-tv" style={{ ...BTN, textDecoration: 'none' }}>
+          Staff room screen
+        </Link>
         <Link href="/production/productivity" style={{ ...BTN, textDecoration: 'none' }}>
           Back to Edify
         </Link>
