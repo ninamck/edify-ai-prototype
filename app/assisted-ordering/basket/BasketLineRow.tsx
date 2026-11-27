@@ -165,7 +165,7 @@ export default function BasketLineRow(props: RowProps) {
             {moved && (
               <span className={s.moved}>
                 {up ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
-                {`Edify ${up ? '+' : '−'}${orderFigure(Math.abs(moved.to - moved.from), line)} since ${formatTime(moved.since)} · ${moved.why}`}
+                {`Edify ${up ? '+' : '−'}${orderFigure(Math.abs(moved.to - moved.from), line)}`}
               </span>
             )}
             {props.changedBy && !props.clash && (
@@ -218,7 +218,7 @@ export default function BasketLineRow(props: RowProps) {
         </div>
       )}
 
-      {open && <LineWhy id={detailId} line={line} order={order} quantity={quantity} today={today} onCount={() => setCounting(true)} />}
+      {open && <LineWhy id={detailId} line={line} order={order} quantity={quantity} today={today} moved={moved} onCount={() => setCounting(true)} />}
       <QuickCount
         line={line}
         open={counting}

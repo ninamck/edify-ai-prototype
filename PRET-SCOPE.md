@@ -131,7 +131,7 @@ Notes:
 ### Workflow 2.3: Priya changes a quantity, saves and comes back
 
 1. Raise Sourdough by three packs. "Edify suggested N · Use it" stays under the quantity, and the reason prompt says "Needed before you send."
-2. Press **Save for later** and reload the page. The header says how many lines Edify updated since the save. Each of those lines has a blue edge and a note such as "Edify −1 tray since 14:35 · more in stock". A draft saved before the last cut-off belonged to the order that went, so it isn't picked up.
+2. Press **Save for later** and reload the page. The header says how many lines Edify updated since the save. Each of those lines has a blue edge and the change, such as "Edify −1 tray". Opening the line says why: "Edify moved this from 2 trays to 1 tray since the save at 14:35: more in stock". A draft saved before the last cut-off belonged to the order that went, so it isn't picked up.
 3. As Pret Victoria Hub, do the same. On return the late chicken delivery shows as arrived and the chicken line recalculates with it.
 
 Decisions on the walk:

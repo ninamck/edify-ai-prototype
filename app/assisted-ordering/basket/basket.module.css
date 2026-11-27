@@ -844,6 +844,7 @@
 
 .whyNote { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 .whyNote strong { color: var(--navy); font-weight: 600; }
+.whyNote.moved { color: var(--cobalt); font-weight: 600; }
 
 .desktopWhy { display: contents; }
 .mobileWhy { display: none; }

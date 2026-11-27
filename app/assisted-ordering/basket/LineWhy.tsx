@@ -2,11 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import s from './basket.module.css';
 import { cx } from './ui';
 import { formatMoney, formatShortDate, formatTime, isoDate, trimNumber, weekdayLong, weekdayShort } from './format';
 import { aboutADay, lastUseText, needOverWindow, orderFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
 import type { BasketLine, BasketOrder, UseDay } from './types';
+import type { SinceLastLooked } from './useBasket';
 
 type Layout = 'columns' | 'rows';
 
@@ -365,6 +367,7 @@ export default function LineWhy({
   order,
   quantity,
   today,
+  moved,
   onCount,
 }: {
   id: string;
@@ -372,6 +375,7 @@ export default function LineWhy({
   order: BasketOrder & { deliveryDate: string | null };
   quantity: number;
   today: string;
+  moved?: SinceLastLooked & { since: Date };
   onCount?: () => void;
 }) {
   const [showDays, setShowDays] = useState(false);
@@ -395,6 +399,12 @@ export default function LineWhy({
 
   return (
     <div id={id} className={s.why}>
+      {moved && (
+        <p className={cx(s.whyNote, s.moved)}>
+          {moved.to > moved.from ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
+          {`Edify moved this from ${orderFigure(moved.from, line)} to ${orderFigure(moved.to, line)} since the save at ${formatTime(moved.since)}: ${moved.why}.`}
+        </p>
+      )}
       <div className={s.desktopWhy}>
         <EachDayWhy line={line} deliveryDate={order.deliveryDate} today={today} layout="columns" quantity={quantity} onCount={onCount} />
       </div>
