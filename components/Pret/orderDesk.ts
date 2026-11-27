@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
 import { bflSupplier, deliveryOptions } from '@/app/assisted-ordering/basket/fixtures';
-import { addDays, isoDate } from '@/app/assisted-ordering/basket/format';
+import { addDays, formatTime, isoDate } from '@/app/assisted-ordering/basket/format';
 import { usePlacedOrders, type BasketDraft, type PlacedOrder } from './basketStore';
 import { personFor, TEAM_MEMBER, type PretPerson } from './people';
 import { readPretState, usePretState } from './pretStore';
@@ -23,7 +23,8 @@ export type HeldLine = { name: string; edify: string; asked: string; by: string;
 export type Editor = { name: string; role: string; since: Date };
 
 export type NextStatus = 'untouched' | 'draft' | 'editing' | 'held' | 'sent-early';
-export type LastStatus = 'acknowledged' | 'waiting' | 'failed';
+/** 'closed': past the shops' cut-off, not yet sent to BFL, so the Support Centre can still check it. */
+export type LastStatus = 'closed' | 'acknowledged' | 'waiting' | 'failed';
 
 export type NextOrder = {
   cutOffAt: Date;
@@ -98,6 +99,17 @@ function minutes(from: Date, mins: number): Date {
   return new Date(from.getTime() + mins * 60_000);
 }
 
+/**
+ * Shops close at Pret's own cut-off; Edify sends to BFL later, and the gap is
+ * the Support Centre's check (SUG-016). 14:00 and 16:00 are placeholders:
+ * Pret said 2pm against BFL's 4-5pm, Ed said 3pm against 4pm.
+ */
+export const BFL_SENDS_AFTER_MIN = 120;
+
+export function bflSendAt(shopCutOff: Date): Date {
+  return minutes(shopCutOff, BFL_SENDS_AFTER_MIN);
+}
+
 /** The latest of two times that is still in the past. */
 function before(now: Date, at: Date): Date {
   return at.getTime() > now.getTime() ? minutes(now, -3) : at;
@@ -107,17 +119,19 @@ function lastOrder(
   cutOffAt: Date, deliveryDate: string, now: Date,
   shape: { po: number; lines: number; total: number; went: string; status: LastStatus; reverted?: LastOrder['reverted']; additions?: Addition[] },
 ): LastOrder {
-  const sentAt = cutOffAt;
-  const ackAt = shape.status === 'acknowledged' ? minutes(sentAt, 3) : undefined;
+  const sentAt = bflSendAt(cutOffAt);
+  const status: LastStatus = now.getTime() < sentAt.getTime() ? 'closed' : shape.status;
+  const ackAt = status === 'acknowledged' ? minutes(sentAt, 3) : undefined;
   const timeline: LastOrder['timeline'] = [
     { at: minutes(cutOffAt, -8 * 60), what: 'Edify worked out the order' },
-    { at: sentAt, what: `Sent to BFL at cut-off: ${shape.went}` },
+    { at: cutOffAt, what: `Closed for shops: ${shape.went}` },
   ];
   for (const r of shape.reverted ?? []) {
-    timeline.push({ at: sentAt, what: `${r.name} went at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by cut-off`, tone: 'warn' });
+    timeline.push({ at: cutOffAt, what: `${r.name} goes at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by the shop cut-off`, tone: 'warn' });
   }
+  timeline.push({ at: sentAt, what: 'Sent to BFL' });
   if (ackAt) timeline.push({ at: ackAt, what: 'BFL acknowledged it', tone: 'good' });
-  if (shape.status === 'failed') {
+  if (status === 'failed') {
     timeline.push({ at: minutes(sentAt, 1), what: "BFL didn't confirm. Edify is retrying", tone: 'bad' });
     timeline.push({ at: minutes(sentAt, 15), what: 'Still not through after 3 tries. Supply chain told', tone: 'bad' });
   }
@@ -125,9 +139,9 @@ function lastOrder(
     timeline.push({ at: a.at, what: `Frozen addition from ${a.by}: ${a.lines.join(', ')}`, tone: a.status === 'acknowledged' ? 'good' : undefined });
   }
   return {
-    cutOffAt, deliveryDate, po: `PRT-${String(shape.po).padStart(6, '0')}`, sentAt, went: shape.went, status: shape.status, ackAt,
-    tries: shape.status === 'failed' ? 3 : undefined,
-    toldAt: shape.status === 'failed' ? minutes(sentAt, 15) : undefined,
+    cutOffAt, deliveryDate, po: `PRT-${String(shape.po).padStart(6, '0')}`, sentAt, went: shape.went, status, ackAt,
+    tries: status === 'failed' ? 3 : undefined,
+    toldAt: status === 'failed' ? minutes(sentAt, 15) : undefined,
     reverted: shape.reverted ?? [], additions: shape.additions ?? [], lines: shape.lines, total: shape.total,
     timeline: timeline.filter((t) => t.at.getTime() <= now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime()),
   };
@@ -333,7 +347,7 @@ export function attentionFor(shop: ShopOrders, now: Date): Attention[] {
   if (next.status === 'held') out.push({ text: `${next.held.length} ${next.held.length === 1 ? 'line waits' : 'lines wait'} for ${next.approver.name}'s approval`, tone: 'warn' });
   if (next.essentialsZero.length) out.push({ text: `${next.essentialsZero.join(', ')} at zero`, tone: 'warn' });
   if (next.inputsChanged) out.push({ text: 'Stock moved since Edify worked it out', tone: 'warn' });
-  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} went at Edify's figure at cut-off`, tone: 'neutral' });
+  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} ${last.status !== 'closed' ? 'went' : last.reverted.length === 1 ? 'goes' : 'go'} at Edify's figure at the shop cut-off`, tone: 'neutral' });
   return out;
 }
 
@@ -349,6 +363,7 @@ export function nextStatusLabel(next: NextOrder): { text: string; tone: Attentio
 
 export function lastStatusLabel(last: LastOrder): { text: string; tone: Attention['tone'] } {
   switch (last.status) {
+    case 'closed': return { text: `Closed for shops, goes to BFL at ${formatTime(last.sentAt)}`, tone: 'neutral' };
     case 'acknowledged': return { text: 'Acknowledged by BFL', tone: 'good' };
     case 'waiting': return { text: 'Waiting for BFL', tone: 'warn' };
     case 'failed': return { text: 'Not through, retrying', tone: 'bad' };

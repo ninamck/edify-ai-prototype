@@ -19,6 +19,7 @@ function needsYou(last: LastOrder) {
 }
 
 function statusText(last: LastOrder) {
+  if (last.status === 'closed') return 'The Support Centre checks it before it goes to BFL';
   if (last.status === 'acknowledged') return `BFL acknowledged it${last.ackAt ? ` at ${formatTime(last.ackAt)}` : ''}`;
   if (last.status === 'failed') return 'Not through yet. Edify is retrying';
   return 'Waiting for BFL';
@@ -32,7 +33,7 @@ function Detail({ last }: { last: LastOrder }) {
       </p>
       {last.reverted.map((r) => (
         <p key={r.name} className={s.lastSentMeta}>
-          {`${r.name} went at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by cut-off.`}
+          {`${r.name} ${last.status === 'closed' ? 'goes' : 'went'} at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by cut-off.`}
         </p>
       ))}
       {last.additions.length > 0 && (
@@ -64,7 +65,7 @@ export function LastSentPanel({ siteId, today, now }: { siteId: string; today: s
       <h3 className={s.aboutTitle}>
         <Send size={13} aria-hidden /> {`${formatShortDate(last.deliveryDate)}'s order`}
       </h3>
-      <p className={s.lastSentMeta}>{`Went at ${formatCutOffLabel(last.cutOffAt, now)} · ${statusText(last)}`}</p>
+      <p className={s.lastSentMeta}>{`Closed ${formatCutOffLabel(last.cutOffAt, now)} · ${statusText(last)}`}</p>
       <Detail last={last} />
     </div>
   );
@@ -78,9 +79,9 @@ export default function LastSent({ siteId, today, now }: { siteId: string; today
     <section className={s.lastSent} aria-labelledby="last-sent">
       <div className={s.lastSentHead}>
         <h2 id="last-sent" className={s.lastSentTitle}>
-          <Send size={15} aria-hidden /> {formatShortDate(last.deliveryDate)}&apos;s order went at {formatCutOffLabel(last.cutOffAt, now)}
+          <Send size={15} aria-hidden /> {formatShortDate(last.deliveryDate)}&apos;s order closed {formatCutOffLabel(last.cutOffAt, now)}
         </h2>
-        <Badge tone={last.status === 'acknowledged' ? 'ok' : last.status === 'failed' ? 'bad' : 'warn'}>{statusText(last)}</Badge>
+        <Badge tone={last.status === 'acknowledged' ? 'ok' : last.status === 'failed' ? 'bad' : last.status === 'closed' ? 'muted' : 'warn'}>{statusText(last)}</Badge>
       </div>
       <Detail last={last} />
     </section>

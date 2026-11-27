@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  attentionFor, cutOffs, lastStatusLabel, nextStatusLabel, useDeskActions, useShopOrders,
+  attentionFor, bflSendAt, cutOffs, lastStatusLabel, nextStatusLabel, useDeskActions, useShopOrders,
   type LastOrder, type NextOrder, type ShopOrders,
 } from '@/components/Pret/orderDesk';
 import { stampNow, useDemoNow as useNow } from '@/components/Pret/orderingDemo';
@@ -30,7 +30,7 @@ function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
       <div>
         <h3 id={`next-${shop.siteId}`} style={ui.h2}>Next order: arrives {formatShortDate(next.deliveryDate)}</h3>
         <p style={{ ...ui.muted, marginTop: 4 }}>
-          Goes to BFL at {formatCutOffLabel(next.cutOffAt, now)}{left ? `, in ${left}` : ''} · {next.lines} lines · {formatMoney(next.total)}
+          {`Shops close ${formatCutOffLabel(next.cutOffAt, now)}${left ? `, in ${left}` : ''} · goes to BFL at ${formatTime(bflSendAt(next.cutOffAt))}`} · {next.lines} lines · {formatMoney(next.total)}
         </p>
       </div>
       <div><span style={ui.pill(status.tone)}>{status.text}</span></div>
@@ -118,11 +118,16 @@ function LastCard({ shop, now }: { shop: ShopOrders; now: Date }) {
       <div>
         <h3 id={`last-${shop.siteId}`} style={ui.h2}>Last order: arrives {formatShortDate(last.deliveryDate)}</h3>
         <p style={{ ...ui.muted, marginTop: 4 }}>
-          {last.po} · went at {formatCutOffLabel(last.cutOffAt, now)} · {last.lines} lines · {formatMoney(last.total)}
+          {`${last.po} · shops closed ${formatCutOffLabel(last.cutOffAt, now)} · ${last.status === 'closed' ? 'goes' : 'went'} to BFL at ${formatTime(last.sentAt)}`} · {last.lines} lines · {formatMoney(last.total)}
         </p>
       </div>
       <div><span style={ui.pill(status.tone)}>{status.text}</span></div>
-      <p style={{ margin: 0, fontSize: 13 }}>What went: {last.went}.</p>
+      <p style={{ margin: 0, fontSize: 13 }}>{last.status === 'closed' ? 'What goes' : 'What went'}: {last.went}.</p>
+      {last.status === 'closed' && (
+        <p style={{ margin: 0, fontSize: 13 }}>
+          {`The shop can't change it now. This is your window to check it before ${formatTime(last.sentAt)}. Changing it from here isn't built yet, and who can change what is still to confirm with Natalia.`}
+        </p>
+      )}
 
       <ol style={{ ...ui.list, gap: 8 }} aria-label="What happened">
         {last.timeline.map((t, i) => (
@@ -173,6 +178,7 @@ function Pill({ label }: { label: { text: string; tone: string } }) {
 }
 
 function lastMeta(last: LastOrder): string {
+  if (last.status === 'closed') return `${last.po} · goes to BFL at ${formatTime(last.sentAt)}`;
   if (last.status === 'acknowledged' && last.ackAt) return `${last.po} · acknowledged ${formatTime(last.ackAt)}`;
   if (last.status === 'failed') return `${last.po} · ${last.tries} tries, supply chain told`;
   return last.po;
@@ -194,14 +200,19 @@ function Tracker({ now }: { now: Date }) {
   const shown = filter === 'attention' && needing.length > 0 ? needing : rows;
   const selected = shops.find((s) => s.siteId === open);
   const left = closesIn(next.cutOffAt, now);
+  const sendAt = bflSendAt(last.cutOffAt);
+  const inWindow = now.getTime() < sendAt.getTime();
+  const sendIn = closesIn(sendAt, now);
 
   return (
     <div style={ui.page}>
       <header>
         <h1 style={ui.h1}>Orders</h1>
         <p style={ui.lede}>
-          Every shop&apos;s BFL order. The next lot goes at {formatCutOffLabel(next.cutOffAt, now)}{left ? `, in ${left}` : ''}, for{' '}
-          {formatShortDate(next.date)}. At cut-off Edify sends the manager&apos;s draft if there is one, otherwise its latest suggestion
+          {inWindow
+            ? `Shops closed at ${formatTime(last.cutOffAt)}. Edify sends every order to BFL at ${formatTime(sendAt)}${sendIn ? `, in ${sendIn}` : ''}, so this is the window to check them. `
+            : `Every shop's BFL order. Shops close ${formatCutOffLabel(next.cutOffAt, now)}${left ? `, in ${left}` : ''}, for ${formatShortDate(next.date)}, and Edify sends to BFL at ${formatTime(bflSendAt(next.cutOffAt))}. `}
+          At the shop cut-off Edify takes the manager&apos;s draft if there is one, otherwise its latest suggestion
           (<Link href="/support-centre/rules" style={{ color: 'inherit' }}>the rule</Link>). {needing.length} of {shops.length} shops need someone.
         </p>
       </header>
@@ -228,9 +239,9 @@ function Tracker({ now }: { now: Date }) {
           <thead>
             <tr>
               <th scope="col" style={ui.th}>Shop</th>
-              <th scope="col" style={ui.th}>Next order, goes {formatCutOffLabel(next.cutOffAt, now)}</th>
+              <th scope="col" style={ui.th}>Next order, closes {formatCutOffLabel(next.cutOffAt, now)}</th>
               <th scope="col" style={ui.th}>Changed from Edify</th>
-              <th scope="col" style={ui.th}>Last order, went {formatCutOffLabel(last.cutOffAt, now)}</th>
+              <th scope="col" style={ui.th}>Last order, closed {formatCutOffLabel(last.cutOffAt, now)}</th>
               <th scope="col" style={ui.th}>Needs</th>
               <th scope="col" style={ui.th}><span className="sr-only">Actions</span></th>
             </tr>

@@ -191,9 +191,11 @@ As All sites, open **Support Centre**, then **Orders** (`/support-centre/orders`
 1. One row per shop, the ones that need someone first: Islington hasn't started and its last order failed after three tries, Heathrow is waiting for Marta, King's Cross has two people in it (ORD-020, SC-001).
 2. Open Heathrow: the held lines, what happens at cut-off and **Nudge Marta**. As Marta, the day plan now leads with **Approve Luis's order**, marked Now, and her Review approvals card says Leah asked. Open Islington: BFL's timeline and **Send to BFL again** (ORD-018). Open the Hub: the frozen addition made after cut-off because the Spokes' forecast went up.
 3. Approve as Marta (workflow 2.6) and come back: Heathrow no longer needs anyone.
+4. Set the demo clock to **Support Centre check, 15:00**. Shops closed at 14:00 and Edify sends to BFL at 16:00, so every last order reads "Closed for shops, goes to BFL at 16:00". This is Leah's window to check them (SUG-016). Shops see "The Support Centre checks it before it goes to BFL", never the 16:00. Both times are placeholders: Pret's requirements say 2pm against BFL's 4-5pm, Ed told Gio 3pm and 4pm.
 
 Decisions on the walk:
 
+- What can the Support Centre change in the window: quantities, whole lines, or only hold the order? Nothing is built yet. Confirm with Natalia.
 - Does Support Centre need to cancel or move a sent order (ORD-019)? That depends on BFL's interface.
 - Allocations and short supply (ORD-011, ORD-023) aren't shown yet. Do they belong in this view?
 

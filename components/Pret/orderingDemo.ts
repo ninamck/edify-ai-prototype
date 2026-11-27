@@ -8,7 +8,7 @@ import { readPretState, usePretState } from './pretStore';
  * to the last one. Not part of the product. Cleared by "Reset walkthrough".
  */
 
-export type DemoClock = 'real' | 'morning' | 'near' | 'after';
+export type DemoClock = 'real' | 'morning' | 'near' | 'window' | 'after';
 export type DemoLastOrder = 'acknowledged' | 'waiting' | 'failed' | 'reverted';
 
 export type OrderingDemo = {
@@ -30,6 +30,7 @@ export const DEMO_CLOCKS: { id: DemoClock; label: string; at?: [number, number] 
   { id: 'real', label: 'Real time' },
   { id: 'morning', label: 'Morning, 09:30', at: [9, 30] },
   { id: 'near', label: 'Cut-off close, 13:45', at: [13, 45] },
+  { id: 'window', label: 'Support Centre check, 15:00', at: [15, 0] },
   { id: 'after', label: 'After cut-off, 18:00', at: [18, 0] },
 ];
 

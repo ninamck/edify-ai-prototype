@@ -27,9 +27,9 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
               <li className={s.timelineItem}>
                 <span className={cx(s.dot, s.dotOk)} aria-hidden />
                 <div>
-                  <div className={s.timelineTitle}>Sent to suppliers</div>
+                  <div className={s.timelineTitle}>Sent</div>
                   <div className={s.timelineMeta}>
-                    Just now · {summary.sent.length} purchase {plural(summary.sent.length, 'order', 'orders')} to {summary.sent.join(', ')}
+                    {`Just now · ${summary.sent.length} purchase ${plural(summary.sent.length, 'order', 'orders')} to ${summary.sent.join(', ')}. The Support Centre checks every shop's order after cut-off, then Edify sends it to BFL.`}
                   </div>
                   <div className={s.timelineMeta}>{summary.sent.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>

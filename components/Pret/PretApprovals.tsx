@@ -27,7 +27,7 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
           </p>
         </div>
         <span style={ui.pill(urgent ? 'bad' : 'warn')}>
-          Goes to BFL {formatCutOffLabel(next.cutOffAt, now)}{left ? `, in ${left}` : ''}
+          Closes {formatCutOffLabel(next.cutOffAt, now)}{left ? `, in ${left}` : ''}
         </span>
       </div>
 
@@ -114,7 +114,7 @@ function Approvals({ now }: { now: Date }) {
           <p style={{ margin: 0, fontSize: 13 }}>
             {estate
               ? 'Nothing is waiting for approval in any shop.'
-              : `Nothing is waiting for you. Orders show here when someone in your team sends a line over 3 times Edify's figure. Your own orders go straight to BFL.`}
+              : `Nothing is waiting for you. Orders show here when someone in your team sends a line over 3 times Edify's figure. Your own orders never wait for approval.`}
           </p>
         </section>
       ) : held.map((shop) => (
