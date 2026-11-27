@@ -31,6 +31,12 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
         </span>
       </div>
 
+      {canApprove && nudged && (
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+          {`${nudged.by.split(' ')[0]} at the Support Centre asked you to look at this at ${formatTime(new Date(nudged.at))}.`}
+        </p>
+      )}
+
       <table style={ui.table}>
         <thead>
           <tr>
@@ -55,7 +61,7 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
       </table>
 
       <p style={{ margin: 0, fontSize: 13 }}>
-        {`If nobody approves by ${formatCutOffLabel(next.cutOffAt, now)}, ${plural(next.held.length, 'this line goes', 'these lines go')} at Edify's figure and the rest of the order goes as it is. ${first} is told either way.`}
+        {`If nobody approves by ${formatCutOffLabel(next.cutOffAt, now)}, ${plural(next.held.length, 'this line goes', 'these lines go')} at Edify's figure and the rest of the order goes as it is. ${canApprove ? next.heldBy?.split(' ')[0] ?? 'Your team' : first} is told either way.`}
       </p>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

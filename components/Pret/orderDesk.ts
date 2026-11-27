@@ -7,7 +7,7 @@ import { addDays, isoDate } from '@/app/assisted-ordering/basket/format';
 import { usePlacedOrders, type BasketDraft, type PlacedOrder } from './basketStore';
 import { personFor, TEAM_MEMBER, type PretPerson } from './people';
 import { readPretState, usePretState } from './pretStore';
-import { useOrderingDemo, type DemoLastOrder } from './orderingDemo';
+import { useDemoNow, useOrderingDemo, type DemoLastOrder } from './orderingDemo';
 
 /** Pret's rule: a line over 3 times Edify's figure needs the shop manager's approval, unless they placed it. */
 export const APPROVAL_MULTIPLE = 3;
@@ -303,6 +303,23 @@ export function useShopOrders(now: Date): ShopOrders[] {
     const shops = baseShopOrders(now).map((shop) => withDemoLast(shop, demo.lastOrder[shop.siteId], now));
     return withLive(shops, now, placed, actions, last.cutOffAt);
   }, [now, placed, actions, demo.lastOrder]);
+}
+
+/** An order held for this person's approval, and who at the Support Centre nudged them about it. */
+export type ApprovalAsk = { heldBy: string; lines: number; nudgedBy?: string };
+
+const BEFORE_MOUNT = new Date(0);
+
+export function useApprovalAsk(siteId: string, approverName: string): ApprovalAsk | null {
+  const now = useDemoNow();
+  const shops = useShopOrders(now ?? BEFORE_MOUNT);
+  const [actions] = useDeskActions();
+  const next = now ? shops.find((s) => s.siteId === siteId)?.next : undefined;
+  const held = next?.status === 'held' && next.approver.name === approverName;
+  const heldBy = held ? next.heldBy ?? 'Someone in your team' : '';
+  const lines = held ? next.held.length : 0;
+  const nudgedBy = held ? (actions[siteId] ?? []).find((a) => a.kind === 'nudge')?.by : undefined;
+  return useMemo(() => (held ? { heldBy, lines, nudgedBy } : null), [held, heldBy, lines, nudgedBy]);
 }
 
 export type Attention = { text: string; tone: 'bad' | 'warn' | 'neutral' | 'good' };

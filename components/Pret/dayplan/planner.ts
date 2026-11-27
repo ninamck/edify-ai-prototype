@@ -1,4 +1,5 @@
 import { arrivedBy, deliveriesAt, statusAt, todayForecast, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
+import type { ApprovalAsk } from '@/components/Pret/orderDesk';
 import type { TodoItem } from '@/components/Pret/tasks/todo';
 import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/components/Pret/tasks/teams';
 
@@ -218,7 +219,7 @@ function deliveryItems(siteId: string, now: number): PlanItem[] {
 
 // ── The plan ────────────────────────────────────────────────────────
 
-export function planDay({ siteId, todo, demo, me, today }: { siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date }): Plan {
+export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date; approval?: ApprovalAsk | null }): Plan {
   const now = demo.clock;
   const shop = shopOf(siteId);
   const open = shop ? toMin(shop.open) : 6 * 60;
@@ -263,6 +264,19 @@ export function planDay({ siteId, todo, demo, me, today }: { siteId: string; tod
     cta: orderDone ? undefined : 'Check the order',
     marks: [],
   };
+  if (approval && !orderDone) {
+    const asker = approval.heldBy.split(' ')[0];
+    const lines = approval.lines === 1 ? '1 line is' : `${approval.lines} lines are`;
+    order.title = `Approve ${asker}'s order`;
+    order.detail = `${lines} over 3 times Edify's figure. If you don't approve by ${hm(CUTOFF)}, they go at Edify's figure and the rest goes as it is.`;
+    order.href = '/approvals';
+    order.cta = 'Review';
+    if (approval.nudgedBy) {
+      order.detail = `${approval.nudgedBy.split(' ')[0]} at the Support Centre asked you to look at it. ${order.detail}`;
+      order.from = firstName(approval.nudgedBy);
+      order.urgent = true;
+    }
+  }
   items.push(order);
 
   const open_ = (i: PlanItem) => i.state !== 'done';

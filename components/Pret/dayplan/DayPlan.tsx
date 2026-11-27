@@ -6,6 +6,7 @@ import { Check } from 'lucide-react';
 import { findTemplateById } from '@/app/checklists/templatesStore';
 import { BriefingFrame, Masthead, Part, SignOff, Stats, TextLink, useNarrow, type Stat } from '@/components/Pret/briefing/BriefingKit';
 import { gbp, signedPct } from '@/components/Pret/briefing/briefingData';
+import { useApprovalAsk } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
 import { readPretState, usePretState } from '@/components/Pret/pretStore';
 import { greeting, useStarting } from '@/components/Pret/tasks/TaskBriefing';
@@ -56,7 +57,8 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const [demo, setDemo] = usePretState<DemoState>(`day-plan-${siteId}`, seed(siteId));
   const [sent] = useSentTasks();
 
-  const plan = useMemo(() => planDay({ siteId, todo, demo, me, today }), [siteId, todo, demo, me, today]);
+  const approval = useApprovalAsk(siteId, person.name);
+  const plan = useMemo(() => planDay({ siteId, todo, demo, me, today, approval }), [siteId, todo, demo, me, today, approval]);
   const start = me?.shift ? toMin(me.shift) : plan.open;
   const morning = useMemo(() => planDay({ siteId, todo, demo: { clock: start, events: [], undone: [], ticked: {} }, me, today }), [siteId, todo, start, me, today]);
 

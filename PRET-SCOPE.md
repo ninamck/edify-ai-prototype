@@ -189,7 +189,7 @@ Notes:
 As All sites, open **Support Centre**, then **Orders** (`/support-centre/orders`).
 
 1. One row per shop, the ones that need someone first: Islington hasn't started and its last order failed after three tries, Heathrow is waiting for Marta, King's Cross has two people in it (ORD-020, SC-001).
-2. Open Heathrow: the held lines, what happens at cut-off and **Nudge Marta**. Open Islington: BFL's timeline and **Send to BFL again** (ORD-018). Open the Hub: the frozen addition made after cut-off because the Spokes' forecast went up.
+2. Open Heathrow: the held lines, what happens at cut-off and **Nudge Marta**. As Marta, the day plan now leads with **Approve Luis's order**, marked Now, and her Review approvals card says Leah asked. Open Islington: BFL's timeline and **Send to BFL again** (ORD-018). Open the Hub: the frozen addition made after cut-off because the Spokes' forecast went up.
 3. Approve as Marta (workflow 2.6) and come back: Heathrow no longer needs anyone.
 
 Decisions on the walk:
