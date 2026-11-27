@@ -1,5 +1,4 @@
-import { arrivedBy, deliveriesAt, statusAt, todayForecast, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
-import type { ApprovalAsk } from '@/components/Pret/orderDesk';
+import { arrivedBy, deliveriesAt, statusAt, todayForecast, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';import type { ApprovalAsk } from '@/components/Pret/orderDesk';
 import type { TodoItem } from '@/components/Pret/tasks/todo';
 import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/components/Pret/tasks/teams';
 
@@ -63,7 +62,21 @@ export function forecastSoFar(siteId: string, minute: number): number {
 
 // ── Types ───────────────────────────────────────────────────────────
 
-export type DemoEvent = { id: string; kind: 'ahead' | 'behind' | 'recall'; at: number; recordId?: string; taskId?: string };
+export type Reading = { name: string; temp: number };
+
+export type DemoEvent = {
+  id: string;
+  kind: 'ahead' | 'behind' | 'recall' | 'fridge';
+  at: number;
+  recordId?: string;
+  taskId?: string;
+  /** Fridge temperatures logged from Ask Edify, and when an over-limit fridge gets rechecked. */
+  readings?: Reading[];
+  recheckAt?: number;
+};
+
+/** Pret's limit on the fridge temperatures checklist. */
+export const FRIDGE_LIMIT = 5;
 
 export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number> };
 
@@ -169,7 +182,9 @@ function fromTodo(t: TodoItem, now: number, today: Date, siteId: string): PlanIt
     at = days * DAY + t.due.getHours() * 60 + t.due.getMinutes();
     if (days !== 0) dayLabel = shortDay(t.due);
   }
-  const done = t.status === 'done';
+  // Records are completed by the real clock; on the demo clock they may not have happened yet.
+  const doneLater = !!t.doneAt && !dayLabel && toMin(clock(t.doneAt)) > now;
+  const done = t.status === 'done' && !doneLater;
   const who = t.forName
     ? namesIn(t.forName).map(firstName)
     : t.forRole
@@ -389,6 +404,38 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
       }
     }
 
+    if (ev.kind === 'fridge' && ev.readings) {
+      begin(ev.id, t, 'You logged fridge temperatures');
+      const check = items.filter(i => i.kind === 'task' && i.state !== 'done' && /fridge temp/i.test(i.title) && i.at < DAY).sort(byAt)[0];
+      if (check) {
+        check.state = 'done';
+        check.doneText = `${hm(t)}, by voice`;
+      }
+      const over = ev.readings.filter(r => r.temp > FRIDGE_LIMIT);
+      if (over.length && ev.recheckAt !== undefined) {
+        const id = `${ev.id}:recheck`;
+        const names = over.map(r => lower(r.name)).join(' and ');
+        if (change(id, `Added a recheck of ${names} at ${hm(ev.recheckAt)}: ${over.map(r => `${r.temp}°C`).join(', ')} is over the ${FRIDGE_LIMIT}°C limit`)) {
+          items.push({
+            id,
+            kind: 'added',
+            title: `Recheck ${names}`,
+            detail: `${over.length === 1 ? 'It' : 'They'} read ${over.map(r => `${r.temp}°C`).join(' and ')} at ${hm(t)}, over the ${FRIDGE_LIMIT}°C limit. If it's still over, Edify tells Leah.`,
+            from: 'Edify',
+            at: ev.recheckAt,
+            due: ev.recheckAt,
+            fixed: true,
+            who: myName ? [myName] : [],
+            state: demo.ticked[id] !== undefined ? 'done' : now > ev.recheckAt ? 'late' : 'open',
+            doneText: demo.ticked[id] !== undefined ? hm(demo.ticked[id]) : undefined,
+            tickable: true,
+            cta: 'Done',
+            marks: [{ text: `Added by Edify because ${names} was too warm`, changeId: id }],
+          });
+        }
+      }
+    }
+
     if (ev.kind === 'recall') {
       begin(ev.id, t, 'Leah sent a recall');
       const record = todo.find(x => x.id === ev.recordId);
@@ -452,4 +499,39 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
 
   items.sort((a, b) => a.at - b.at || Number(!!b.urgent) - Number(!!a.urgent));
   return { items, log: log.filter(g => g.changes.length || g.id !== 'plan'), pace, rushes, shift, open, close };
+}
+
+// ── Reading the plan ────────────────────────────────────────────────
+
+export function groupsOf(plan: Plan, now: number) {
+  const end = plan.shift?.[1] ?? plan.close;
+  const open = plan.items.filter(i => i.state !== 'done' && i.at < DAY);
+  const isNow = (i: PlanItem) => i.state === 'late' || i.urgent || i.at <= now + 30;
+  const nowItems = open.filter(isNow).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || Number(b.state === 'late') - Number(a.state === 'late') || a.at - b.at);
+  const rest = open.filter(i => !isNow(i));
+  return {
+    now: nowItems,
+    next: rest.filter(i => i.at <= now + 180 && i.at < end),
+    later: rest.filter(i => i.at > now + 180 && i.at < end),
+    after: rest.filter(i => i.at >= end),
+    week: plan.items.filter(i => i.state !== 'done' && i.at >= DAY),
+    done: plan.items.filter(i => i.state === 'done' && i.at < DAY),
+  };
+}
+
+/** Today's forecast takings by hour, shaped by the shop's rushes. */
+export function hourlyForecast(siteId: string, plan: Plan): { hour: number; value: number }[] {
+  const total = todayForecast(siteId).total;
+  const hours: number[] = [];
+  for (let h = Math.floor(plan.open / 60); h < Math.ceil(plan.close / 60); h++) hours.push(h);
+  const weight = (h: number) => {
+    const mid = h * 60 + 30;
+    const r = plan.rushes.find(x => mid >= x.from && mid < x.to);
+    if (!r) return h >= 15 ? 0.8 : 1;
+    const peak = /lunch/i.test(r.label) ? 2.6 : 1.7;
+    const centre = (r.from + r.to) / 2;
+    return peak * (1 - 0.3 * Math.abs(mid - centre) / ((r.to - r.from) / 2));
+  };
+  const sum = hours.reduce((s, h) => s + weight(h), 0) || 1;
+  return hours.map(h => ({ hour: h, value: (total * weight(h)) / sum }));
 }

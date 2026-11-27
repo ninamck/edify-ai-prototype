@@ -2,25 +2,23 @@
 
 import Link from 'next/link';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
 import { findTemplateById } from '@/app/checklists/templatesStore';
-import { BriefingFrame, Masthead, Part, SignOff, Stats, TextLink, useNarrow, type Stat } from '@/components/Pret/briefing/BriefingKit';
-import { gbp, signedPct } from '@/components/Pret/briefing/briefingData';
+import { BriefingFrame, Masthead, Part, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
 import { readPretState, usePretState } from '@/components/Pret/pretStore';
-import { greeting, useStarting } from '@/components/Pret/tasks/TaskBriefing';
+import { greeting } from '@/components/Pret/tasks/TaskBriefing';
 import { usePendingSync } from '@/components/Pret/tasks/TaskSteps';
 import { cancelTask, sendTask, useSentTasks, type SentTask } from '@/components/Pret/tasks/taskStore';
 import { firstName, memberNamed, senderFor, shopName, shopOf, teamAt } from '@/components/Pret/tasks/teams';
 import { useShopTodo } from '@/components/Pret/tasks/todo';
 import DayStrip from './DayStrip';
-import { CUTOFF, DAY, forecastSoFar, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem } from './planner';
+import ShopHome from './ShopHome';
+import { CUTOFF, DAY, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
 
 const ink = 'var(--color-text-primary)';
 const muted = 'var(--color-text-secondary)';
 const bad = 'var(--color-error)';
-const good = 'var(--color-success)';
 const changedInk = 'var(--color-review)';
 const hairline = '1px solid var(--color-border-subtle)';
 
@@ -29,13 +27,6 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 const count = (n: number, one: string, many = `${one}s`) => `${WORDS[n] ?? n} ${n === 1 ? one : many}`;
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
-
-function span(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = Math.round(mins % 60);
-  if (!h) return `${m} min`;
-  return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
-}
 
 const TIMES = ['06:00', '09:40', '11:30', '13:15', '15:30', '18:00', '20:30'];
 
@@ -102,10 +93,16 @@ export default function DayPlan({ siteId }: { siteId: string }) {
     setDemo(d => ({
       ...d,
       events: [
-        ...d.events.filter(e => e.kind === 'recall'),
+        ...d.events.filter(e => e.kind === 'recall' || e.kind === 'fridge'),
         ...(live ? [] : [{ id: `ev-${kind}-${d.clock}`, kind, at: d.clock }]),
       ],
     }));
+  };
+
+  const logFridge = (readings: Reading[], recheckAt: number) => {
+    const id = `ev-fridge-${demo.clock}`;
+    setDemo(d => ({ ...d, events: [...d.events.filter(e => e.id !== id), { id, kind: 'fridge', at: d.clock, readings, recheckAt }] }));
+    return id;
   };
 
   const reset = () => {
@@ -124,8 +121,19 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       other={{ href: '/support-centre/briefing', label: "See the Support Centre's briefing" }}
       controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} onReset={reset} />}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}
+      screen
     >
-      <PlanSheet plan={plan} siteId={siteId} now={demo.clock} today={today} name={person.name} onUndo={toggleUndo} onTick={tick} />
+      <ShopHome
+        plan={plan}
+        siteId={siteId}
+        now={demo.clock}
+        today={today}
+        name={person.name}
+        onUndo={toggleUndo}
+        onTick={tick}
+        onLogFridge={logFridge}
+        onRemoveEvent={id => setDemo(d => ({ ...d, events: d.events.filter(e => e.id !== id) }))}
+      />
     </BriefingFrame>
   );
 }
@@ -174,22 +182,6 @@ function DemoBar({ demo, siteId, onClock, onEvent, onReset }: { demo: DemoState;
 
 // ── Reading the plan ────────────────────────────────────────────────
 
-function groupsOf(plan: Plan, now: number) {
-  const end = plan.shift?.[1] ?? plan.close;
-  const open = plan.items.filter(i => i.state !== 'done' && i.at < DAY);
-  const isNow = (i: PlanItem) => i.state === 'late' || i.urgent || i.at <= now + 30;
-  const nowItems = open.filter(isNow).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || Number(b.state === 'late') - Number(a.state === 'late') || a.at - b.at);
-  const rest = open.filter(i => !isNow(i));
-  return {
-    now: nowItems,
-    next: rest.filter(i => i.at <= now + 180 && i.at < end),
-    later: rest.filter(i => i.at > now + 180 && i.at < end),
-    after: rest.filter(i => i.at >= end),
-    week: plan.items.filter(i => i.state !== 'done' && i.at >= DAY),
-    done: plan.items.filter(i => i.state === 'done' && i.at < DAY),
-  };
-}
-
 function words(plan: Plan, now: number, siteId: string, myName: string) {
   const g = groupsOf(plan, now);
   const open = [...g.now, ...g.next, ...g.later];
@@ -230,144 +222,6 @@ function words(plan: Plan, now: number, siteId: string, myName: string) {
   return { headline, lede: lede.slice(0, 4).join(' ') };
 }
 
-function statsFor(plan: Plan, now: number, siteId: string): Stat[] {
-  const out: Stat[] = [];
-  if (now >= plan.open) {
-    const sofar = forecastSoFar(siteId, now) * (1 + plan.pace / 100);
-    out.push({ label: 'Sales so far', value: gbp(sofar), delta: signedPct(plan.pace), tone: plan.pace <= -3 ? 'bad' : plan.pace >= 3 ? 'good' : undefined, note: 'on forecast' });
-  } else {
-    out.push({ label: 'Opens', value: hm(plan.open), note: `in ${span(plan.open - now)}` });
-  }
-  const rushNow = plan.rushes.find(r => now >= r.from && now < r.to);
-  const rushNext = plan.rushes.find(r => r.from > now);
-  if (rushNow) out.push({ label: rushNow.label, value: 'Now', note: `until ${hm(rushNow.to)}` });
-  else if (rushNext) out.push({ label: rushNext.label, value: hm(rushNext.from), note: `in ${span(rushNext.from - now)}` });
-  const order = plan.items.find(i => i.kind === 'order');
-  if (order?.state === 'done') out.push({ label: 'Order', value: 'Sent', note: order.doneText?.replace('Sent ', 'at ') });
-  else out.push({ label: 'Order closes', value: hm(CUTOFF), note: `in ${span(CUTOFF - now)}` });
-  return out;
-}
-
-// ── The sheet ───────────────────────────────────────────────────────
-
-function PlanSheet({ plan, siteId, now, today, name, onUndo, onTick }: { plan: Plan; siteId: string; now: number; today: Date; name: string; onUndo: (id: string) => void; onTick: (id: string) => void }) {
-  const [showDone, setShowDone] = useState(false);
-  const myName = firstName(name);
-  const g = groupsOf(plan, now);
-  const { headline, lede } = words(plan, now, siteId, myName);
-  const at = new Date(today);
-  at.setHours(Math.floor(now / 60), now % 60, 0, 0);
-  const starting = useStarting([siteId], today).filter(l => l.tag === 'Today');
-  const lead = plan.shift ? teamAt(siteId).find(m => m.shift && toMin(m.shift) < plan.shift![1] && toMin(m.shift.slice(6)) > plan.shift![1] && firstName(m.name) !== myName) : undefined;
-  const rowProps = { me: myName, now, onUndo, onTick };
-
-  return (
-    <>
-      <Masthead dateline={`${greeting(at)}, ${myName} · ${shopName(siteId)} · ${longDate(today)} · ${hm(now)}`} headline={headline}>
-        {lede}
-      </Masthead>
-
-      <Stats items={statsFor(plan, now, siteId)} />
-
-      <div style={{ marginTop: 28 }}>
-        <DayStrip plan={plan} now={now} siteId={siteId} me={name} />
-      </div>
-
-      <Group title="Now" items={g.now} empty="Nothing needs you right now." strong {...rowProps} />
-      <Group title="Next" meta={`Until ${hm(now + 180)}`} items={g.next} {...rowProps} />
-      <Group title="Later on your shift" meta={plan.shift ? `Until ${hm(plan.shift[1])}` : undefined} items={g.later} {...rowProps} />
-      <Group
-        title={plan.shift && now >= plan.shift[1] ? 'The rest of the day' : 'After you'}
-        meta={lead && now < plan.shift![1] ? `${firstName(lead.name)} takes over at ${hm(plan.shift![1])}` : undefined}
-        items={g.after}
-        {...rowProps}
-        quietWho={lead ? firstName(lead.name) : undefined}
-      />
-      <Group title="Later this week" items={g.week} {...rowProps} />
-
-      {starting.length > 0 && (
-        <Part title="Starting today">
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {starting.map((l, i) => (
-              <li key={i} style={{ padding: '6px 0', fontSize: 14 }}>
-                <Link href={l.href} style={{ color: ink, textDecoration: 'none' }}>{l.text}</Link>
-              </li>
-            ))}
-          </ul>
-        </Part>
-      )}
-
-      {plan.log.length > 0 && (
-        <Part title="What Edify changed" meta={`${count(plan.log.reduce((n, l) => n + l.changes.filter(c => !c.undone).length, 0), 'change')} today`}>
-          <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {[...plan.log].reverse().map((l, i) => (
-              <li key={l.id} style={{ display: 'grid', gridTemplateColumns: '58px 1fr', gap: 4, padding: '12px 0', borderTop: i ? hairline : 'none' }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: muted, fontVariantNumeric: 'tabular-nums' }}>{hm(l.at)}</span>
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600 }}>{l.trigger}</p>
-                  <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none' }}>
-                    {l.changes.map(c => (
-                      <li key={c.id} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '3px 0', fontSize: 14, lineHeight: 1.5 }}>
-                        <span style={{ flex: 1, minWidth: 0, color: c.undone ? muted : ink, textDecoration: c.undone ? 'line-through' : 'none' }}>{c.text}</span>
-                        <UndoButton undone={c.undone} onClick={() => onUndo(c.id)} label={c.text} />
-                      </li>
-                    ))}
-                    {!l.changes.length && <li style={{ fontSize: 14, color: muted, padding: '3px 0' }}>Nothing on your plan needed to change.</li>}
-                  </ul>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Part>
-      )}
-
-      {g.done.length > 0 && (
-        <Part title="Done" meta={<button type="button" aria-expanded={showDone} onClick={() => setShowDone(s => !s)} style={linkBtn}>{showDone ? 'Hide' : `Show all ${g.done.length}`}</button>}>
-          {showDone ? (
-            <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-              {g.done.map(i => <DoneRow key={i.id} item={i} />)}
-            </ol>
-          ) : (
-            <p style={{ margin: 0, fontSize: 14, color: muted }}>{count(g.done.length, 'thing')} done today, the last {lower(g.done[g.done.length - 1].title)}.</p>
-          )}
-        </Part>
-      )}
-
-      <SignOff>
-        Edify plans your day before the shop opens and changes it when the day does. Every change is listed above with the reason.{' '}
-        <Link href="/checklists/history" style={{ color: 'var(--color-link)', fontWeight: 600, textDecoration: 'none' }}>See past checklists</Link>
-      </SignOff>
-    </>
-  );
-}
-
-const linkBtn: CSSProperties = { border: 'none', background: 'none', padding: '4px 0', fontSize: 13, fontWeight: 600, color: 'var(--color-link)', cursor: 'pointer', fontFamily: 'var(--font-primary)' };
-
-function UndoButton({ undone, onClick, label }: { undone: boolean; onClick: () => void; label: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-label={`${undone ? 'Redo' : 'Undo'}: ${label}`} style={{ ...linkBtn, padding: '2px 0', flexShrink: 0 }}>
-      {undone ? 'Redo' : 'Undo'}
-    </button>
-  );
-}
-
-type RowProps = { me: string; now: number; onUndo: (id: string) => void; onTick: (id: string) => void; quietWho?: string };
-
-function Group({ title, meta, items, empty, strong, ...row }: { title: string; meta?: string; items: PlanItem[]; empty?: string; strong?: boolean } & RowProps) {
-  if (!items.length && !empty) return null;
-  return (
-    <Part title={title} meta={meta}>
-      {items.length ? (
-        <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {items.map((i, k) => <PlanRow key={i.id} item={i} first={k === 0} strong={strong} {...row} />)}
-        </ol>
-      ) : (
-        <p style={{ margin: 0, fontSize: 14, color: muted }}>{empty}</p>
-      )}
-    </Part>
-  );
-}
-
 const primaryBtn: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -383,73 +237,6 @@ const primaryBtn: CSSProperties = {
   textDecoration: 'none',
   cursor: 'pointer',
 };
-
-function whoLabel(who: string[], me: string): string | null {
-  if (!who.length) return null;
-  if (who.includes(me)) return who.length === 1 ? 'For you' : `For you and ${listOf(who.filter(w => w !== me))}`;
-  return `For ${listOf(who)}`;
-}
-
-function PlanRow({ item, first, strong, me, now, onUndo, onTick, quietWho }: { item: PlanItem; first: boolean; strong?: boolean } & RowProps) {
-  const narrow = useNarrow();
-  const late = item.state === 'late';
-  const marker = item.urgent ? 'Now' : item.dayLabel ?? hm(item.at);
-  const meta = [
-    item.from,
-    late && item.due !== undefined ? null : item.due !== undefined && item.due !== item.at && item.due < DAY ? `Due ${hm(item.due)}` : null,
-    item.progress,
-    item.who.length === 1 && item.who[0] === quietWho ? null : whoLabel(item.who, me),
-  ].filter(Boolean) as string[];
-  const lateText = !late || item.due === undefined
-    ? null
-    : item.due < 0
-      ? `Was due ${item.due >= -DAY ? 'yesterday' : item.dayLabel} at ${hm(item.due)}`
-      : `Was due ${hm(item.due)}, ${span(now - item.due)} ago`;
-
-  const action = item.tickable ? (
-    <button type="button" onClick={() => onTick(item.id)} style={primaryBtn}>Done</button>
-  ) : item.href && item.cta ? (
-    strong ? <Link href={item.href} style={primaryBtn}>{item.cta}</Link> : <TextLink href={item.href}>{item.cta}</TextLink>
-  ) : null;
-
-  return (
-    <li style={{ display: 'grid', gridTemplateColumns: narrow ? '46px 1fr' : '58px 1fr', gap: 4, padding: '14px 0', borderTop: first ? 'none' : hairline }}>
-      <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: late || item.urgent ? bad : muted, paddingTop: 1 }}>{marker}</span>
-      <div style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, fontSize: 15.5, fontWeight: 600, lineHeight: 1.4 }}>{item.title}</p>
-        {item.detail && <p style={{ margin: '3px 0 0', fontSize: 14, lineHeight: 1.55, color: ink }}>{item.detail}</p>}
-        {item.marks.map(m => (
-          <p key={m.changeId} style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.45, color: changedInk, display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <span>{m.text}</span>
-            <UndoButton undone={false} onClick={() => onUndo(m.changeId)} label={m.text} />
-          </p>
-        ))}
-        {(meta.length > 0 || lateText || action) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 8, flexWrap: 'wrap' }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: muted }}>
-              {lateText && <span style={{ color: bad, fontWeight: 600 }}>{lateText}{meta.length ? ' · ' : ''}</span>}
-              {meta.join(' · ')}
-            </span>
-            {action}
-          </div>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function DoneRow({ item }: { item: PlanItem }) {
-  const narrow = useNarrow();
-  return (
-    <li style={{ display: 'grid', gridTemplateColumns: narrow ? '46px 1fr auto' : '58px 1fr auto', gap: 4, alignItems: 'baseline', padding: '7px 0', fontSize: 14 }}>
-      <span style={{ fontWeight: 600, color: muted, fontVariantNumeric: 'tabular-nums' }}>{hm(item.at)}</span>
-      <span style={{ minWidth: 0, color: item.bad ? bad : muted }}>{item.title}</span>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingLeft: 12, fontSize: 12.5, fontWeight: 600, color: good, whiteSpace: 'nowrap' }}>
-        <Check size={13} aria-hidden /> {item.doneText ?? 'Done'}
-      </span>
-    </li>
-  );
-}
 
 // ── The email at the start of the shift ─────────────────────────────
 

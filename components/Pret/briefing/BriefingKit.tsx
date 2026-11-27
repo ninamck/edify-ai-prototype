@@ -47,6 +47,7 @@ export function BriefingFrame({
   controls,
   emailBody,
   phoneTime,
+  screen,
   children,
 }: {
   width: number;
@@ -57,6 +58,8 @@ export function BriefingFrame({
   /** What the email holds, when it isn't the same as the screen. */
   emailBody?: ReactNode;
   phoneTime?: string;
+  /** The children are a whole app screen with their own scrolling, not a sheet to read. */
+  screen?: boolean;
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
@@ -100,8 +103,12 @@ export function BriefingFrame({
       {controls && view !== 'email' && <div style={{ maxWidth: width, margin: '0 auto 20px' }}>{controls}</div>}
 
       <Narrow.Provider value={narrow}>
-        {view === 'app' && <Sheet width={width}>{children}</Sheet>}
-        {view === 'phone' && <Phone time={phoneTime ?? email.time}><Sheet width={390} bare>{children}</Sheet></Phone>}
+        {view === 'app' && (screen ? (
+          <div style={{ maxWidth: 440, margin: '0 auto', height: 'min(860px, calc(100dvh - 120px))', minHeight: 600, borderRadius: smallScreen ? 0 : 28, overflow: 'hidden', position: 'relative', boxShadow: smallScreen ? 'none' : '0 12px 40px rgba(0,28,53,0.12)' }}>
+            {children}
+          </div>
+        ) : <Sheet width={width}>{children}</Sheet>)}
+        {view === 'phone' && <Phone time={phoneTime ?? email.time} fill={screen}>{screen ? children : <Sheet width={390} bare>{children}</Sheet>}</Phone>}
         {view === 'email' && <EmailClient {...email}><Sheet width={600}>{emailBody ?? children}</Sheet></EmailClient>}
       </Narrow.Provider>
     </div>
@@ -127,7 +134,7 @@ function Sheet({ width, bare, children }: { width: number; bare?: boolean; child
   );
 }
 
-function Phone({ time, children }: { time: string; children: ReactNode }) {
+function Phone({ time, fill, children }: { time: string; fill?: boolean; children: ReactNode }) {
   return (
     <div style={{ width: 390, maxWidth: '100%', margin: '0 auto', border: '10px solid #14171A', borderRadius: 46, overflow: 'hidden', background: '#fff', boxShadow: '0 12px 40px rgba(0,28,53,0.16)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 24px 4px', fontSize: 13, fontWeight: 700 }}>
@@ -135,7 +142,7 @@ function Phone({ time, children }: { time: string; children: ReactNode }) {
         <span aria-hidden style={{ width: 90, height: 24, borderRadius: 20, background: '#14171A' }} />
         <span aria-hidden style={{ fontSize: 11 }}>5G</span>
       </div>
-      <div style={{ height: 720, overflowY: 'auto' }}>{children}</div>
+      <div style={{ height: 720, overflowY: fill ? 'hidden' : 'auto', position: 'relative' }}>{children}</div>
     </div>
   );
 }
