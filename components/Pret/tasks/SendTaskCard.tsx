@@ -534,7 +534,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
               setRepeat(every ? { every, time: repeat?.time.kind === 'relative' ? repeat.time : time } : undefined);
             }}
           />
-          {repeat && <p style={mutedStyle}>{everyLabel(repeat.every)}, {timeLabel(repeat.time)}. It goes on the Rules page under Schedules.</p>}
+          {repeat && <p style={mutedStyle}>{everyLabel(repeat.every)}, {timeLabel(repeat.time)}. It goes in the Playbook under Schedules.</p>}
           <div style={{ marginTop: 4 }}>
             <Toggle checked={needsManager} onChange={setNeedsManager} label="Needs a manager to do it" />
           </div>

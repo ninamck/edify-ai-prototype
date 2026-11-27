@@ -180,7 +180,7 @@ export default function SupportCentreTasksPage() {
         <div>
           <h1 style={ui.h1}>Tasks</h1>
           <p style={ui.lede}>
-            What you&rsquo;ve sent to shops and how each one is getting on. Repeating checklists live on <Link href="/support-centre/rules?area=tasks">Rules</Link>.
+            What you&rsquo;ve sent to shops and how each one is getting on. Repeating checklists live in the <Link href="/support-centre/rules?area=tasks">Playbook</Link>.
           </p>
         </div>
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>Send a task</button>

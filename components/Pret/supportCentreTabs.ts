@@ -9,5 +9,5 @@ export const SUPPORT_CENTRE_TABS: AreaRouteTab[] = [
   { id: 'cash-audit', label: 'Cash audit', href: '/support-centre/cash-audit' },
   { id: 'cash-finance', label: 'Bank matching', href: '/support-centre/cash-finance' },
   { id: 'units', label: 'Units', href: '/support-centre/units' },
-  { id: 'rules', label: 'Rules', href: '/support-centre/rules' },
+  { id: 'rules', label: 'Playbook', href: '/support-centre/rules' },
 ];

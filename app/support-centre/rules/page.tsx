@@ -148,7 +148,7 @@ export default function RulesPage() {
     <div style={ui.page}>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={ui.h1}>Rules</h1>
+          <h1 style={ui.h1}>Playbook</h1>
           <p style={ui.lede}>What every shop works to. Edify previews any change before it goes live.</p>
         </div>
         <button type="button" style={{ ...ui.primaryBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => openPanel('')}>
