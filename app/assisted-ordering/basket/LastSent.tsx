@@ -1,12 +1,11 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useShopOrders, type LastOrder } from '@/components/Pret/orderDesk';
 import s from './basket.module.css';
 import { Badge } from './ui';
-import { formatCutOffLabel, formatMoney, formatShortDate, formatTime, plural } from './format';
+import { formatCutOffLabel, formatMoney, formatShortDate, formatTime } from './format';
 
 function useLastSent(siteId: string, today: string, now: Date): LastOrder | null {
   const shop = useShopOrders(now).find((o) => o.siteId === siteId);
@@ -56,26 +55,17 @@ function Detail({ last }: { last: LastOrder }) {
   );
 }
 
-/** One quiet line in the header while the sent order is fine; opens for the detail. */
-export function LastSentLine({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
+/** The sent order inside "About these orders", while nothing on it needs the manager. */
+export function LastSentPanel({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
   const last = useLastSent(siteId, today, now);
-  const [open, setOpen] = useState(false);
   if (!last || needsYou(last)) return null;
-  const adds = last.additions.length;
   return (
-    <div className={s.lastSentLine}>
-      <button type="button" className={s.lastSentToggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Send size={12} aria-hidden />
-        {`${formatShortDate(last.deliveryDate)}'s order ${last.status === 'acknowledged' ? 'acknowledged by BFL' : 'waiting for BFL'}`}
-        {adds > 0 && ` · ${adds} ${plural(adds, 'frozen addition', 'frozen additions')}`}
-        <ChevronDown size={13} aria-hidden />
-      </button>
-      {open && (
-        <div className={s.lastSentOpen}>
-          <p className={s.lastSentMeta}>{`Went at ${formatCutOffLabel(last.cutOffAt, now)} · ${statusText(last)}`}</p>
-          <Detail last={last} />
-        </div>
-      )}
+    <div className={s.aboutSection}>
+      <h3 className={s.aboutTitle}>
+        <Send size={13} aria-hidden /> {`${formatShortDate(last.deliveryDate)}'s order`}
+      </h3>
+      <p className={s.lastSentMeta}>{`Went at ${formatCutOffLabel(last.cutOffAt, now)} · ${statusText(last)}`}</p>
+      <Detail last={last} />
     </div>
   );
 }

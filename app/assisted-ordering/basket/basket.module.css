@@ -438,8 +438,12 @@
   font-size: 10px;
   font-weight: 700;
 }
-.lastSentLine { margin-top: 4px; }
-.lastSentToggle {
+.headerMetaRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.aboutPanel { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
+.aboutSection { display: flex; flex-direction: column; gap: 4px; }
+.aboutSection + .aboutSection { padding-top: 12px; border-top: 1px solid var(--line); }
+.aboutTitle { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--navy); }
+.aboutToggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -453,10 +457,9 @@
   cursor: pointer;
   text-align: left;
 }
-.lastSentToggle:hover { color: var(--navy); }
-.lastSentToggle:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; border-radius: 4px; }
-.lastSentToggle[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
-.lastSentOpen { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 18px; }
+.aboutToggle:hover { color: var(--navy); }
+.aboutToggle:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; border-radius: 4px; }
+.aboutToggle[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
 .barNote { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--navy); }
 .lastSent {
   display: flex;

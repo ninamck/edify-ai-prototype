@@ -1,9 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { CalendarClock, Clock, TriangleAlert } from 'lucide-react';
+import { CalendarClock, ChevronDown, Clock, Info, TriangleAlert } from 'lucide-react';
 import s from './basket.module.css';
-import LastSent, { LastSentLine } from './LastSent';
+import LastSent, { LastSentPanel } from './LastSent';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
   addDays, closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatMoneyRounded, formatShortDate, formatSignedPercent,
@@ -108,8 +108,34 @@ function SinceLastLooked({ basket }: { basket: BasketState }) {
   );
 }
 
-function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
+/** How Edify worked the orders out and the order that already went: there if you want it, out of the way when you don't. */
+function AboutOrders({ basket, now }: { basket: BasketState; now: Date }) {
   const { fixtures, resumedFrom } = basket;
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" className={s.aboutToggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Info size={13} aria-hidden /> About these orders <ChevronDown size={13} aria-hidden />
+      </button>
+      {open && (
+        <div className={cx(s.popover, s.aboutPanel)} role="dialog" aria-label="About these orders">
+          <div className={s.aboutSection}>
+            <h3 className={s.aboutTitle}>How Edify worked them out</h3>
+            <p className={s.lastSentMeta}>
+              {`From stock at ${fixtures.stockAt} and ${fixtures.forecastSource}.`}
+              {resumedFrom && ` ${resumedFrom.savedBy === basket.personName ? 'Your' : `${resumedFrom.savedBy.split(' ')[0]}'s`} changes from ${formatTime(new Date(resumedFrom.savedAt))} are kept.`}
+            </p>
+          </div>
+          <LastSentPanel siteId={basket.siteId} today={fixtures.today} now={now} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
+  const { fixtures } = basket;
   const predicted = fixtures.orders.length > 0;
   const today = parseIsoDate(fixtures.today);
   const weekday = today.toLocaleDateString('en-GB', { weekday: 'short' });
@@ -129,14 +155,10 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
             {predicted && <BetaBadge />}
             <CoEditing basket={basket} />
           </div>
-          <FirstCutOff orders={basket.ordersWithLines} now={now} />
-          {predicted && (
-            <p className={s.cardNoteQuiet} style={{ margin: '4px 0 0' }}>
-              {`From stock at ${fixtures.stockAt} and ${fixtures.forecastSource}.`}
-              {resumedFrom && ` ${resumedFrom.savedBy === basket.personName ? 'Your' : `${resumedFrom.savedBy.split(' ')[0]}'s`} changes from ${formatTime(new Date(resumedFrom.savedAt))} are kept.`}
-            </p>
-          )}
-          <LastSentLine siteId={basket.siteId} today={fixtures.today} now={now} />
+          <div className={s.headerMetaRow}>
+            <FirstCutOff orders={basket.ordersWithLines} now={now} />
+            {predicted && <AboutOrders basket={basket} now={now} />}
+          </div>
         </div>
       </div>
     </header>
