@@ -414,8 +414,8 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
     workedOutAt: formatTime(workedOut),
     stockAt: formatTime(stockAt),
     forecastSource: site.spoke
-      ? `${site.name}'s forecast, confirmed by the shop manager at 12:48`
-      : `${site.name}'s forecast and tomorrow's production plan, confirmed at 12:48`,
+      ? 'the forecast confirmed at 12:48'
+      : 'the forecast and production plan confirmed at 12:48',
     orders,
     forecast,
     demandChange,

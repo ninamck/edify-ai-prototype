@@ -66,11 +66,16 @@ export function LastSentLine({ siteId, today, now }: { siteId: string; today: st
     <div className={s.lastSentLine}>
       <button type="button" className={s.lastSentToggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Send size={12} aria-hidden />
-        {formatShortDate(last.deliveryDate)}&apos;s order went at {formatCutOffLabel(last.cutOffAt, now)} · {statusText(last)}
+        {`${formatShortDate(last.deliveryDate)}'s order ${last.status === 'acknowledged' ? 'acknowledged by BFL' : 'waiting for BFL'}`}
         {adds > 0 && ` · ${adds} ${plural(adds, 'frozen addition', 'frozen additions')}`}
         <ChevronDown size={13} aria-hidden />
       </button>
-      {open && <div className={s.lastSentOpen}><Detail last={last} /></div>}
+      {open && (
+        <div className={s.lastSentOpen}>
+          <p className={s.lastSentMeta}>{`Went at ${formatCutOffLabel(last.cutOffAt, now)} · ${statusText(last)}`}</p>
+          <Detail last={last} />
+        </div>
+      )}
     </div>
   );
 }

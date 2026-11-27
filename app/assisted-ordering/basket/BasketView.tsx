@@ -87,8 +87,7 @@ function SinceLastLooked({ basket }: { basket: BasketState }) {
   return (
     <section className={cx(s.note, s.callout)} aria-label="Since you last looked" style={{ display: 'block' }}>
       <p style={{ margin: 0 }}>
-        <strong>Picked up the order {resumedFrom.savedBy} saved at {formatTime(saved)}.</strong> Your changes are kept.{' '}
-        {sinceLastLooked.length} {sinceLastLooked.length === 1 ? 'line' : 'lines'} changed since you last looked:
+        <strong>{`Edify changed ${sinceLastLooked.length} ${sinceLastLooked.length === 1 ? 'line' : 'lines'} since ${formatTime(saved)}:`}</strong>
       </p>
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
         {sinceLastLooked.map((c) => (
@@ -133,8 +132,8 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
           <FirstCutOff orders={basket.ordersWithLines} now={now} />
           {predicted && (
             <p className={s.cardNoteQuiet} style={{ margin: '4px 0 0' }}>
-              {resumedFrom && `${resumedFrom.savedBy === basket.personName ? 'Picked up your order' : `Picked up ${resumedFrom.savedBy.split(' ')[0]}'s order`} from ${formatTime(new Date(resumedFrom.savedAt))}. `}
-              Edify worked these out at {fixtures.workedOutAt} from stock at {fixtures.stockAt}. Based on {fixtures.forecastSource}.
+              {`From stock at ${fixtures.stockAt} and ${fixtures.forecastSource}.`}
+              {resumedFrom && ` ${resumedFrom.savedBy === basket.personName ? 'Your' : `${resumedFrom.savedBy.split(' ')[0]}'s`} changes from ${formatTime(new Date(resumedFrom.savedAt))} are kept.`}
             </p>
           )}
           <LastSentLine siteId={basket.siteId} today={fixtures.today} now={now} />
