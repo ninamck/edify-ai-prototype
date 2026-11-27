@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Check, Clock, Pause, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Clock, Pause } from 'lucide-react';
+import EdifyMark from '@/components/EdifyMark/EdifyMark';
 import { arrivedBy, deliveriesAt, gbp, statusAt, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
 import { useNarrow } from '@/components/Pret/briefing/BriefingKit';
 import { firstName, shopName, teamAt } from '@/components/Pret/tasks/teams';
@@ -406,7 +407,7 @@ function UndoBtn({ undone, label, onClick }: { undone?: boolean; label: string; 
 function Pill({ text, changed }: { text: string; changed: boolean }) {
   return (
     <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', background: changed ? CHANGED_BG : '#fff', border: changed ? '1.5px solid transparent' : `1.5px solid ${NAVY}` }}>
-      {changed && <Sparkles size={12} aria-hidden />}
+      {changed && <EdifyMark size={12} />}
       {text}
     </span>
   );
@@ -500,7 +501,7 @@ function HandingCard({ items, lead, me, onTick }: { items: PlanItem[]; lead: str
 function ChangedCard({ group, onUndo }: { group: ChangeGroup; onUndo: (id: string) => void }) {
   return (
     <section aria-label={`Edify changed your plan at ${hm(group.at)}`} style={{ background: CHANGED_BG, borderRadius: 16, padding: '12px 14px 6px' }}>
-      <h2 style={{ ...h2, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}><Sparkles size={15} aria-hidden /> {`Edify changed your plan at ${hm(group.at)}`}</h2>
+      <h2 style={{ ...h2, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}><EdifyMark size={15} /> {`Edify changed your plan at ${hm(group.at)}`}</h2>
       <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
         {group.changes.map(c => {
           const verb = /^(Added|Raised|Lowered|Moved|Asked|Cut):? /.exec(c.text);
