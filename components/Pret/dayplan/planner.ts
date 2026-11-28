@@ -81,7 +81,10 @@ export type DemoEvent = {
 /** Pret's limit on the fridge temperatures checklist. */
 export const FRIDGE_LIMIT = 5;
 
-export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number> };
+/** `day` is the date the demo was last played, so a new day starts clean. */
+export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number>; day?: string };
+
+export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export type Mark = { text: string; changeId: string };
 
@@ -261,8 +264,13 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
     return !undone;
   };
 
+  // A checklist that comes round every day starts fresh: yesterday's copy is missed, not late today.
+  // One-off jobs a person sent stay until they're done.
+  const sentByPerson = (t: TodoItem) => /^[A-Z][a-z]+ [A-Z][a-z'-]+(,|$)/.test(t.from);
+  const stale = (t: TodoItem) => !!t.due && startOfDay(t.due) < startOfDay(today) && t.status !== 'done' && !sentByPerson(t);
+
   const items: PlanItem[] = [
-    ...todo.filter(t => !eventRecords.has(t.id)).map(t => fromTodo(t, now, today, siteId)),
+    ...todo.filter(t => !eventRecords.has(t.id) && !stale(t)).map(t => fromTodo(t, now, today, siteId)),
     ...deliveryItems(siteId, now),
   ];
 

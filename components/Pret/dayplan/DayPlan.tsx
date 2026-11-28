@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { findTemplateById } from '@/app/checklists/templatesStore';
 import { BriefingFrame, Masthead, Part, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
@@ -14,7 +14,7 @@ import { firstName, memberNamed, senderFor, shopName, shopOf, teamAt } from '@/c
 import { useShopTodo } from '@/components/Pret/tasks/todo';
 import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
-import { CUTOFF, DAY, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
+import { CUTOFF, DAY, dayKey, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
 
 const ink = 'var(--color-text-primary)';
 const muted = 'var(--color-text-secondary)';
@@ -33,7 +33,7 @@ const TIMES = ['06:00', '09:40', '11:30', '13:15', '15:30', '18:00', '20:30'];
 function seed(siteId: string): DemoState {
   const me = memberNamed(personFor(siteId).name);
   const start = me?.shift ? toMin(me.shift) : 6 * 60;
-  return { clock: Math.min(start + 220, toMin(shopOf(siteId)?.close ?? '18:00') - 60), events: [], undone: [], ticked: {} };
+  return { clock: Math.min(start + 220, toMin(shopOf(siteId)?.close ?? '18:00') - 60), events: [], undone: [], ticked: {}, day: dayKey(new Date()) };
 }
 
 // ── The page ────────────────────────────────────────────────────────
@@ -109,6 +109,14 @@ export default function DayPlan({ siteId }: { siteId: string }) {
     demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
     setDemo(seed(siteId));
   };
+
+  // Reopening on a new day starts the demo again, so yesterday's recall, ticks and undos don't carry over.
+  useEffect(() => {
+    if (demo.day === dayKey(today)) return;
+    demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
+    setDemo(d => ({ ...d, events: [], undone: [], ticked: {}, day: dayKey(today) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo.day, today]);
 
   const shiftStart = hm(start);
   const subjectCount = morning.items.filter(i => i.state !== 'done' && i.at < (morning.shift?.[1] ?? DAY)).length;
