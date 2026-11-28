@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
-import { AlignLeft, Camera, CheckSquare, ChevronDown, ChevronUp, ExternalLink, FileText, Hash, ListChecks, Pencil, Plus, Search, Thermometer, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode, type RefObject } from 'react';
+import { AlignLeft, Camera, Check, CheckSquare, ChevronDown, ChevronUp, ExternalLink, FileText, Hash, ListChecks, Pencil, Plus, Search, Thermometer, Trash2, X } from 'lucide-react';
 import CardShell, { PillRow } from '@/components/Feed/commands/cards/CardShell';
 import type { ChecklistQuestion, EdifyActionKind, ResponseType } from '@/app/checklists/types';
 import { findTemplateById, mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -130,43 +130,59 @@ function recipientOptions(senderSite: string): Option[] {
   return out;
 }
 
-/** Pick shops, roles or people from the same pills the checklist editor uses. */
-function RecipientPicker({ options, chosen, onToggle, onClose }: { options: Option[]; chosen: (o: Option) => boolean; onToggle: (o: Option) => void; onClose: () => void }) {
+/** A dropdown of shops, roles and people. Ticking keeps it open so several can be added in one go. */
+function RecipientPicker({ anchor, options, chosen, onToggle, onClose }: { anchor: RefObject<HTMLDivElement | null>; options: Option[]; chosen: (o: Option) => boolean; onToggle: (o: Option) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(true);
   const shown = options.filter(o => o.label.toLowerCase().includes(q.trim().toLowerCase()));
+  useEffect(() => {
+    const away = (e: MouseEvent) => { if (!anchor.current?.contains(e.target as Node)) onClose(); };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [anchor, onClose]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))', background: 'rgba(0,28,53,0.02)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', background: '#fff' }}>
-        <Search size={14} color="var(--color-text-muted)" aria-hidden />
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, border: 'none', background: 'transparent', fontSize: 14.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
+    <div
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
+      style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 5, width: 'min(340px, 100%)', display: 'flex', flexDirection: 'column', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)', overflow: 'hidden' }}
+    >
+      <div style={{ padding: 8, borderBottom: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', minHeight: 36, borderRadius: 8, border: `1.5px solid ${focused ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))'}` }}>
+          <Search size={14} color="var(--color-text-secondary)" aria-hidden />
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 13.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
+        </div>
       </div>
-      {(['People', 'Roles', 'Shops'] as const).map(g => {
-        const items = shown.filter(o => o.group === g);
-        if (!items.length) return null;
-        return (
-          <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ ...mutedStyle, fontSize: 13, fontWeight: 700 }}>{g}</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div role="listbox" aria-multiselectable aria-label="Send to" style={{ maxHeight: 260, overflowY: 'auto', padding: '4px 0' }}>
+        {(['People', 'Roles', 'Shops'] as const).map(g => {
+          const items = shown.filter(o => o.group === g);
+          if (!items.length) return null;
+          return (
+            <div key={g} role="group" aria-label={g}>
+              <div style={{ padding: '8px 12px 4px', fontSize: 13, fontWeight: 700, color: 'var(--color-text-secondary)' }}>{g}</div>
               {items.map(o => {
                 const on = chosen(o);
+                const [name, detail] = o.label.split(/, (.+)/);
                 return (
                   <button
                     key={o.key}
                     type="button"
-                    aria-pressed={on}
+                    role="option"
+                    aria-selected={on}
                     onClick={() => onToggle(o)}
-                    style={{ ...pillBtn, padding: '4px 10px', border: on ? '1.5px solid var(--color-accent-active, #001C35)' : pillBtn.border, background: on ? 'var(--color-accent-active, #001C35)' : '#fff', color: on ? '#fff' : 'var(--color-text-secondary)' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 36, padding: '0 12px', border: 'none', background: on ? 'rgba(0,28,53,0.05)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 13.5 }}
                   >
-                    {o.label}
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{name}</span>
+                      {detail && <span style={{ fontWeight: 500, color: 'var(--color-text-secondary)' }}> · {detail}</span>}
+                    </span>
+                    {on && <Check size={16} color="var(--color-accent-active, #001C35)" aria-hidden />}
                   </button>
                 );
               })}
             </div>
-          </div>
-        );
-      })}
-      {!shown.length && <p style={mutedStyle}>No one matches that.</p>}
-      <button type="button" onClick={onClose} style={{ ...linkBtn, alignSelf: 'flex-end' }}>Done</button>
+          );
+        })}
+        {!shown.length && <p style={{ ...mutedStyle, padding: '8px 12px' }}>No one matches that.</p>}
+      </div>
     </div>
   );
 }
@@ -254,6 +270,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   const [newStep, setNewStep] = useState('');
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
+  const whoRef = useRef<HTMLDivElement>(null);
   const [editingDue, setEditingDue] = useState(false);
   const [receipt, setReceipt] = useState<(SendReceipt & { draft: TaskDraft }) | null>(null);
   const [savedTemplate, setSavedTemplate] = useState(false);
@@ -434,7 +451,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
         <div style={divider} />
 
         <Section title="Who">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          <div ref={whoRef} style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             {recipients.map((r, i) => (
               <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 1, minHeight: 28, padding: '0 2px 0 10px', boxSizing: 'border-box', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 13, fontWeight: 600 }}>
                 {chipLabel(r)}
@@ -443,13 +460,11 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
                 </button>
               </span>
             ))}
-            {!picking && (
-              <button type="button" onClick={() => setPicking(true)} style={{ ...pillBtn, minHeight: 28, padding: '0 10px', gap: 4, fontSize: 13 }} aria-expanded={false}>
-                <Plus size={12} aria-hidden /> Add
-              </button>
-            )}
+            <button type="button" onClick={() => setPicking(p => !p)} style={{ ...pillBtn, minHeight: 28, padding: '0 10px', gap: 4, fontSize: 13 }} aria-expanded={picking} aria-haspopup="listbox">
+              <Plus size={12} aria-hidden /> Add
+            </button>
+            {picking && <RecipientPicker anchor={whoRef} options={options} chosen={has} onToggle={toggle} onClose={() => setPicking(false)} />}
           </div>
-          {picking && <RecipientPicker options={options} chosen={has} onToggle={toggle} onClose={() => setPicking(false)} />}
           {ask.notes.map(n => <p key={n} style={warnStyle}>{n}</p>)}
           {perShop.map(d => (
             <div key={d.siteId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
