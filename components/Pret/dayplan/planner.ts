@@ -264,10 +264,10 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
     return !undone;
   };
 
-  // A checklist that comes round every day starts fresh: yesterday's copy is missed, not late today.
-  // One-off jobs a person sent stay until they're done.
-  const sentByPerson = (t: TodoItem) => /^[A-Z][a-z]+ [A-Z][a-z'-]+(,|$)/.test(t.from);
-  const stale = (t: TodoItem) => !!t.due && startOfDay(t.due) < startOfDay(today) && t.status !== 'done' && !sentByPerson(t);
+  // A checklist that comes round again starts fresh: yesterday's copy is missed, not late today.
+  // One-off jobs, from a person or from Edify, stay until they're done.
+  const repeats = (t: TodoItem) => /^(Schedule|Rule)/.test(t.from);
+  const stale = (t: TodoItem) => !!t.due && startOfDay(t.due) < startOfDay(today) && t.status !== 'done' && repeats(t);
 
   const items: PlanItem[] = [
     ...todo.filter(t => !eventRecords.has(t.id) && !stale(t)).map(t => fromTodo(t, now, today, siteId)),
