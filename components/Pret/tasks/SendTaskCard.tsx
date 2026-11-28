@@ -434,18 +434,18 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
         <div style={divider} />
 
         <Section title="Who">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             {recipients.map((r, i) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 36, padding: '2px 4px 2px 14px', boxSizing: 'border-box', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 13.5, fontWeight: 600 }}>
+              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 1, minHeight: 28, padding: '0 2px 0 10px', boxSizing: 'border-box', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 13, fontWeight: 600 }}>
                 {chipLabel(r)}
-                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 28, height: 28, borderRadius: 100, color: 'rgba(255,255,255,0.85)' }}>
-                  <X size={14} aria-hidden />
+                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 24, height: 24, borderRadius: 100, color: 'rgba(255,255,255,0.85)' }}>
+                  <X size={12} aria-hidden />
                 </button>
               </span>
             ))}
             {!picking && (
-              <button type="button" onClick={() => setPicking(true)} style={pillBtn} aria-expanded={false}>
-                <Plus size={14} aria-hidden /> Add
+              <button type="button" onClick={() => setPicking(true)} style={{ ...pillBtn, minHeight: 28, padding: '0 10px', gap: 4, fontSize: 13 }} aria-expanded={false}>
+                <Plus size={12} aria-hidden /> Add
               </button>
             )}
           </div>
