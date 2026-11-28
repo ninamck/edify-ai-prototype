@@ -75,7 +75,7 @@ export default function CardShell({
     background: '#fff',
     border: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))',
     boxShadow: '0 4px 16px rgba(0, 28, 53,0.08)',
-    overflow: 'hidden',
+    overflow: 'clip',
     opacity: state === 'cancelled' ? 0.55 : 1,
     fontFamily: 'var(--font-primary)',
   };
@@ -89,26 +89,26 @@ export default function CardShell({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
-          padding: '9px 12px',
+          gap: '10px',
+          padding: '12px 16px',
           borderBottom: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))',
         }}
       >
         <Icon
-          size={15}
-          color="var(--color-text-muted)"
+          size={17}
+          color="var(--color-text-secondary)"
           strokeWidth={1.9}
           style={{ flexShrink: 0 }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{title}</div>
+          <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{title}</div>
           {subtitle && (
             <div
               style={{
-                fontSize: '11.5px',
+                fontSize: '13px',
                 fontWeight: 500,
-                color: 'var(--color-text-muted)',
-                marginTop: '1px',
+                color: 'var(--color-text-secondary)',
+                marginTop: '2px',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -131,7 +131,7 @@ export default function CardShell({
               border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
               background: '#fff',
               color: 'var(--color-text-secondary)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               fontFamily: 'var(--font-primary)',
               letterSpacing: '0.03em',
@@ -153,7 +153,7 @@ export default function CardShell({
               borderRadius: '100px',
               background: 'rgba(45,106,79,0.12)',
               color: '#2D6A4F',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.03em',
               textTransform: 'uppercase',
@@ -172,7 +172,7 @@ export default function CardShell({
               borderRadius: '100px',
               background: 'rgba(0, 28, 53,0.06)',
               color: 'var(--color-text-muted)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.03em',
               textTransform: 'uppercase',
@@ -191,7 +191,7 @@ export default function CardShell({
               borderRadius: '100px',
               background: '#FEF3E2',
               color: '#7A3800',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.03em',
               textTransform: 'uppercase',
@@ -207,12 +207,12 @@ export default function CardShell({
       {warning && state === 'pending' && (
         <div
           style={{
-            padding: '7px 12px',
+            padding: '10px 16px',
             background: '#FEF9F3',
             borderTop: '1px solid #F5E6D3',
             color: '#7A3800',
-            fontSize: '12px',
-            fontWeight: 500,
+            fontSize: '13.5px',
+            fontWeight: 600,
           }}
         >
           {warning}
@@ -225,9 +225,12 @@ export default function CardShell({
             display: 'flex',
             justifyContent: 'flex-end',
             gap: '8px',
-            padding: '8px 12px',
+            padding: '12px 16px',
             borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))',
-            background: 'rgba(0,28,53,0.015)',
+            background: '#FCFCFD',
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 2,
           }}
         >
           {onCancel && (
@@ -236,11 +239,12 @@ export default function CardShell({
               onClick={onCancel}
               disabled={disabled}
               style={{
-                padding: '7px 14px',
+                minHeight: '40px',
+                padding: '0 18px',
                 borderRadius: '100px',
                 border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
                 background: '#fff',
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 600,
                 fontFamily: 'var(--font-primary)',
                 color: 'var(--color-text-secondary)',
@@ -256,12 +260,13 @@ export default function CardShell({
               onClick={onConfirm}
               disabled={disabled || confirmDisabled}
               style={{
-                padding: '7px 16px',
+                minHeight: '40px',
+                padding: '0 20px',
                 borderRadius: '100px',
                 border: 'none',
                 background: 'var(--color-accent-active, #001C35)',
                 color: '#fff',
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 600,
                 fontFamily: 'var(--font-primary)',
                 cursor: (disabled || confirmDisabled) ? 'not-allowed' : 'pointer',
@@ -299,16 +304,14 @@ export function FieldRow({
     >
       <span
         style={{
-          fontSize: '11px',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
+          fontSize: '13px',
+          fontWeight: 600,
           color: 'var(--color-text-secondary)',
         }}
       >
         {label}
       </span>
-      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>{children}</div>
+      <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--color-text-primary)' }}>{children}</div>
     </div>
   );
 }
@@ -404,14 +407,15 @@ export function PillRow<T extends string | number>({
             disabled={disabled}
             onClick={() => onSelect(opt.value)}
             style={{
-              padding: small ? '4px 10px' : '6px 12px',
+              minHeight: small ? '32px' : '36px',
+              padding: small ? '0 12px' : '0 14px',
               borderRadius: '100px',
               border: active
                 ? '1.5px solid var(--color-accent-active, #001C35)'
                 : '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
               background: active ? 'var(--color-accent-active, #001C35)' : '#fff',
               color: active ? '#fff' : 'var(--color-text-secondary)',
-              fontSize: small ? '11px' : '12px',
+              fontSize: small ? '13px' : '13.5px',
               fontWeight: 600,
               fontFamily: 'var(--font-primary)',
               cursor: disabled ? 'not-allowed' : 'pointer',

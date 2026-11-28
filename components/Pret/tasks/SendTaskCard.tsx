@@ -26,30 +26,30 @@ const ANSWER_TYPES: { value: ResponseType; label: string; icon: ElementType }[] 
 ];
 const answerType = (q: ChecklistQuestion) => ANSWER_TYPES.find(t => t.value === q.responseType) ?? ANSWER_TYPES[0];
 
-const sectionLabel: CSSProperties = { margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' };
+const sectionLabel: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' };
 const inputStyle: CSSProperties = {
-  width: '100%', padding: '8px 10px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
-  fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', background: '#fff', boxSizing: 'border-box',
+  width: '100%', minHeight: 40, padding: '9px 12px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
+  fontSize: 14.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', background: '#fff', boxSizing: 'border-box',
 };
-const mutedStyle: CSSProperties = { margin: 0, fontSize: 12, fontWeight: 500, color: 'var(--color-text-muted)' };
-const warnStyle: CSSProperties = { margin: 0, fontSize: 12, fontWeight: 500, color: '#7A3800' };
+const mutedStyle: CSSProperties = { margin: 0, fontSize: 13.5, lineHeight: 1.45, fontWeight: 500, color: 'var(--color-text-secondary)' };
+const warnStyle: CSSProperties = { margin: 0, fontSize: 13.5, lineHeight: 1.45, fontWeight: 600, color: '#7A3800' };
 const pillBtn: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 100, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
-  background: '#fff', fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-secondary)', cursor: 'pointer', textDecoration: 'none',
+  display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, padding: '0 14px', borderRadius: 100, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
+  background: '#fff', fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', cursor: 'pointer', textDecoration: 'none',
 };
 const linkBtn: CSSProperties = {
-  border: 'none', background: 'none', padding: 0, fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-primary)',
-  color: 'var(--color-text-secondary)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer',
+  border: 'none', background: 'none', padding: '6px 0', fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font-primary)',
+  color: 'var(--color-text-primary)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer',
 };
 const iconBtn: CSSProperties = {
-  width: 28, height: 28, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8,
+  width: 32, height: 32, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8,
   border: 'none', background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer',
 };
-const divider: CSSProperties = { borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))', margin: '0 -12px' };
+const divider: CSSProperties = { borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))', margin: '0 -16px' };
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <h4 style={sectionLabel}>{title}</h4>
         {aside}
@@ -66,7 +66,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)', textAlign: 'left' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 14.5, fontWeight: 600, color: 'var(--color-text-primary)', textAlign: 'left', minHeight: 36 }}
     >
       <span aria-hidden style={{ width: 36, height: 20, borderRadius: 100, background: checked ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))', position: 'relative', flexShrink: 0, transition: 'background 0.2s ease' }}>
         <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)', transition: 'left 0.2s ease' }} />
@@ -138,14 +138,14 @@ function RecipientPicker({ options, chosen, onToggle, onClose }: { options: Opti
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))', background: 'rgba(0,28,53,0.02)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', background: '#fff' }}>
         <Search size={14} color="var(--color-text-muted)" aria-hidden />
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, border: 'none', background: 'transparent', fontSize: 13, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, border: 'none', background: 'transparent', fontSize: 14.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
       </div>
       {(['People', 'Roles', 'Shops'] as const).map(g => {
         const items = shown.filter(o => o.group === g);
         if (!items.length) return null;
         return (
           <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ ...mutedStyle, fontSize: 11, fontWeight: 600 }}>{g}</span>
+            <span style={{ ...mutedStyle, fontSize: 13, fontWeight: 700 }}>{g}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {items.map(o => {
                 const on = chosen(o);
@@ -184,16 +184,16 @@ function StepRow({ step, index, editable, onChange, onRemove }: { step: Checklis
         aria-expanded={editable ? open : undefined}
         disabled={!editable}
         onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 10px', border: 'none', background: 'none', textAlign: 'left', cursor: editable ? 'pointer' : 'default', fontFamily: 'var(--font-primary)' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 48, padding: '10px 12px', border: 'none', background: 'none', textAlign: 'left', cursor: editable ? 'pointer' : 'default', fontFamily: 'var(--font-primary)' }}
       >
-        <span aria-hidden style={{ width: 16, fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', textAlign: 'right', flexShrink: 0 }}>{index + 1}</span>
-        <Icon size={14} color="var(--color-text-secondary)" aria-hidden style={{ flexShrink: 0 }} />
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{step.name || `Step ${index + 1}`}</span>
-        <span style={{ ...mutedStyle, flexShrink: 0 }}>{meta}</span>
-        {editable && (open ? <ChevronUp size={14} color="var(--color-text-muted)" aria-hidden /> : <ChevronDown size={14} color="var(--color-text-muted)" aria-hidden />)}
+        <span aria-hidden style={{ width: 18, fontSize: 13.5, fontWeight: 700, color: 'var(--color-text-secondary)', textAlign: 'right', flexShrink: 0 }}>{index + 1}</span>
+        <Icon size={16} color="var(--color-text-secondary)" aria-hidden style={{ flexShrink: 0 }} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: 'var(--color-text-primary)' }}>{step.name || `Step ${index + 1}`}</span>
+        <span style={{ flexShrink: 0, padding: '3px 10px', borderRadius: 100, background: 'rgba(0,28,53,0.06)', fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{meta}</span>
+        {editable && (open ? <ChevronUp size={16} color="var(--color-text-secondary)" aria-hidden /> : <ChevronDown size={16} color="var(--color-text-secondary)" aria-hidden />)}
       </button>
       {open && editable && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 10px 12px', borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 12px 14px', borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))' }}>
           <input aria-label={`Step ${index + 1}`} value={step.name} onChange={e => onChange({ ...step, name: e.target.value })} style={inputStyle} />
           <PillRow
             small
@@ -304,7 +304,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
       <CardShell icon={ListChecks} title={receipt?.draft.title ?? (title || 'Task')} subtitle={receipt?.scheduleId ? 'Schedule set' : 'Sent'} state="confirmed">
         {receipt ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>
+            <p style={{ margin: 0, fontSize: 14.5, fontWeight: 500, color: 'var(--color-text-primary)' }}>
               {receipt.scheduleId
                 ? `${receipt.notes[0]}. Today's is already on the list.`
                 : `On the day plan at ${receipt.shops} ${receipt.shops === 1 ? 'shop' : 'shops'}, due ${dueLabelOf(new Date(receipt.draft.dueAt))}.`}
@@ -405,10 +405,10 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
       onCancel={onCancel}
       warning={warning}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: 4 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <EditableText label="Task name" value={title} onChange={setTitle} placeholder="Name the task" style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-primary)' }} />
-          <EditableText label="Why" value={why} onChange={setWhy} placeholder="Add why it matters (the team sees this)" style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }} />
+          <EditableText label="Task name" value={title} onChange={setTitle} placeholder="Name the task" style={{ fontSize: 20, lineHeight: 1.25, fontWeight: 700, color: 'var(--color-text-primary)' }} />
+          <EditableText label="Why" value={why} onChange={setWhy} placeholder="Add why it matters (the team sees this)" style={{ fontSize: 15, lineHeight: 1.45, fontWeight: 500, color: 'var(--color-text-secondary)' }} />
         </div>
 
         {template && (
@@ -434,18 +434,18 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
         <div style={divider} />
 
         <Section title="Who">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             {recipients.map((r, i) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: '3px 3px 3px 12px', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 12, fontWeight: 600 }}>
+              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 36, padding: '2px 4px 2px 14px', boxSizing: 'border-box', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 13.5, fontWeight: 600 }}>
                 {chipLabel(r)}
-                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 22, height: 22, borderRadius: 100, color: 'rgba(255,255,255,0.8)' }}>
-                  <X size={12} aria-hidden />
+                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 28, height: 28, borderRadius: 100, color: 'rgba(255,255,255,0.85)' }}>
+                  <X size={14} aria-hidden />
                 </button>
               </span>
             ))}
             {!picking && (
-              <button type="button" onClick={() => setPicking(true)} style={{ ...pillBtn, padding: '4px 10px' }} aria-expanded={false}>
-                <Plus size={12} aria-hidden /> Add
+              <button type="button" onClick={() => setPicking(true)} style={pillBtn} aria-expanded={false}>
+                <Plus size={14} aria-hidden /> Add
               </button>
             )}
           </div>
@@ -454,7 +454,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
           {perShop.map(d => (
             <div key={d.siteId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <p style={mutedStyle}>
-                {perShop.length > 1 && <strong style={{ fontWeight: 600, color: 'var(--color-text-secondary)' }}>{shopName(d.siteId)}: </strong>}
+                {perShop.length > 1 && <strong style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{shopName(d.siteId)}: </strong>}
                 {d.note ? `${d.note}. ` : ''}
                 {d.open === 0 ? 'Nothing else due that day.' : `${d.open} other ${d.open === 1 ? 'thing' : 'things'} due that day${d.open >= 8 ? ', a busy day' : ''}.`}
               </p>
@@ -477,7 +477,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
         <div style={divider} />
 
         <Section title="Steps" aside={<span style={mutedStyle}>{roots.length} {roots.length === 1 ? 'step' : 'steps'}</span>}>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {roots.map((step, i) => (
               <StepRow
                 key={step.id}
@@ -499,8 +499,8 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
                 <button type="submit" style={pillBtn}>Add</button>
               </form>
             ) : (
-              <button type="button" onClick={() => setAdding(true)} style={{ ...pillBtn, alignSelf: 'flex-start', padding: '4px 10px' }}>
-                <Plus size={12} aria-hidden /> Add a step
+              <button type="button" onClick={() => setAdding(true)} style={{ ...pillBtn, alignSelf: 'flex-start' }}>
+                <Plus size={14} aria-hidden /> Add a step
               </button>
             )
           ) : (
@@ -512,7 +512,7 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
 
         <Section title="When">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
+            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text-primary)' }}>
               {repeat ? 'First one ' : 'Due '}{dueText}
             </span>
             {!editingDue && <button type="button" onClick={() => setEditingDue(true)} style={linkBtn}>Change</button>}
