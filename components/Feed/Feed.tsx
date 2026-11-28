@@ -5906,6 +5906,9 @@ function ClaudeComposer({
                 left: quickActionsPos.left,
                 bottom: quickActionsPos.bottom,
                 minWidth: '240px',
+                maxHeight: `calc(100dvh - ${quickActionsPos.bottom}px - 12px)`,
+                display: 'flex',
+                flexDirection: 'column',
                 zIndex: 9999,
                 background: '#fff',
                 borderRadius: '14px',
@@ -5936,7 +5939,7 @@ function ClaudeComposer({
                   popover stays roomier than the inline list with a
                   6px horizontal inset so it feels like its own card,
                   not a list squeezed into a tooltip. */}
-              <div style={{ padding: '0 6px 8px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <div style={{ padding: '0 6px 8px', display: 'flex', flexDirection: 'column', gap: '2px', overflowY: 'auto', minHeight: 0 }}>
                 {enableNote && (
                   <button
                     type="button"
