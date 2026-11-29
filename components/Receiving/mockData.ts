@@ -111,6 +111,8 @@ export interface DeliveryCommitLine {
   poLineId: string;
   receivedQty: number;
   resolution?: VarianceResolution;
+  /** Set when the price at receipt differs from the PO. */
+  price?: number;
 }
 
 /** An existing catalogue item received without a PO line (added to the
@@ -715,7 +717,7 @@ export function recordCompletedDeliveryFromReceiving(input: {
         name: poLine.name,
         sku: poLine.sku,
         unit: poLine.unit,
-        price: poLine.price,
+        price: line.price ?? poLine.price,
         expectedQty: poLine.expectedQty,
         receivedQty: line.receivedQty,
         varianceResolution: line.resolution,

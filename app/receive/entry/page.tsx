@@ -107,7 +107,7 @@ function EntryContent() {
             const po = selectedPOs.find(p => p.lines.some(pl => pl.id === l.poLineId));
             const poLine = po?.lines.find(pl => pl.id === l.poLineId);
             if (!po || !poLine?.masterProductId || !poLine.unitsPerLineItem) return;
-            const perUnit = poLine.price / poLine.unitsPerLineItem;
+            const perUnit = (l.price ?? poLine.price) / poLine.unitsPerLineItem;
             const deliveredUnits = l.receivedQty * poLine.unitsPerLineItem;
             if (deliveredUnits > 0) {
               recordMasterDelivery(poLine.masterProductId, po.site, deliveredUnits, perUnit);
