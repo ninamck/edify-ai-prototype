@@ -14,7 +14,9 @@ import { firstName, memberNamed, senderFor, shopName, shopOf, teamAt } from '@/c
 import { useShopTodo } from '@/components/Pret/tasks/todo';
 import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
-import { CUTOFF, DAY, dayKey, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
+import { useTomorrowValues } from './Tomorrow';
+import { CUTOFF, DAY, dayKey, FORECAST_CHECK, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
+import { FORECAST_IN, TOMORROW, tomorrowAt } from './tomorrowData';
 
 const ink = 'var(--color-text-primary)';
 const muted = 'var(--color-text-secondary)';
@@ -49,12 +51,20 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const [sent] = useSentTasks();
 
   const approval = useApprovalAsk(siteId, person.name);
-  const plan = useMemo(() => planDay({ siteId, todo, demo, me, today, approval }), [siteId, todo, demo, me, today, approval]);
+  const tomorrow = useMemo(() => tomorrowAt(siteId), [siteId]);
+  const { changes, adjustments } = useTomorrowValues(tomorrow);
+  const forecast = useMemo(() => (tomorrow ? { arrived: FORECAST_IN, changes } : null), [tomorrow, changes]);
+  const plan = useMemo(() => planDay({ siteId, todo, demo, me, today, approval, forecast }), [siteId, todo, demo, me, today, approval, forecast]);
   const start = me?.shift ? toMin(me.shift) : plan.open;
-  const morning = useMemo(() => planDay({ siteId, todo, demo: { clock: start, events: [], undone: [], ticked: {} }, me, today }), [siteId, todo, start, me, today]);
+  const firstVersion = demo.firstVersion;
+  const morning = useMemo(
+    () => planDay({ siteId, todo, demo: { clock: start, events: [], undone: [], ticked: {}, firstVersion }, me, today, forecast: forecast && { ...forecast, changes: 0 } }),
+    [siteId, todo, start, me, today, forecast, firstVersion],
+  );
 
   const toggleUndo = (id: string) => setDemo(d => ({ ...d, undone: d.undone.includes(id) ? d.undone.filter(x => x !== id) : [...d.undone, id] }));
   const tick = (id: string) => setDemo(d => ({ ...d, ticked: { ...d.ticked, [id]: d.clock } }));
+  const untick = (id: string) => setDemo(d => ({ ...d, ticked: Object.fromEntries(Object.entries(d.ticked).filter(([k]) => k !== id)) }));
 
   const cancelRecall = (ev: DemoEvent) => {
     const task = sent.find(t => t.id === ev.taskId);
@@ -107,7 +117,10 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
   const reset = () => {
     demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
-    setDemo(seed(siteId));
+    setDemo(d => ({ ...seed(siteId), firstVersion: d.firstVersion }));
+    for (const l of tomorrow?.lines ?? []) {
+      if (adjustments.find(tomorrow!.kitchen, l.skuId, TOMORROW)) adjustments.remove(tomorrow!.kitchen, l.skuId, TOMORROW);
+    }
   };
 
   // Reopening on a new day starts the demo again, so yesterday's recall, ticks and undos don't carry over.
@@ -127,7 +140,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
       other={{ href: '/support-centre/briefing', label: "See the Support Centre's briefing" }}
-      controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} onReset={reset} />}
+      controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} onReset={reset} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}
       screen
     >
@@ -139,6 +152,10 @@ export default function DayPlan({ siteId }: { siteId: string }) {
         name={person.name}
         onUndo={toggleUndo}
         onTick={tick}
+        tomorrow={tomorrow}
+        role={person.role}
+        onCheckForecast={() => tick(FORECAST_CHECK)}
+        onUncheckForecast={() => untick(FORECAST_CHECK)}
         onLogFridge={logFridge}
         onRemoveEvent={id => setDemo(d => ({ ...d, events: d.events.filter(e => e.id !== id) }))}
       />
@@ -148,11 +165,15 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
 // ── Demo controls ───────────────────────────────────────────────────
 
-function DemoBar({ demo, siteId, onClock, onEvent, onReset }: { demo: DemoState; siteId: string; onClock: (m: number) => void; onEvent: (k: DemoEvent['kind']) => void; onReset: () => void }) {
+function DemoBar({ demo, siteId, onClock, onEvent, onReset, onVersion }: {
+  demo: DemoState; siteId: string; onClock: (m: number) => void; onEvent: (k: DemoEvent['kind']) => void; onReset: () => void; onVersion: (firstVersion: boolean) => void;
+}) {
   const shop = shopOf(siteId);
   const open = toMin(shop?.open ?? '06:00');
   const close = toMin(shop?.close ?? '18:00');
-  const times = TIMES.map(toMin).filter(m => m >= open && m < close);
+  const me = memberNamed(personFor(siteId).name);
+  const start = me?.shift ? toMin(me.shift) : open;
+  const times = [...new Set([start, ...TIMES.map(toMin).filter(m => m >= open && m < close)])].sort((a, b) => a - b);
   const live = (k: DemoEvent['kind']) => demo.events.some(e => e.kind === k && e.at <= demo.clock);
   const pill = (active: boolean): CSSProperties => ({
     padding: '6px 9px',
@@ -182,6 +203,11 @@ function DemoBar({ demo, siteId, onClock, onEvent, onReset }: { demo: DemoState;
         <button type="button" aria-pressed={live('ahead')} onClick={() => onEvent('ahead')} style={pill(live('ahead'))}>Sales {PACE.ahead}% ahead</button>
         <button type="button" aria-pressed={live('behind')} onClick={() => onEvent('behind')} style={pill(live('behind'))}>Sales {-PACE.behind}% behind</button>
         <button type="button" aria-pressed={live('recall')} onClick={() => onEvent('recall')} style={pill(live('recall'))}>Leah sends a recall</button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span style={label}>Version</span>
+        <button type="button" aria-pressed={!demo.firstVersion} onClick={() => onVersion(false)} style={pill(!demo.firstVersion)}>Edify re-plans</button>
+        <button type="button" aria-pressed={!!demo.firstVersion} onClick={() => onVersion(true)} style={pill(!!demo.firstVersion)}>First version: fixed plan</button>
         <button type="button" onClick={onReset} style={{ marginLeft: 'auto', border: 'none', background: 'none', padding: '6px 4px', fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>Reset the day</button>
       </div>
     </section>

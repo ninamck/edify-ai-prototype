@@ -8,7 +8,9 @@ import { arrivedBy, deliveriesAt, gbp, statusAt, type DeliveryStatus } from '@/c
 import { useNarrow } from '@/components/Pret/briefing/BriefingKit';
 import { firstName, shopName, teamAt } from '@/components/Pret/tasks/teams';
 import AskEdify, { Chips, Dock, LAVENDER, NAVY, PALE, primaryBtn, recheckFor, srOnly, type AskContext, type AskStart, type OrderMove, type Short } from './AskEdify';
-import { CUTOFF, DAY, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, RECALL, toMin, type ChangeGroup, type Plan, type PlanItem, type Reading, type Rush } from './planner';
+import { CUTOFF, DAY, FORECAST_CHECK, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, RECALL, toMin, type ChangeGroup, type Plan, type PlanItem, type Reading, type Rush } from './planner';
+import { TomorrowCard, TomorrowCheck } from './Tomorrow';
+import type { Tomorrow } from './tomorrowData';
 
 /**
  * The shop's day plan as an app screen: how the day is going, the one thing
@@ -34,14 +36,18 @@ function span(mins: number): string {
 
 type Toast = { title: string; detail?: string; undo?: () => void };
 
-export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTick, onLogFridge, onRemoveEvent }: {
+export default function ShopHome({ plan, siteId, now, today, name, role, tomorrow, onUndo, onTick, onCheckForecast, onUncheckForecast, onLogFridge, onRemoveEvent }: {
   plan: Plan;
   siteId: string;
   now: number;
   today: Date;
   name: string;
+  role: string;
+  tomorrow: Tomorrow | null;
   onUndo: (changeId: string) => void;
   onTick: (id: string) => void;
+  onCheckForecast: () => void;
+  onUncheckForecast: () => void;
   /** Saves the readings as an event on the day and returns its id. */
   onLogFridge: (readings: Reading[], recheckAt: number) => string;
   onRemoveEvent: (id: string) => void;
@@ -50,7 +56,13 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
   const wide = !useNarrow();
   const g = groupsOf(plan, now);
   const [ask, setAsk] = useState<AskStart | null>(null);
+  const [checking, setChecking] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const openAsk = (s: AskStart) => { setChecking(false); setAsk(s); };
+  const onAction = (a: NonNullable<PlanItem['action']>) => {
+    if (a === 'forecast' && tomorrow) { setAsk(null); setChecking(true); }
+  };
+  const panelOpen = !!ask || checking;
   const [showChanges, setShowChanges] = useState(false);
   const [showDone, setShowDone] = useState(false);
 
@@ -104,7 +116,7 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
     suggestions,
   };
 
-  const pick = (t: string) => setAsk(t === 'Log fridge temps' ? { text: '', voice: true } : { text: t });
+  const pick = (t: string) => openAsk(t === 'Log fridge temps' ? { text: '', voice: true } : { text: t });
 
   const saveFridge = (readings: Reading[]) => {
     const recheckAt = recheckFor(now);
@@ -115,8 +127,8 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
 
   const changes = plan.log.reduce((n, l) => n + l.changes.filter(c => !c.undone).length, 0);
   const words = headlineFor({ plan, now, siteId, me, g, lateN: late.length, salesGroup, handover, leadName, shiftEnd, left: shiftItems.length + (hero ? 1 : 0) + lateCards.length });
-  const hidden = ask && !wide ? { 'aria-hidden': true as const } : {};
-  const rowProps = { me, onTick };
+  const hidden = panelOpen && !wide ? { 'aria-hidden': true as const } : {};
+  const rowProps = { me, onTick, onAction };
 
   const cards = (
     <>
@@ -126,7 +138,7 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
   );
 
   const heroCard = hero
-    ? <HeroCard item={hero} now={now} isNow={g.now.includes(hero)} me={me} wide={wide} onTick={onTick} onUndo={onUndo} />
+    ? <HeroCard item={hero} now={now} isNow={g.now.includes(hero)} me={me} wide={wide} onTick={onTick} onUndo={onUndo} onAction={onAction} />
     : <Card><p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Nothing needs you right now.</p></Card>;
 
   let work: ReactNode;
@@ -238,6 +250,30 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
 
   const showCards = !recall && !handover;
   const column: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
+  const check = plan.items.find(i => i.id === FORECAST_CHECK);
+  const tomorrowCard = tomorrow && !recall && (
+    <TomorrowCard tomorrow={tomorrow} plan={plan} siteId={siteId} today={today} now={now} check={check} onOpen={() => onAction('forecast')} />
+  );
+  const checkPanel = checking && tomorrow && (
+    <TomorrowCheck
+      tomorrow={tomorrow}
+      today={today}
+      now={now}
+      name={name}
+      role={role}
+      wide={wide}
+      onClose={() => setChecking(false)}
+      onSaved={n => {
+        onCheckForecast();
+        setChecking(false);
+        setToast({
+          title: "Tomorrow's forecast checked",
+          detail: n ? `${n === 1 ? '1 change' : `${n} changes`} saved. The order and tomorrow's production use ${n === 1 ? 'it' : 'them'}.` : "No changes. The order and tomorrow's production use Pret's figures.",
+          undo: onUncheckForecast,
+        });
+      }}
+    />
+  );
 
   const askPanel = ask && (
     <AskEdify
@@ -288,21 +324,22 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
           </>
         )}
 
-        {wide && showCards && !ask ? (
+        {wide && showCards && !panelOpen ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(250px, 1fr)', gap: 14, marginTop: 16, alignItems: 'start' }}>
             <div style={column}>{work}</div>
-            <div style={column}>{cards}{record}</div>
+            <div style={column}>{cards}{tomorrowCard}{record}</div>
           </div>
         ) : (
           <div style={{ ...column, marginTop: words ? 14 : 12, maxWidth: wide && !showCards ? 640 : undefined }}>
             {showCards && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>{cards}</div>}
             {work}
+            {tomorrowCard}
             {record}
           </div>
         )}
       </div>
 
-      {!(wide && ask) && (
+      {!(wide && panelOpen) && (
         <div {...hidden} style={wide
           ? { position: 'sticky', bottom: 0, zIndex: 5, background: LAVENDER, borderTop: line, borderRadius: '0 0 24px 24px', padding: '10px 16px 2px' }
           : { flex: 'none', borderTop: line, background: LAVENDER, paddingTop: 8 }}
@@ -310,11 +347,11 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
           <div style={{ padding: wide ? '0 0 8px' : '0 12px 6px' }}>
             <Chips items={suggestions} onPick={pick} />
           </div>
-          <Dock placeholder="Ask, or tell Edify what happened" onAsk={t => setAsk({ text: t })} onMic={() => setAsk({ text: '', voice: true })} onPhoto={() => setAsk({ text: 'Add a photo' })} />
+          <Dock placeholder="Ask, or tell Edify what happened" onAsk={t => openAsk({ text: t })} onMic={() => openAsk({ text: '', voice: true })} onPhoto={() => openAsk({ text: 'Add a photo' })} />
         </div>
       )}
 
-      {ask && !wide && askPanel}
+      {!wide && (checkPanel || askPanel)}
     </div>
   );
 
@@ -322,7 +359,7 @@ export default function ShopHome({ plan, siteId, now, today, name, onUndo, onTic
   return (
     <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
       <div style={{ flex: 1, minWidth: 0 }}>{screen}</div>
-      {ask && askPanel}
+      {checkPanel || askPanel}
     </div>
   );
 }
@@ -413,7 +450,9 @@ function Pill({ text, changed }: { text: string; changed: boolean }) {
   );
 }
 
-function Row({ item, first, me, onTick, recallMode, inset }: { item: PlanItem; first: boolean; me: string; onTick: (id: string) => void; recallMode?: boolean; inset?: boolean }) {
+type OnAction = (a: NonNullable<PlanItem['action']>) => void;
+
+function Row({ item, first, me, onTick, onAction, recallMode, inset }: { item: PlanItem; first: boolean; me: string; onTick: (id: string) => void; onAction?: OnAction; recallMode?: boolean; inset?: boolean }) {
   const pill = pillFor(item, me, recallMode);
   const body = (
     <>
@@ -429,15 +468,18 @@ function Row({ item, first, me, onTick, recallMode, inset }: { item: PlanItem; f
   const style: CSSProperties = { display: 'grid', gridTemplateColumns: '46px minmax(0, 1fr)', gap: 8, alignItems: 'baseline', padding: inset ? '9px 12px' : '10px 0', color: NAVY, textDecoration: 'none' };
   return (
     <li style={{ borderTop: first || inset ? 'none' : line, background: inset ? '#fff' : undefined, borderRadius: inset ? 10 : undefined, marginTop: inset && !first ? 6 : 0 }}>
-      {item.href && !item.tickable ? <Link href={item.href} style={style}>{body}</Link> : <div style={style}>{body}</div>}
+      {item.action && onAction
+        ? <button type="button" onClick={() => onAction(item.action!)} style={{ ...style, width: '100%', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-primary)' }}>{body}</button>
+        : item.href && !item.tickable ? <Link href={item.href} style={style}>{body}</Link> : <div style={style}>{body}</div>}
     </li>
   );
 }
 
-function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo }: {
+function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo, onAction }: {
   items: PlanItem[]; after: number; shiftEnd: number | null; plan: Plan; now: number; wide: boolean; me: string;
-  onTick: (id: string) => void; onUndo: (id: string) => void;
+  onTick: (id: string) => void; onUndo: (id: string) => void; onAction: OnAction;
 }) {
+  const rowProps = { me, onTick, onAction };
   const [all, setAll] = useState(false);
   const rush: Rush | undefined = plan.rushes.find(r => r.to > now && (shiftEnd === null || r.from < shiftEnd));
   const before = rush ? items.filter(i => i.at < rush.from) : items;
@@ -457,7 +499,7 @@ function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo 
         <span style={{ fontSize: 13.5, fontWeight: 700 }}>{meta}</span>
       </div>
       <ol style={listReset}>
-        {shownBefore.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}
+        {shownBefore.map((i, k) => <Row key={i.id} item={i} first={k === 0} {...rowProps} />)}
       </ol>
       {rush && (shownBefore.length === before.length || all) && (
         <div style={{ background: CHANGED_BG, borderRadius: 14, padding: '10px 12px 12px', margin: '6px 0 4px' }}>
@@ -470,10 +512,10 @@ function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo 
               ? `Kept clear. Edify moved ${lower(count(standing.length, 'job'))} to ${hm(rush.from - 15)}.`
               : moves.length ? `You put ${lower(count(moves.length, 'job'))} back in the rush.` : 'Kept clear for the till.'}
           </p>
-          {inside.length > 0 && <ol style={{ ...listReset, marginTop: 8 }}>{inside.map((i, k) => <Row key={i.id} item={i} first={k === 0} inset me={me} onTick={onTick} />)}</ol>}
+          {inside.length > 0 && <ol style={{ ...listReset, marginTop: 8 }}>{inside.map((i, k) => <Row key={i.id} item={i} first={k === 0} inset {...rowProps} />)}</ol>}
         </div>
       )}
-      {all && later.length > 0 && <ol style={listReset}>{later.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}</ol>}
+      {all && later.length > 0 && <ol style={listReset}>{later.map((i, k) => <Row key={i.id} item={i} first={k === 0} {...rowProps} />)}</ol>}
       {(hidden > 0 || all) && (
         <button type="button" aria-expanded={all} onClick={() => setAll(a => !a)} style={textBtn}>{all ? 'Show fewer' : `Show ${hidden} more`}</button>
       )}
@@ -481,8 +523,9 @@ function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo 
   );
 }
 
-function HandingCard({ items, lead, me, onTick }: { items: PlanItem[]; lead: string; me: string; onTick: (id: string) => void }) {
+function HandingCard({ items, lead, me, onTick, onAction }: { items: PlanItem[]; lead: string; me: string; onTick: (id: string) => void; onAction: OnAction }) {
   const [all, setAll] = useState(false);
+  const rowProps = { me, onTick, onAction };
   const shown = all ? items : items.slice(0, 4);
   return (
     <Card style={{ padding: '14px 16px 8px' }}>
@@ -490,7 +533,7 @@ function HandingCard({ items, lead, me, onTick }: { items: PlanItem[]; lead: str
         <h2 style={h2}>{`Handing to ${lead}`}</h2>
         <span style={{ fontSize: 13.5, fontWeight: 700 }}>{`${items.length} ${items.length === 1 ? 'job' : 'jobs'}`}</span>
       </div>
-      <ol style={listReset}>{shown.map((i, k) => <Row key={i.id} item={i} first={k === 0} me={me} onTick={onTick} />)}</ol>
+      <ol style={listReset}>{shown.map((i, k) => <Row key={i.id} item={i} first={k === 0} {...rowProps} />)}</ol>
       {items.length > 4 && (
         <button type="button" aria-expanded={all} onClick={() => setAll(a => !a)} style={textBtn}>{all ? 'Show fewer' : `Show ${items.length - 4} more`}</button>
       )}
@@ -607,12 +650,12 @@ function DeliveriesCard({ drops, wide }: { wide: boolean; drops: { d: ReturnType
   );
 }
 
-function HeroCard({ item, now, isNow, me, wide, onTick, onUndo }: { item: PlanItem; now: number; isNow: boolean; me: string; wide: boolean; onTick: (id: string) => void; onUndo: (id: string) => void }) {
+function HeroCard({ item, now, isNow, me, wide, onTick, onUndo, onAction }: { item: PlanItem; now: number; isNow: boolean; me: string; wide: boolean; onTick: (id: string) => void; onUndo: (id: string) => void; onAction: OnAction }) {
   const late = item.state === 'late';
   const due = item.due ?? item.at;
   const withWho = item.who.filter(w => w !== me);
   const lead = isNow ? 'Do this now' : `Next · ${hm(item.at)}`;
-  const tail = withWho.length ? `with ${withWho.join(' and ')}` : item.kind === 'added' ? 'added by Edify' : `due ${hm(due)}`;
+  const tail = withWho.length ? `with ${withWho.join(' and ')}` : item.kind === 'added' ? 'added by Edify' : item.kind === 'forecast' ? `before ${hm(due)}` : `due ${hm(due)}`;
   const eyebrow = item.urgent ? `${item.from ? `From ${item.from}` : 'Now'} · due ${hm(due)}` : late ? `Late · was due ${hm(due)}` : isNow ? `${lead} · ${tail}` : lead;
   const [done, total] = (item.progress ?? '').split(' of ').map(Number);
   const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 44, padding: '0 24px', marginTop: 14, background: '#fff', color: NAVY, fontSize: 15, textDecoration: 'none' };
@@ -637,6 +680,8 @@ function HeroCard({ item, now, isNow, me, wide, onTick, onUndo }: { item: PlanIt
       ))}
       {item.tickable ? (
         <button type="button" onClick={() => onTick(item.id)} style={whiteBtn}>Done <Check size={17} aria-hidden /></button>
+      ) : item.action && item.cta ? (
+        <button type="button" onClick={() => onAction(item.action!)} style={{ ...whiteBtn, border: 'none', cursor: 'pointer' }}>{item.cta} <ArrowRight size={17} aria-hidden /></button>
       ) : item.href && item.cta ? (
         <Link href={item.href} style={whiteBtn}>{item.cta} <ArrowRight size={17} aria-hidden /></Link>
       ) : null}

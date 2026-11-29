@@ -11,6 +11,9 @@ import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/component
 
 export const DAY = 24 * 60;
 export const CUTOFF = 14 * 60;
+/** After this, the order and tomorrow's production use Pret's forecast as it stands. */
+export const FORECAST_DUE = CUTOFF - 30;
+export const FORECAST_CHECK = 'forecast-check';
 
 export const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 export const hm = (m: number) => {
@@ -81,8 +84,12 @@ export type DemoEvent = {
 /** Pret's limit on the fridge temperatures checklist. */
 export const FRIDGE_LIMIT = 5;
 
-/** `day` is the date the demo was last played, so a new day starts clean. */
-export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number>; day?: string };
+/**
+ * `day` is the date the demo was last played, so a new day starts clean.
+ * `firstVersion` is the fixed plan shop one starts with: Edify lays the day
+ * out but doesn't re-plan when something happens.
+ */
+export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number>; day?: string; firstVersion?: boolean };
 
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -90,7 +97,7 @@ export type Mark = { text: string; changeId: string };
 
 export type PlanItem = {
   id: string;
-  kind: 'task' | 'delivery' | 'order' | 'recall' | 'added';
+  kind: 'task' | 'delivery' | 'order' | 'recall' | 'added' | 'forecast';
   title: string;
   detail?: string;
   from?: string;
@@ -111,6 +118,8 @@ export type PlanItem = {
   cta?: string;
   /** Ticked off in the plan rather than in a checklist. */
   tickable?: boolean;
+  /** Opens a screen inside the day plan rather than another page. */
+  action?: 'forecast';
   progress?: string;
   delivery?: DeliveryStatus;
   marks: Mark[];
@@ -240,8 +249,13 @@ function deliveryItems(siteId: string, now: number): PlanItem[] {
 
 // ── The plan ────────────────────────────────────────────────────────
 
-export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date; approval?: ApprovalAsk | null }): Plan {
+export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
+  siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date; approval?: ApprovalAsk | null;
+  /** Pret's forecast for tomorrow: when it came in, and how many lines the GM has changed. */
+  forecast?: { arrived: string; changes: number } | null;
+}): Plan {
   const now = demo.clock;
+  const replan = !demo.firstVersion;
   const shop = shopOf(siteId);
   const open = shop ? toMin(shop.open) : 6 * 60;
   const close = shop ? toMin(shop.close) : 18 * 60;
@@ -305,6 +319,35 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
   }
   items.push(order);
 
+  // The GM's first job: look at Pret's forecast for tomorrow. It's optional, so it never goes late;
+  // if nobody checks it, Pret's figures stand at the deadline.
+  let check: PlanItem | null = null;
+  if (forecast) {
+    const checkedAt = demo.ticked[FORECAST_CHECK];
+    const checked = checkedAt !== undefined && checkedAt <= now && checkedAt < FORECAST_DUE;
+    const lapsed = !checked && now >= FORECAST_DUE;
+    const changes = forecast.changes === 0 ? 'no changes' : forecast.changes === 1 ? '1 change' : `${forecast.changes} changes`;
+    check = {
+      id: FORECAST_CHECK,
+      kind: 'forecast',
+      title: "Check tomorrow's forecast",
+      detail: `Pret's forecast for tomorrow came in at ${forecast.arrived}. Change anything that looks wrong. At ${hm(FORECAST_DUE)} the order and tomorrow's production use it as it stands.`,
+      from: 'Pret',
+      at: shift ? shift[0] : open,
+      due: FORECAST_DUE,
+      flexible: true,
+      who: myName ? [myName] : [],
+      state: checked || lapsed ? 'done' : 'open',
+      doneText: checked ? `${hm(checkedAt)}, ${changes}` : lapsed ? `Pret's figures used at ${hm(FORECAST_DUE)}` : undefined,
+      action: 'forecast',
+      cta: 'Check it',
+      marks: [],
+    };
+    items.push(check);
+    if (checked) order.detail = `${order.detail} It uses tomorrow's forecast as you checked it at ${hm(checkedAt)}.`;
+    else if (lapsed) order.detail = `${order.detail} It uses Pret's forecast for tomorrow as it came in.`;
+  }
+
   const open_ = (i: PlanItem) => i.state !== 'done';
   const movable = (i: PlanItem) => open_(i) && !i.fixed && (i.kind === 'task' || i.kind === 'order') && i.at < DAY;
   const byAt = (a: PlanItem, b: PlanItem) => a.at - b.at;
@@ -315,7 +358,7 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
   // Before opening: keep the rushes clear of anything that can be done earlier.
   begin('plan', open - 30, 'Planned your day');
   const floor = shift ? Math.max(shift[0], open) : open;
-  for (const item of items.filter(movable).sort(byAt)) {
+  for (const item of replan ? items.filter(movable).sort(byAt) : []) {
     // A deadline at the end of a rush still means doing it during the rush.
     const rush = rushes.find(r => item.at > r.from && item.at <= r.to);
     if (!rush) continue;
@@ -335,6 +378,7 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
     if (ev.kind === 'ahead' || ev.kind === 'behind') {
       const ahead = ev.kind === 'ahead';
       pace = PACE[ev.kind];
+      if (!replan) continue;
       begin(ev.id, t, `Sales ${ahead ? `${PACE.ahead}% ahead of` : `${-PACE.behind}% behind`} forecast`);
       const run = shop?.hub ? undefined : nextHubRun(t + 20);
 
@@ -423,7 +467,7 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
         check.doneText = `${hm(t)}, by voice`;
       }
       const over = ev.readings.filter(r => r.temp > FRIDGE_LIMIT);
-      if (over.length && ev.recheckAt !== undefined) {
+      if (replan && over.length && ev.recheckAt !== undefined) {
         const id = `${ev.id}:recheck`;
         const names = over.map(r => lower(r.name)).join(' and ');
         if (change(id, `Added a recheck of ${names} at ${hm(ev.recheckAt)}: ${over.map(r => `${r.temp}°C`).join(', ')} is over the ${FRIDGE_LIMIT}°C limit`)) {
@@ -473,7 +517,7 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
       const mine = items
         .filter(i => movable(i) && i.kind === 'task' && i.at >= t - 30 && i.at <= t + 45 && (!i.who.length || i.who.includes(myName)))
         .sort(byAt)[0];
-      if (mine) {
+      if (mine && replan) {
         const helper = helperAt(siteId, mine.at, me?.name ?? '');
         const hid = `${ev.id}:hand`;
         if (helper) {
@@ -487,7 +531,7 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
           mine.at += 30;
         }
       }
-      const run = shop?.hub ? undefined : nextHubRun(t);
+      const run = shop?.hub || !replan ? undefined : nextHubRun(t);
       if (run) {
         const rid = `${ev.id}:run`;
         if (change(rid, `${hubName(run)} took Egg & Cress off the ${hm(run.at)} run`)) {
@@ -495,6 +539,18 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
           run.marks.push({ text: 'Egg & Cress taken off because of the recall', changeId: rid });
         }
       }
+    }
+  }
+
+  // A check that hasn't happened yet waits out the rush, as long as it still lands before the deadline.
+  const waited = check?.state === 'open' ? rushes.filter(r => r.from <= now && r.from > check!.at && r.to + 15 < FORECAST_DUE).pop() : undefined;
+  if (replan && check && waited) {
+    const to = waited.to + 15;
+    begin(`forecast:${waited.label}`, waited.from, `The ${lower(waited.label)} started`);
+    const id = `forecast:${waited.label}:move`;
+    if (change(id, `Moved check tomorrow's forecast to ${hm(to)}, after the ${lower(waited.label)}. It still lands before ${hm(FORECAST_DUE)}`)) {
+      check.marks.push({ text: `Moved to after the ${lower(waited.label)}`, changeId: id });
+      check.at = to;
     }
   }
 
@@ -509,7 +565,8 @@ export function planDay({ siteId, todo, demo, me, today, approval }: { siteId: s
   }
 
   items.sort((a, b) => a.at - b.at || Number(!!b.urgent) - Number(!!a.urgent));
-  return { items, log: log.filter(g => g.changes.length || g.id !== 'plan'), pace, rushes, shift, open, close };
+  log.sort((a, b) => a.at - b.at);
+  return { items, log: log.filter(g => g.changes.length || (replan && g.id !== 'plan')), pace, rushes, shift, open, close };
 }
 
 // ── Reading the plan ────────────────────────────────────────────────
