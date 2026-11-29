@@ -316,7 +316,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
               <div ref={searchRef}>
                 <ProductSearch
-                  title="Add to your orders"
+                  title="Add to your order"
                   placeholder="Search every supplier's products"
                   label="Search every supplier's products. Each product goes on its supplier's order."
                   products={fixtures.catalogue}
