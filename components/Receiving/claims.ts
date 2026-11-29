@@ -77,6 +77,34 @@ export const describeClaim = (c: Claim) => {
   return `${c.qty} ${r.label.toLowerCase()}${extra}`;
 };
 
+/**
+ * Chilled and frozen goods are probed once per delivery, on arrival. A reading over the
+ * limit means the goods are rejected and claimed, or kept with a reason the
+ * food safety team can check later.
+ */
+export type TempGroup = { id: 'chilled' | 'frozen'; label: string; limit: number; matches: RegExp; except?: RegExp };
+
+export const TEMP_GROUPS: TempGroup[] = [
+  { id: 'chilled', label: 'Chilled', limit: 5, matches: /milk|cream|butter|yog|cheese|spinach|rocket|salad|leaves|ham|chicken|salmon|houmous/i, except: /oat milk|ice cream/i },
+  { id: 'frozen', label: 'Frozen', limit: -15, matches: /frozen|ice cream/i },
+];
+
+export const tempGroupOf = (name: string) => TEMP_GROUPS.find(g => g.matches.test(name) && !g.except?.test(name));
+
+export type TempCheck = { reading: string; action?: 'reject' | 'keep'; note?: string; photo?: ClaimPhoto };
+
+export const tooWarm = (g: TempGroup, t?: TempCheck) => !!t?.reading.trim() && Number(t.reading) > g.limit;
+
+export function tempProblem(g: TempGroup, t?: TempCheck): string | null {
+  const what = g.label.toLowerCase();
+  if (!t?.reading.trim() || Number.isNaN(Number(t.reading))) return `Probe the ${what} items.`;
+  if (!tooWarm(g, t)) return null;
+  if (!t.action) return `Say what you did with the warm ${what} items.`;
+  if (t.action === 'reject' && !t.photo) return 'Add a photo of the probe reading.';
+  if (t.action === 'keep' && !t.note?.trim()) return `Say why you kept the ${what} items.`;
+  return null;
+}
+
 /** One credit note per reason, as the photo delivery flow does, sent to the supplier as soon as the delivery is accepted. */
 export function raiseClaims(input: { claims: Claim[]; supplier: string; grnNumber: string; by: string; lineName: (lineId: string) => string }): CreditNote[] {
   const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

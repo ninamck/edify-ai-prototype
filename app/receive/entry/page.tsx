@@ -160,6 +160,7 @@ function EntryContent() {
             alts: String(data.alternatives.length),
           });
           if (recordedGRN) params.set('grn', recordedGRN.grnNumber);
+          if (data.temperatures.length) params.set('temps', data.temperatures.join('|'));
           if (data.claims.length > 0) {
             const notes = raiseClaims({
               claims: data.claims,

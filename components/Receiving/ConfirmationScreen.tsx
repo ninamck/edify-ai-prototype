@@ -19,6 +19,8 @@ interface ConfirmationScreenProps {
   /** Credit notes raised from this delivery's claims. */
   creditRefs?: string[];
   creditTotal?: number;
+  /** Probe readings taken on arrival, e.g. "Chilled 3°C". */
+  temperatures?: string[];
   onViewCredits?: () => void;
   onBackToDeliveries: () => void;
   onViewMaster?: () => void;
@@ -37,6 +39,7 @@ export default function ConfirmationScreen({
   openPoNumbers = [],
   creditRefs = [],
   creditTotal = 0,
+  temperatures = [],
   onViewCredits,
   onBackToDeliveries,
   onViewMaster,
@@ -99,6 +102,7 @@ export default function ConfirmationScreen({
           <SummaryRow label="Supplier" value={supplier} />
           <SummaryRow label="Purchase Orders" value={poNumbers.join(', ')} />
           <SummaryRow label="Confirmed By" value={receivedBy} />
+          {temperatures.length > 0 && <SummaryRow label="Temperatures" value={temperatures.join(' · ')} />}
           <div>
             <span style={{ color: 'var(--color-text-secondary)' }}>Status</span>
             <div style={{ marginTop: '4px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -128,7 +132,7 @@ export default function ConfirmationScreen({
               <>
                 {' '}
                 <button type="button" onClick={onViewCredits} style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', fontWeight: 700, color: 'var(--color-accent-deep)', textDecoration: 'underline', cursor: 'pointer' }}>
-                  Track them in credit notes
+                  {creditRefs.length === 1 ? 'Track it in credit notes' : 'Track them in credit notes'}
                 </button>
               </>
             )}

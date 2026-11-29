@@ -10,8 +10,8 @@ import { ScanCaptureModal, LineActionModal, AddCatalogueItemModal, type Catalogu
 import { formatPrice } from '@/components/Suppliers/fixtures';
 import { BASE_CURRENCY, formatDual, fxRateLabel } from '@/lib/currency';
 import { Camera, X } from 'lucide-react';
-import ClaimSheet from './ClaimSheet';
-import { claimValue, countReason, describeClaim, reasonById, takenOutOfStock, type Claim } from './claims';
+import ClaimSheet, { PhotoPicker } from './ClaimSheet';
+import { TEMP_GROUPS, claimValue, countReason, describeClaim, reasonById, takenOutOfStock, tempGroupOf, tempProblem, tooWarm, type Claim, type TempCheck, type TempGroup } from './claims';
 
 interface ReceivedLine {
   poLineId: string;
@@ -37,6 +37,8 @@ interface ReceivingScreenProps {
     alternatives: StagedAlternative[];
     extras: CatalogueExtra[];
     claims: Claim[];
+    /** "Chilled 3°C", one per group probed, for the delivery record. */
+    temperatures: string[];
   }) => void;
   onBack: () => void;
   onAddPO: () => void;
@@ -77,6 +79,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const [lineActionLine, setLineActionLine] = useState<POLine | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [claimFor, setClaimFor] = useState<{ line: POLine; claim?: Claim } | null>(null);
+  const [temps, setTemps] = useState<Partial<Record<TempGroup['id'], TempCheck>>>({});
 
   const poForLine = (lineId: string): PO => pos.find(p => p.lines.some(l => l.id === lineId)) ?? pos[0];
   const modalPO = altModal?.line ? poForLine(altModal.line.id) : pos[0];
@@ -195,21 +198,41 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     if (resolutionMap[l.id] !== 'Request credit note' || arrived >= l.expectedQty) return [];
     return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: l.expectedQty - arrived, price: l.price }];
   });
-  const allClaims = [...countClaims, ...claims];
-  const creditTotal = allClaims.reduce((s, c) => s + claimValue(c), 0);
   const claimsOn = (lineId: string) => claims.filter(c => c.lineId === lineId);
+
+  const tempGroups = TEMP_GROUPS.map(g => ({ group: g, lines: allLines.filter(l => !substitutedLineIds.has(l.id) && tempGroupOf(l.name)?.id === g.id) })).filter(t => t.lines.length > 0);
+  // Rejecting a warm group claims whatever of it is still going into stock, with the one probe photo as evidence.
+  const tempClaims: Claim[] = tempGroups.flatMap(({ group, lines }) => {
+    const t = temps[group.id];
+    if (!tooWarm(group, t) || t?.action !== 'reject' || !t.photo) return [];
+    return lines.flatMap(l => {
+      const qty = (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id);
+      return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: l.price, detail: t.reading, photo: t.photo }] : [];
+    });
+  });
+  const stockClaims = [...claims, ...tempClaims];
+  const allClaims = [...countClaims, ...stockClaims];
+  const creditTotal = allClaims.reduce((s, c) => s + claimValue(c), 0);
+  const tempBlocker = tempGroups.map(({ group }) => tempProblem(group, temps[group.id])).find(Boolean) ?? null;
+  const setTemp = (id: TempGroup['id'], patch: Partial<TempCheck>) => setTemps(prev => ({ ...prev, [id]: { reading: '', ...prev[id], ...patch } }));
+  const canAccept = canConfirm && !tempBlocker;
 
   const handleConfirm = () => {
     onConfirm({
       invoiceNumber,
       lines: allLines.map(l => ({
         poLineId: l.id,
-        receivedQty: (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id),
-        resolution: resolutionMap[l.id] ?? (claimsOn(l.id).length ? 'Request credit note' : undefined),
+        receivedQty: (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(stockClaims, l.id),
+        resolution: resolutionMap[l.id] ?? (stockClaims.some(c => c.lineId === l.id) ? 'Request credit note' : undefined),
       })),
       alternatives,
       extras,
       claims: allClaims,
+      temperatures: tempGroups.map(({ group }) => {
+        const t = temps[group.id]!;
+        const outcome = !tooWarm(group, t) ? '' : t.action === 'reject' ? ', rejected' : `, kept: ${t.note?.trim()}`;
+        return `${group.label} ${t.reading}°C${outcome}`;
+      }),
     });
   };
 
@@ -296,7 +319,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           return <Stepper value={0} onChange={() => {}} label={row.line.name} disabled />;
         }
         const arrived = receivedMap[row.line.id] ?? row.line.expectedQty;
-        const out = takenOutOfStock(claims, row.line.id);
+        const out = takenOutOfStock(stockClaims, row.line.id);
         return (
           <div>
             <Stepper value={arrived} onChange={(v) => setQty(row.line.id, v)} label={row.line.name} />
@@ -343,7 +366,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           return <StatusBadge status="Substitution sent" variant="warning" />;
         }
         const v = getVarianceLabel(row.line.expectedQty, receivedMap[row.line.id] ?? row.line.expectedQty);
-        if (!v) return claimsOn(row.line.id).length ? <StatusBadge status="Claimed" variant="warning" /> : <StatusBadge status="OK" variant="success" />;
+        if (!v) return stockClaims.some(c => c.lineId === row.line.id) ? <StatusBadge status="Claimed" variant="warning" /> : <StatusBadge status="OK" variant="success" />;
         return <StatusBadge status={v.label} variant={v.variant} />;
       },
     },
@@ -361,7 +384,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         }
         if (substitutedLineIds.has(row.line.id)) return null;
         const arrived = receivedMap[row.line.id] ?? row.line.expectedQty;
-        const room = arrived - takenOutOfStock(claims, row.line.id);
+        const room = arrived - takenOutOfStock(stockClaims, row.line.id);
         return (
           <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end' }}>
             {room > 0 && (
@@ -517,6 +540,27 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           emptyText="No line items"
         />
       </div>
+
+      {tempGroups.length > 0 && (
+        <div style={{ marginTop: '24px', padding: '18px', borderRadius: '10px', border: '1px solid var(--color-border-subtle)', background: '#fff' }}>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Temperatures on arrival</h3>
+          <p style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
+            Probe one item from each group before you put it away.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {tempGroups.map(({ group, lines }) => (
+              <TempRow
+                key={group.id}
+                group={group}
+                names={lines.map(l => l.name)}
+                check={temps[group.id]}
+                claimed={tempClaims.filter(c => lines.some(l => l.id === c.lineId)).reduce((s, c) => s + claimValue(c), 0)}
+                onChange={patch => setTemp(group.id, patch)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Variance resolution section */}
       {varianceLines.length > 0 && (
@@ -768,20 +812,23 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
       )}
 
       {/* Confirm button */}
-      <div style={{ marginTop: '28px', display: 'flex', justifyContent: 'flex-end' }}>
+      <div style={{ marginTop: '28px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+        {canConfirm && tempBlocker && (
+          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{tempBlocker}</span>
+        )}
         <button
-          disabled={!canConfirm}
+          disabled={!canAccept}
           onClick={handleConfirm}
           style={{
             padding: '12px 32px',
             borderRadius: '8px',
-            background: canConfirm ? 'var(--color-accent-active)' : 'var(--color-bg-hover)',
-            color: canConfirm ? '#fff' : 'var(--color-text-secondary)',
-            border: canConfirm ? 'none' : '1px solid var(--color-border)',
+            background: canAccept ? 'var(--color-accent-active)' : 'var(--color-bg-hover)',
+            color: canAccept ? '#fff' : 'var(--color-text-secondary)',
+            border: canAccept ? 'none' : '1px solid var(--color-border)',
             fontWeight: 700,
             fontSize: '15px',
             fontFamily: 'var(--font-primary)',
-            cursor: canConfirm ? 'pointer' : 'not-allowed',
+            cursor: canAccept ? 'pointer' : 'not-allowed',
             transition: 'all 0.15s',
           }}
         >
@@ -841,6 +888,71 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           onSave={addAlternative}
           onClose={() => setAltModal(null)}
         />
+      )}
+    </div>
+  );
+}
+
+function TempRow({ group, names, check, claimed, onChange }: { group: TempGroup; names: string[]; check?: TempCheck; claimed: number; onChange: (patch: Partial<TempCheck>) => void }) {
+  const id = `temp-${group.id}`;
+  const warm = tooWarm(group, check);
+  const within = !!check?.reading.trim() && !warm && !Number.isNaN(Number(check.reading));
+  const which = names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ');
+  const choice = (on: boolean): React.CSSProperties => ({
+    minHeight: '36px', padding: '0 14px', borderRadius: '100px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer',
+    border: on ? '1.5px solid var(--color-accent-active)' : '1.5px solid var(--color-border)', background: on ? 'var(--color-accent-active)' : '#fff', color: on ? '#fff' : 'var(--color-text-primary)',
+  });
+  return (
+    <div style={{ padding: '12px 14px', borderRadius: '10px', background: warm ? 'var(--color-error-light)' : 'var(--color-bg-hover)', border: `1px solid ${warm ? 'var(--color-error-border)' : 'transparent'}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <label htmlFor={id} style={{ display: 'block', fontSize: '14.5px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>{which} · {group.limit}°C or below</span>
+        </div>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <input
+            id={id}
+            inputMode="decimal"
+            value={check?.reading ?? ''}
+            onChange={e => onChange({ reading: e.target.value.replace(/[^\d.-]/g, '') })}
+            placeholder="—"
+            style={{ width: '76px', minHeight: '40px', padding: '0 10px', boxSizing: 'border-box', borderRadius: '8px', border: '1.5px solid var(--color-border)', background: '#fff', fontSize: '16px', fontWeight: 700, fontFamily: 'var(--font-primary)', textAlign: 'right', color: 'var(--color-text-primary)' }}
+          />
+          <span style={{ fontSize: '15px', fontWeight: 600 }}>°C</span>
+        </div>
+        {within && <StatusBadge status="Within limit" variant="success" />}
+        {warm && <StatusBadge status="Too warm" variant="error" />}
+      </div>
+
+      {warm && (
+        <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+            {check!.reading}°C is above {group.limit}°C. What did you do?
+          </span>
+          <div role="radiogroup" aria-label={`What you did with the warm ${group.label.toLowerCase()} items`} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" role="radio" aria-checked={check?.action === 'reject'} onClick={() => onChange({ action: 'reject' })} style={choice(check?.action === 'reject')}>Rejected them</button>
+            <button type="button" role="radio" aria-checked={check?.action === 'keep'} onClick={() => onChange({ action: 'keep' })} style={choice(check?.action === 'keep')}>Kept them</button>
+          </div>
+          {check?.action === 'reject' && (
+            <>
+              <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+                {claimed > 0
+                  ? `Edify claims them as too warm, £${claimed.toFixed(2)}, and keeps them out of stock.`
+                  : 'Add a photo of the probe reading. Edify claims them as too warm and keeps them out of stock.'}
+              </span>
+              <PhotoPicker photo={check.photo} of="the probe reading" onChange={photo => onChange({ photo })} />
+            </>
+          )}
+          {check?.action === 'keep' && (
+            <input
+              aria-label={`Why you kept the ${group.label.toLowerCase()} items`}
+              value={check.note ?? ''}
+              onChange={e => onChange({ note: e.target.value })}
+              placeholder="Why? e.g. Re-probed at 4°C after 10 minutes"
+              style={{ width: '100%', minHeight: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: '1.5px solid var(--color-border)', background: '#fff', fontSize: '14px', fontWeight: 500, fontFamily: 'var(--font-primary)' }}
+            />
+          )}
+        </div>
       )}
     </div>
   );

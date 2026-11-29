@@ -17,6 +17,7 @@ function ConfirmedContent() {
   const openPoNumbers = (searchParams.get('openpos') ?? '').split(',').filter(Boolean);
   const creditRefs = (searchParams.get('credits') ?? '').split(',').filter(Boolean);
   const creditTotal = Number(searchParams.get('credit') ?? 0);
+  const temperatures = (searchParams.get('temps') ?? '').split('|').filter(Boolean);
 
   const grnNumber = searchParams.get('grn') ?? `GRN-${1245 + Math.floor(Math.random() * 10)}`;
 
@@ -32,6 +33,7 @@ function ConfirmedContent() {
       openPoNumbers={openPoNumbers}
       creditRefs={creditRefs}
       creditTotal={creditTotal}
+      temperatures={temperatures}
       onViewCredits={() => router.push('/credit-notes')}
       receivedBy="Ed Barry"
       onBackToDeliveries={() => router.push('/receive/upcoming')}

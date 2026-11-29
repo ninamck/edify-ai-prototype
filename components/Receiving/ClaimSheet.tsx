@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Camera, Check, ChevronDown, ImageIcon, Minus, Plus, X } from 'lucide-react';
-import { CLAIM_REASONS, claimReady, claimValue, reasonById, type Claim, type ClaimReasonId } from './claims';
+import { CLAIM_REASONS, claimReady, claimValue, reasonById, type Claim, type ClaimPhoto, type ClaimReasonId } from './claims';
 
 type Line = { id: string; name: string; unit: string; price: number };
 
@@ -27,7 +27,6 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
   const [draft, setDraft] = useState<Claim>(() => claim ?? { id: `claim-${Date.now()}`, lineId: line.id, reason: 'damaged', qty: Math.min(1, most), price: line.price });
   const [picking, setPicking] = useState(!claim);
   const [tried, setTried] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const reason = reasonById(draft.reason);
   const problem = claimReady(draft);
   const set = (patch: Partial<Claim>) => setDraft(d => ({ ...d, ...patch }));
@@ -37,9 +36,6 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [onClose, picking]);
-
-  const takePhoto = (src: string, name: string) =>
-    set({ photo: { src, name, takenAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) } });
 
   const save = () => {
     setTried(true);
@@ -87,39 +83,7 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
 
           {reason.photo !== 'none' && (
             <Field label={`Photo of ${reason.photoOf ?? 'the problem'}`} note={reason.photo === 'required' ? `${supplier} needs this to approve it` : 'Optional'}>
-              {draft.photo ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, background: 'rgba(0,28,53,0.04)' }}>
-                  {draft.photo.src === DEMO_PHOTO ? (
-                    <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 56, height: 56, borderRadius: 8, background: 'rgba(0,28,53,0.1)', color: 'var(--color-text-secondary)', flexShrink: 0 }}><ImageIcon size={22} /></span>
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={draft.photo.src} alt={`Photo of ${reason.photoOf}`} style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{draft.photo.name}</div>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>Taken {draft.photo.takenAt}</div>
-                  </div>
-                  <button type="button" onClick={() => fileRef.current?.click()} style={linkBtn}>Retake</button>
-                  <button type="button" onClick={() => set({ photo: undefined })} aria-label="Remove photo" style={iconBtn}><X size={16} aria-hidden /></button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                  <button type="button" onClick={() => fileRef.current?.click()} style={secondaryBtn}><Camera size={16} aria-hidden /> Take a photo</button>
-                  <button type="button" onClick={() => takePhoto(DEMO_PHOTO, `IMG_${4000 + Math.floor(Math.random() * 999)}.jpg`)} style={linkBtn}>Use a demo photo</button>
-                </div>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                hidden
-                onChange={e => {
-                  const f = e.target.files?.[0];
-                  if (f) takePhoto(URL.createObjectURL(f), f.name);
-                  e.target.value = '';
-                }}
-              />
+              <PhotoPicker photo={draft.photo} of={reason.photoOf ?? 'the problem'} onChange={photo => set({ photo })} />
             </Field>
           )}
         </div>
@@ -139,6 +103,49 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
         </div>
       </div>
     </div>
+  );
+}
+
+/** Camera on a phone, file picker on a laptop. "Use a demo photo" keeps a demo moving without a real picture. */
+export function PhotoPicker({ photo, of, onChange }: { photo?: ClaimPhoto; of: string; onChange: (photo?: ClaimPhoto) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const take = (src: string, name: string) => onChange({ src, name, takenAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
+  return (
+    <>
+      {photo ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, background: 'rgba(0,28,53,0.04)' }}>
+          {photo.src === DEMO_PHOTO ? (
+            <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 56, height: 56, borderRadius: 8, background: 'rgba(0,28,53,0.1)', color: 'var(--color-text-secondary)', flexShrink: 0 }}><ImageIcon size={22} /></span>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo.src} alt={`Photo of ${of}`} style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+          )}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{photo.name}</div>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>Taken {photo.takenAt}</div>
+          </div>
+          <button type="button" onClick={() => fileRef.current?.click()} style={linkBtn}>Retake</button>
+          <button type="button" onClick={() => onChange(undefined)} aria-label="Remove photo" style={iconBtn}><X size={16} aria-hidden /></button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => fileRef.current?.click()} style={secondaryBtn}><Camera size={16} aria-hidden /> Take a photo</button>
+          <button type="button" onClick={() => take(DEMO_PHOTO, `IMG_${4000 + Math.floor(Math.random() * 999)}.jpg`)} style={linkBtn}>Use a demo photo</button>
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={e => {
+          const f = e.target.files?.[0];
+          if (f) take(URL.createObjectURL(f), f.name);
+          e.target.value = '';
+        }}
+      />
+    </>
   );
 }
 
