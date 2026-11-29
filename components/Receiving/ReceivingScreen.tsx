@@ -213,7 +213,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   // Rejecting a warm group claims whatever of it is still going into stock, with the one probe photo as evidence.
   const tempClaims: Claim[] = tempGroups.flatMap(({ group, lines }) => {
     const t = temps[group.id];
-    if (!tooWarm(group, t) || t?.action !== 'reject' || !t.photo) return [];
+    if (!tooWarm(group, t) || !t?.photo) return [];
     return lines.flatMap(l => {
       const qty = (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id);
       return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: priceOf(l), detail: t.reading, photo: t.photo }] : [];
@@ -240,8 +240,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
       claims: allClaims,
       temperatures: tempGroups.map(({ group }) => {
         const t = temps[group.id]!;
-        const outcome = !tooWarm(group, t) ? '' : t.action === 'reject' ? ', rejected' : `, kept: ${t.note?.trim()}`;
-        return `${group.label} ${t.reading}°C${outcome}`;
+        return `${group.label} ${t.reading}°C${tooWarm(group, t) ? ', rejected' : ''}`;
       }),
     });
   };
@@ -954,16 +953,12 @@ function TempRow({ group, check, claimed, onChange }: { group: TempGroup; check?
   const id = `temp-${group.id}`;
   const warm = tooWarm(group, check);
   const within = !!check?.reading.trim() && !warm && !Number.isNaN(Number(check.reading));
-  const choice = (on: boolean): React.CSSProperties => ({
-    minHeight: '36px', padding: '0 14px', borderRadius: '100px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer',
-    border: on ? '1.5px solid var(--color-accent-active)' : '1.5px solid var(--color-border)', background: on ? 'var(--color-accent-active)' : '#fff', color: on ? '#fff' : 'var(--color-text-primary)',
-  });
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <label htmlFor={id} style={{ flex: 1, fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
         {within && <StatusBadge status="Within limit" variant="success" />}
-        {warm && <StatusBadge status="Too warm" variant="error" />}
+        {warm && <StatusBadge status="Rejected" variant="error" />}
         <div style={{ display: 'inline-flex', alignItems: 'center', width: '140px', height: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: `1.5px solid ${warm ? 'var(--color-error)' : 'var(--color-border)'}`, background: '#fff' }}>
           <input
             id={id}
@@ -978,33 +973,14 @@ function TempRow({ group, check, claimed, onChange }: { group: TempGroup; check?
       </div>
 
       {warm && (
-        <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-            {check!.reading}°C is above {group.limit}°C. What did you do?
+        <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+            <strong style={{ color: 'var(--color-text-primary)' }}>{check!.reading}°C is above {group.limit}°C, so send these back.</strong>{' '}
+            {claimed > 0
+              ? `Edify claims £${claimed.toFixed(2)} from the supplier and keeps them out of stock.`
+              : 'Add a photo of the probe reading and Edify claims them from the supplier. Re-probed and it passed? Change the reading.'}
           </span>
-          <div role="radiogroup" aria-label={`What you did with the warm ${group.label.toLowerCase()} items`} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button type="button" role="radio" aria-checked={check?.action === 'reject'} onClick={() => onChange({ action: 'reject' })} style={choice(check?.action === 'reject')}>Rejected them</button>
-            <button type="button" role="radio" aria-checked={check?.action === 'keep'} onClick={() => onChange({ action: 'keep' })} style={choice(check?.action === 'keep')}>Kept them</button>
-          </div>
-          {check?.action === 'reject' && (
-            <>
-              <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-                {claimed > 0
-                  ? `Edify claims them as too warm, £${claimed.toFixed(2)}, and keeps them out of stock.`
-                  : 'Add a photo of the probe reading. Edify claims them as too warm and keeps them out of stock.'}
-              </span>
-              <PhotoPicker photo={check.photo} of="the probe reading" onChange={photo => onChange({ photo })} />
-            </>
-          )}
-          {check?.action === 'keep' && (
-            <input
-              aria-label={`Why you kept the ${group.label.toLowerCase()} items`}
-              value={check.note ?? ''}
-              onChange={e => onChange({ note: e.target.value })}
-              placeholder="Why? e.g. Re-probed at 4°C after 10 minutes"
-              style={{ width: '100%', minHeight: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: '1.5px solid var(--color-border)', background: '#fff', fontSize: '14px', fontWeight: 500, fontFamily: 'var(--font-primary)' }}
-            />
-          )}
+          <PhotoPicker photo={check!.photo} of="the probe reading" onChange={photo => onChange({ photo })} />
         </div>
       )}
     </div>

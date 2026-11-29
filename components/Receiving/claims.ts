@@ -91,17 +91,14 @@ export const TEMP_GROUPS: TempGroup[] = [
 
 export const tempGroupOf = (name: string) => TEMP_GROUPS.find(g => g.matches.test(name) && !g.except?.test(name));
 
-export type TempCheck = { reading: string; action?: 'reject' | 'keep'; note?: string; photo?: ClaimPhoto };
+/** A reading over the limit always rejects the group. A re-probe that passes is entered as a new reading. */
+export type TempCheck = { reading: string; photo?: ClaimPhoto };
 
 export const tooWarm = (g: TempGroup, t?: TempCheck) => !!t?.reading.trim() && Number(t.reading) > g.limit;
 
 export function tempProblem(g: TempGroup, t?: TempCheck): string | null {
-  const what = g.label.toLowerCase();
-  if (!t?.reading.trim() || Number.isNaN(Number(t.reading))) return `Probe the ${what} items.`;
-  if (!tooWarm(g, t)) return null;
-  if (!t.action) return `Say what you did with the warm ${what} items.`;
-  if (t.action === 'reject' && !t.photo) return 'Add a photo of the probe reading.';
-  if (t.action === 'keep' && !t.note?.trim()) return `Say why you kept the ${what} items.`;
+  if (!t?.reading.trim() || Number.isNaN(Number(t.reading))) return `Probe the ${g.label.toLowerCase()} items.`;
+  if (tooWarm(g, t) && !t.photo) return 'Add a photo of the probe reading.';
   return null;
 }
 
