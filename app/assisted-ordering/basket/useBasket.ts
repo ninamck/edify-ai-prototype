@@ -8,6 +8,7 @@ import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs } from '@/components/Pret/or
 import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
+import { freshnessAt, readLiveDemo } from '@/components/Stock/live/liveStock';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { formatShortDate, formatTime, toBase } from './format';
 import { needsReason } from './logic';
@@ -65,10 +66,12 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     return saved && new Date(saved.savedAt).getTime() > cutOffs(now).last.cutOffAt.getTime() ? saved : null;
   });
 
-  const fixtures = useMemo<Fixtures>(() => {
-    const built = buildFixtures(now, site, { counts, arrived });
-    return demo.staleStock ? { ...built, stockAt: formatTime(new Date(now.getTime() - 190 * 60_000)) } : built;
-  }, [now, site, counts, arrived, demo.staleStock]);
+  const [liveDemo] = useState(readLiveDemo);
+  const stockFresh = useMemo(() => freshnessAt(now, liveDemo), [now, liveDemo]);
+  const fixtures = useMemo<Fixtures>(
+    () => ({ ...buildFixtures(now, site, { counts, arrived }), stockAt: formatTime(stockFresh.stockAt) }),
+    [now, site, counts, arrived, stockFresh],
+  );
   const startQuantities = useMemo(() => {
     const map: Record<string, number> = {};
     for (const order of fixtures.orders) for (const line of order.lines) map[line.id] = line.startQuantity;
@@ -508,7 +511,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     sinceLastLooked,
     resumedFrom,
     personName: person.name,
-    stockStale: demo.staleStock,
+    stockFresh,
     /** Demo only: the other person changes a line now, instead of after a pause. */
     clashNow: () => {
       const lineId = firstEdit ?? ordersWithLines[0]?.activeLines[0]?.id;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { demoNow, useOrderingDemo } from '@/components/Pret/orderingDemo';
+import { useLiveDemo } from '@/components/Stock/live/liveStock';
 import s from './basket.module.css';
 import { useBasket } from './useBasket';
 import BasketView from './BasketView';
@@ -50,5 +51,6 @@ export default function PredictiveOrdering() {
 function FlowForSite({ now }: { now: Date }) {
   const { activeSiteId } = useActiveSite();
   const [demo] = useOrderingDemo();
-  return <Flow key={`${activeSiteId}.${demo.clock}.${demo.coEditor}.${demo.orderAs}.${demo.staleStock}.${demo.rebuild}`} now={now} />;
+  const [live] = useLiveDemo();
+  return <Flow key={`${activeSiteId}.${demo.clock}.${demo.coEditor}.${demo.orderAs}.${live.tills}.${live.ranUpdateAt}.${demo.rebuild}`} now={now} />;
 }

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { CalendarClock, ChevronDown, Clock, Info, RefreshCw, TriangleAlert } from 'lucide-react';
+import { freshnessWarning } from '@/components/Stock/live/LiveParts';
 import s from './basket.module.css';
 import LastSent, { LastSentPanel } from './LastSent';
 import OrderingDemoPanel from './OrderingDemoPanel';
@@ -99,7 +100,7 @@ function AboutOrders({ basket, now }: { basket: BasketState; now: Date }) {
           <div className={s.aboutSection}>
             <h3 className={s.aboutTitle}>How Edify worked them out</h3>
             <p className={s.lastSentMeta}>
-              {`From stock at ${fixtures.stockAt} and ${fixtures.forecastSource}.`}
+              {`From live stock at ${fixtures.stockAt} and ${fixtures.forecastSource}.`}
               {resumedFrom && ` ${resumedFrom.savedBy === basket.personName ? 'Your' : `${resumedFrom.savedBy.split(' ')[0]}'s`} changes from ${formatTime(new Date(resumedFrom.savedAt))} are kept.`}
             </p>
           </div>
@@ -275,6 +276,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
   const demand = fixtures.demandChange;
   const covered = coveredDays(basket);
   const cards = visibleOrders.filter((o) => o.lines.length > 0 || basket.cleared.has(o.id));
+  const stockWarning = freshnessWarning(basket.stockFresh);
 
   const continueShopping = () => {
     const input = searchRef.current?.querySelector('input');
@@ -289,12 +291,14 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
           <BasketHeader basket={basket} now={now} />
           <div className={s.grid}>
             <div className={s.stack}>
-              {basket.stockStale && (
+              {stockWarning && (
                 <p className={cx(s.note, s.noteWarn)} role="status">
                   <TriangleAlert size={16} aria-hidden />
                   <span>
-                    <strong>{`Stock figures are from ${fixtures.stockAt}, over 3 hours ago.`}</strong>
-                    {" The till feed may have stopped, so Edify's figures could be off. Count the lines that matter before you send."}
+                    <strong>{stockWarning.title}</strong>
+                    {` ${stockWarning.body} ${basket.stockFresh.tills === 'stopped'
+                      ? 'Edify may suggest too little. Count the lines that matter before you send.'
+                      : 'Suggestions may run a little low until then.'}`}
                   </span>
                 </p>
               )}

@@ -19,12 +19,11 @@ export type OrderingDemo = {
   orderAs: 'manager' | 'team';
   /** What happened to the last order, by shop. Missing means the shop's sample data. */
   lastOrder: Record<string, DemoLastOrder>;
-  staleStock: boolean;
   /** Bumped to rebuild the order from saved state. */
   rebuild: number;
 };
 
-export const DEMO_SEED: OrderingDemo = { clock: 'real', coEditor: 'auto', orderAs: 'manager', lastOrder: {}, staleStock: false, rebuild: 0 };
+export const DEMO_SEED: OrderingDemo = { clock: 'real', coEditor: 'auto', orderAs: 'manager', lastOrder: {}, rebuild: 0 };
 
 export const DEMO_CLOCKS: { id: DemoClock; label: string; at?: [number, number] }[] = [
   { id: 'real', label: 'Real time' },

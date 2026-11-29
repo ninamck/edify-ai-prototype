@@ -2,6 +2,7 @@
 
 import Sidebar from '@/components/Sidebar/Sidebar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import StockDemoPanel from '@/components/Stock/live/LiveStockDemo';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
@@ -38,6 +39,7 @@ export default function StockLayout({ children }: { children: React.ReactNode })
       >
         {children}
       </div>
+      <StockDemoPanel />
     </div>
   );
 }

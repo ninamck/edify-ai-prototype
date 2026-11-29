@@ -8,6 +8,7 @@ import { DEMO_CLOCKS, DEMO_SEED, stampNow, useOrderingDemo, type DemoLastOrder, 
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { clearPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
 import type { BasketDraft } from '@/components/Pret/basketStore';
+import { LiveStockControls } from '@/components/Stock/live/LiveStockDemo';
 import type { BasketState } from './useBasket';
 
 /** Demo controls for the ordering screen. Not part of the product. Press D, or use the Demo button. */
@@ -138,9 +139,8 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
         <button type="button" style={BTN} onClick={savedEarlier}>Saved 40 minutes ago, 2 lines moved since</button>
       </Group>
 
-      <Group label="Stock figures">
-        <Pill active={!demo.staleStock} onClick={() => set('staleStock', false)}>Fresh</Pill>
-        <Pill active={demo.staleStock} onClick={() => set('staleStock', true)}>Over 3 hours old</Pill>
+      <Group label="Live stock">
+        <LiveStockControls />
       </Group>
 
       <Group label="Go to">

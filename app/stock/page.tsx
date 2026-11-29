@@ -20,9 +20,9 @@ import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import HealthStrip from '@/components/Stock/HealthStrip';
 import AttentionList from '@/components/Stock/AttentionList';
-import AllItemsTable from '@/components/Stock/AllItemsTable';
+import LiveLevelsList from '@/components/Stock/live/LiveLevelsList';
+import { landsBy, useFreshness, useLiveEdits, useNow, withLiveEdits } from '@/components/Stock/live/liveStock';
 import EstateGrid from '@/components/Stock/EstateGrid';
-import ItemDetailDrawer from '@/components/Stock/ItemDetailDrawer';
 import StocktakeView from '@/components/Stock/StocktakeView';
 import StocktakeList from '@/components/Stock/StocktakeList';
 import StocktakeReviewView from '@/components/Stock/StocktakeReviewView';
@@ -51,7 +51,6 @@ import {
   locationForItem,
   sortByUrgency,
   stockValue,
-  summariseSite,
   summariseEstate,
   type CountTarget,
   type ItemGroup,
@@ -158,15 +157,8 @@ function StockPageInner() {
   })();
 
   const [view, setView] = useState<View>(initialView);
-  // Lazy-mount the item drawer the first time the operator selects an
-  // item. Keeps the always-on portal + framer AnimatePresence out of
-  // the tree on initial paint and during early tab flicking — which
-  // for someone who never opens an item is the entire session — but
-  // preserves the slide-out exit animation once it's been shown,
-  // because AnimatePresence stays mounted thereafter.
-  const [drawerEverShown, setDrawerEverShown] = useState(false);
-  // Tab switches mount a fresh subtree (AllItemsTable has ~50 rows of
-  // editable cells, StocktakeList ships its create-group drawer, etc.)
+  // Tab switches mount a fresh subtree (the Live levels list has 50
+  // rows, StocktakeList ships its create-group drawer, etc.)
   // so we lift the swap into a transition. The pill responds to the
   // click immediately — `pendingView` paints active straight away —
   // while React reconciles the new content off the critical path. Keeps
@@ -187,7 +179,6 @@ function StockPageInner() {
   const [stocktakeStatusOverrides, setStocktakeStatusOverrides] = useState<
     Record<string, StocktakeStatus>
   >({});
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   // Stocktake drill-in state. `null` (default) → the Stocktake tab
   // shows the list view. When set, the count flow renders against
   // this target — its `kind` decides scope:
@@ -231,12 +222,9 @@ function StockPageInner() {
     }
   }, [isAllSites, view]);
 
-  // Close the drawer whenever the active site changes — the open item
-  // belongs to the previous site and would be stale. Same logic for
-  // any open stocktake drill-in: the record id won't exist at the new
-  // site.
+  // Close any open stocktake drill-in when the active site changes:
+  // the record id won't exist at the new site.
   useEffect(() => {
-    setSelectedItemId(null);
     setActiveTarget(null);
   }, [activeSiteId]);
 
@@ -266,37 +254,25 @@ function StockPageInner() {
   // Items for the *currently active* site, with the operator's local
   // edits merged in. "All sites" has no per-site items of its own; the
   // Estate view doesn't read this. Specific-site personas read it.
+  const [liveEdits, setLiveEdits] = useLiveEdits();
+  const now = useNow();
+  const fresh = useFreshness(now);
   const activeSiteItems = useMemo(
-    () => applyOverrides(activeSite.items, overrides),
-    [activeSite, overrides],
+    () => withLiveEdits(applyOverrides(activeSite.items, overrides), liveEdits, activeSite.siteId),
+    [activeSite, overrides, liveEdits],
   );
 
-  const siteSummary = useMemo(() => summariseSite(activeSiteItems), [activeSiteItems]);
+  const postedCount = useMemo(() => {
+    if (!fresh) return null;
+    const pending = liveEdits.filter(
+      e => e.siteId === activeSite.siteId && e.kind === 'count' && Date.parse(e.at) > fresh.stockAt.getTime(),
+    );
+    if (pending.length === 0) return null;
+    const latest = pending.reduce((a, b) => (b.at > a.at ? b : a));
+    return { source: latest.source ?? 'Count', lines: pending.filter(e => e.at === latest.at).length };
+  }, [liveEdits, activeSite.siteId, fresh]);
+
   const estateSummary = useMemo(() => summariseEstate(ESTATE_SITES), []);
-  const oldestSiteStocktake = useMemo(
-    () => Math.max(...activeSiteItems.map(i => i.stockDataAgeDays), 0),
-    [activeSiteItems],
-  );
-
-  const selectedItem = useMemo(
-    () => activeSiteItems.find(i => i.id === selectedItemId) ?? null,
-    [activeSiteItems, selectedItemId],
-  );
-
-  const handleItemEdit = useCallback(
-    (id: string, patch: ItemOverride) => {
-      setOverrides(prev => ({
-        ...prev,
-        [id]: { ...prev[id], ...patch },
-      }));
-    },
-    [],
-  );
-
-  const handleSelectItem = useCallback((item: StockItem) => {
-    setSelectedItemId(item.id);
-    setDrawerEverShown(true);
-  }, []);
 
   function handleSiteDrillIn(siteId: string) {
     setActiveSiteId(siteId);
@@ -612,6 +588,19 @@ function StockPageInner() {
       monthly: countTarget.kind === 'full',
     };
     setSubmittedCounts(prev => [record, ...prev]);
+    setLiveEdits(prev => [
+      ...lines.map(l => ({
+        siteId: activeSite.siteId,
+        itemId: l.itemId,
+        from: Math.round((stockById.get(l.itemId)?.currentStock ?? l.theoreticalAtCount) * 100) / 100,
+        to: l.countedQty,
+        at: record.date,
+        by: who,
+        kind: 'count' as const,
+        source: record.scope,
+      })),
+      ...prev,
+    ]);
     if (task) {
       const done = {
         ...task,
@@ -631,7 +620,7 @@ function StockPageInner() {
       return next;
     });
     setActiveTarget(record.status === 'needs-review' ? { kind: 'continue', recordId: record.id } : null);
-  }, [countTarget, countSession, stockById, siteTasks, activeSiteId, activeSite.siteId, setSubmittedCounts, setCountTasks, countKey]);
+  }, [countTarget, countSession, stockById, siteTasks, activeSiteId, activeSite.siteId, setSubmittedCounts, setCountTasks, setLiveEdits, countKey]);
 
   // Submitting closes the count and clears its session. Uncounted items
   // were listed on the summary as blank, never as zero. A record that
@@ -859,6 +848,12 @@ function StockPageInner() {
             )
           ) : (
             <>
+            {postedCount && fresh && (
+              <p role="status" style={POSTED_NOTE}>
+                <strong>{postedCount.source} saved.</strong>{' '}
+                {postedCount.lines === 1 ? 'The line shows' : postedCount.lines === 2 ? 'Both lines show' : `All ${postedCount.lines} lines show`} the counted figure in Live levels now, marked updating until Edify adds {postedCount.lines === 1 ? 'it' : 'them'}, {landsBy(fresh)}.
+              </p>
+            )}
             <CountTasksPanel
               tasks={siteTasks}
               onStart={task => setActiveTarget({ kind: 'group', groupId: task.id, groupName: task.title })}
@@ -887,17 +882,14 @@ function StockPageInner() {
             </>
           )
         ) : view === 'all' ? (
-          <>
-            <HealthStrip
-              summary={siteSummary}
-              oldestStocktakeAgeDays={oldestSiteStocktake}
-            />
-            <AllItemsTable
+          fresh && (
+            <LiveLevelsList
               items={activeSiteItems}
-              onItemSelect={handleSelectItem}
-              onItemEdit={handleItemEdit}
+              siteId={activeSite.siteId}
+              fresh={fresh}
+              edits={liveEdits}
             />
-          </>
+          )
         ) : view === 'waste' ? (
           // The real log-waste flow (the same one the on-the-floor
           // tasks open at /log-waste), embedded under the Stock tabs.
@@ -939,16 +931,6 @@ function StockPageInner() {
         )}
       </div>
       </div>
-
-      {/* See `drawerEverShown` above — the portal stays out of the
-          tree until the operator opens the drawer for the first time. */}
-      {drawerEverShown && (
-        <ItemDetailDrawer
-          item={selectedItem}
-          onClose={() => setSelectedItemId(null)}
-          onItemEdit={handleItemEdit}
-        />
-      )}
     </>
   );
 }
@@ -1272,6 +1254,17 @@ function AttentionDrawer({
     document.body,
   );
 }
+
+const POSTED_NOTE: React.CSSProperties = {
+  margin: 0,
+  padding: '10px 14px',
+  borderRadius: 10,
+  border: '1px solid var(--color-success-border)',
+  background: 'var(--color-success-light)',
+  color: 'var(--color-text-primary)',
+  fontSize: 13,
+  lineHeight: 1.45,
+};
 
 // Default export is a thin Suspense wrapper so the inner component
 // can safely use `useSearchParams` during the static prerender step
