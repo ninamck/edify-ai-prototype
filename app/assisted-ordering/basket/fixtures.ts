@@ -1,5 +1,6 @@
 import { isMultiCurrencyDemo } from '@/lib/demoConfig';
 import { PRET_CATALOGUE } from '@/components/Pret/pretCatalogue';
+import { SIDES, sideOf } from './side';
 import type { PretCatalogueItem } from '@/components/Pret/pretCatalogueTypes';
 import { pretProduct } from '@/components/Pret/pretUnits';
 import { addDays, formatTime, isoDate, parseIsoDate } from './format';
@@ -321,6 +322,31 @@ function product(id: string) {
   return found;
 }
 
+/** A real Pret order runs to about 300 lines. This fills each side to 50 so the basket feels like theirs without the scroll. */
+const LINES_PER_SIDE = 50;
+
+function everydayLines(featured: LineSpec[]): LineSpec[] {
+  const taken = new Set(featured.map((spec) => spec.productId));
+  return SIDES.flatMap((side) => {
+    // Slower lines round to nothing needed before the next delivery, so Edify wouldn't suggest them.
+    const pool = PRET_CATALOGUE.filter((item) => !item.trial && item.dailyUse >= 1 && !taken.has(item.id) && sideOf(item.id) === side);
+    // A few spare, because lines with enough stock drop out once Edify works them out.
+    const need = Math.max(0, LINES_PER_SIDE + 10 - featured.filter((spec) => sideOf(spec.productId) === side).length);
+    const picks = Array.from({ length: Math.min(need, pool.length) }, (_, i) => pool[Math.floor((i * pool.length) / need)]);
+    return picks.map((item) => {
+      const daily = item.dailyUse;
+      const usual = Math.max(1, Math.ceil((daily * 2) / item.packQty));
+      return {
+        ...product(item.id),
+        suggested: usual,
+        onHand: Math.round(daily * 1.65 * stableJitter(item.id, 0.2)),
+        daily,
+        last: [0, 1, 2, 3].map((week) => Math.max(1, Math.round(usual * stableJitter(`${item.id}|${week}`, 0.3)))),
+      };
+    });
+  });
+}
+
 export type FixtureOrder = Omit<BasketOrder, 'lines'> & { lines: FixtureLine[] };
 export type Fixtures = Omit<BasketFixtures, 'orders'> & { orders: FixtureOrder[] };
 
@@ -367,24 +393,33 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
     };
   };
 
+  const featured: LineSpec[] = [
+    { ...product('pret-bread-fosters-bloomer'), suggested: 5, onHand: 34, daily: 14, last: [5, 5, 6, 5] },
+    { ...product('pret-sourdough-bread-16mm'), suggested: 3, onHand: 9, daily: 7, last: [3, 2, 3, 3] },
+    { ...product('pret-cucumbers'), suggested: 8, onHand: 21, daily: 7, last: [7, 8, 8, 7] },
+    { ...product('pret-milk-semi-skimmed'), suggested: 5, onHand: 26, daily: 9, last: [4, 4, 5, 4], rule: { name: 'Extra milk before weekends', from: 4, to: 5, setBy: 'Priya Shah' } },
+    { ...product('pret-coronation-mayo-chef-special-new-pack-size'), suggested: 1, onHand: 3, daily: 1.5, last: [1, 1, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
+    { ...product('pret-chicken-breast-uk-sliced'), suggested: 2, onHand: 4, daily: 3.5, last: [2, 2, 1, 2], overdue: [{ daysAgo: 1, quantity: 6, orderedDaysAgo: 4 }] },
+    { ...product('pret-mature-cheddar-slices'), suggested: 1, onHand: 5, daily: 2.2, last: [1, 1, 1, 1] },
+    { ...product('pret-avocado-hass'), suggested: 2, onHand: null, daily: 22, last: [2, 2, 3, 2] },
+    { ...product('pret-wiltshire-ham-750g'), suggested: 1, onHand: 3, daily: 0.8, last: [1, 0, 1, 0], startsRemoved: true, recentRemovals: { removed: 2, of: 4 } },
+    { ...product('pret-alt-milk-oat'), suggested: 0, startQuantity: 1, onHand: 4, daily: 1.4, last: [0, 1, 0, 0], addedByYou: true, lastChangedBy: 'Sam Okafor' },
+    { ...product('pret-coca-cola-330ml'), suggested: 2, onHand: 30, daily: 16, last: [2, 2, 2, 1] },
+    { ...product('pret-crisps-salt'), suggested: 2, onHand: 20, daily: 12, last: [2, 1, 2, 2] },
+    { ...product('pret-croissant-plain'), suggested: 2, onHand: 40, daily: 30, last: [2, 2, 2, 2], incoming: [{ inDays: 1, quantity: 36, orderedDaysAgo: 2 }] },
+    { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 3, daily: 1.6, last: [1, 1, 1, 1], leftOff: true },
+    { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1] },
+  ];
+  const bfl = order('sup-bfl', [...featured, ...everydayLines(featured)], { dateEstimated: false });
+  const perSide = new Map<string, number>();
+  bfl.lines = bfl.lines.filter((line) => {
+    const side = sideOf(line.productId);
+    if (!side) return true;
+    perSide.set(side, (perSide.get(side) ?? 0) + 1);
+    return perSide.get(side)! <= LINES_PER_SIDE;
+  });
   const orders = [
-    order('sup-bfl', [
-      { ...product('pret-bread-fosters-bloomer'), suggested: 5, onHand: 34, daily: 14, last: [5, 5, 6, 5] },
-      { ...product('pret-sourdough-bread-16mm'), suggested: 3, onHand: 9, daily: 7, last: [3, 2, 3, 3] },
-      { ...product('pret-cucumbers'), suggested: 8, onHand: 21, daily: 7, last: [7, 8, 8, 7] },
-      { ...product('pret-milk-semi-skimmed'), suggested: 5, onHand: 26, daily: 9, last: [4, 4, 5, 4], rule: { name: 'Extra milk before weekends', from: 4, to: 5, setBy: 'Priya Shah' } },
-      { ...product('pret-coronation-mayo-chef-special-new-pack-size'), suggested: 1, onHand: 3, daily: 1.5, last: [1, 1, 2, 1], stockWeak: true, stockSource: 'stocktake', stockDaysOld: 9 },
-      { ...product('pret-chicken-breast-uk-sliced'), suggested: 2, onHand: 4, daily: 3.5, last: [2, 2, 1, 2], overdue: [{ daysAgo: 1, quantity: 6, orderedDaysAgo: 4 }] },
-      { ...product('pret-mature-cheddar-slices'), suggested: 1, onHand: 5, daily: 2.2, last: [1, 1, 1, 1] },
-      { ...product('pret-avocado-hass'), suggested: 2, onHand: null, daily: 22, last: [2, 2, 3, 2] },
-      { ...product('pret-wiltshire-ham-750g'), suggested: 1, onHand: 3, daily: 0.8, last: [1, 0, 1, 0], startsRemoved: true, recentRemovals: { removed: 2, of: 4 } },
-      { ...product('pret-alt-milk-oat'), suggested: 0, startQuantity: 1, onHand: 4, daily: 1.4, last: [0, 1, 0, 0], addedByYou: true, lastChangedBy: 'Sam Okafor' },
-      { ...product('pret-coca-cola-330ml'), suggested: 2, onHand: 30, daily: 16, last: [2, 2, 2, 1] },
-      { ...product('pret-crisps-salt'), suggested: 2, onHand: 20, daily: 12, last: [2, 1, 2, 2] },
-      { ...product('pret-croissant-plain'), suggested: 2, onHand: 40, daily: 30, last: [2, 2, 2, 2], incoming: [{ inDays: 1, quantity: 36, orderedDaysAgo: 2 }] },
-      { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 3, daily: 1.6, last: [1, 1, 1, 1], leftOff: true },
-      { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1] },
-    ], { dateEstimated: false }),
+    bfl,
     ...(isMultiCurrencyDemo
       ? [order('sup-secondcup-central', [
           { ...product('espresso'), suggested: 6, onHand: 4, daily: 1.2, last: [6, 5, 6, 6] },
