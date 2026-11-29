@@ -257,6 +257,7 @@ export default function SupplierCard({ order, basket, now, side = 'all' }: { ord
         quantity={basket.quantities[line.id] ?? 0}
         removed={basket.removed.has(line.id)}
         stopped={basket.stopped.has(line.id)}
+        recalled={basket.recalled.get(line.productId)}
         reasons={basket.reasons[line.id]}
         today={fixtures.today}
         siteName={fixtures.siteName}

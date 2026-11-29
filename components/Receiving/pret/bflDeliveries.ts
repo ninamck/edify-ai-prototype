@@ -110,7 +110,7 @@ function deliveryFor(site: BasketSite, day: Date): BflDelivery {
     id,
     siteId: site.id,
     siteName: site.name,
-    grnNumber: `GRN-${String(48000 + (dayNumber % 1000)).padStart(5, '0')}`,
+    grnNumber: `GRN-${40000 + ([...site.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 16) * 500 + (dayNumber % 1000)}`,
     poNumber: `PRT-${String(47900 + (dayNumber % 1000)).padStart(6, '0')}`,
     supplier: 'BFL',
     acceptedAt: acceptedAt.toISOString(),
@@ -197,6 +197,11 @@ export const creditValue = (c: DeliveryCredit) => claimValue(c);
 
 /** Credits sent to BFL show in Credit notes with the rest. Safe to call on every render. */
 export function syncCreditNotes(credits: DeliveryCredit[]) {
+  const keep = new Set(credits.filter((c) => c.status === 'sent' && c.cnRef).map((c) => `cn-pret-${c.id}`));
+  for (let i = MOCK_CREDIT_NOTES.length - 1; i >= 0; i--) {
+    const id = MOCK_CREDIT_NOTES[i].id;
+    if (id.startsWith('cn-pret-') && !keep.has(id)) MOCK_CREDIT_NOTES.splice(i, 1);
+  }
   for (const c of credits) {
     if (c.status !== 'sent' || !c.cnRef || MOCK_CREDIT_NOTES.some((n) => n.id === `cn-pret-${c.id}`)) continue;
     const sentAt = new Date(c.decidedAt ?? c.at);

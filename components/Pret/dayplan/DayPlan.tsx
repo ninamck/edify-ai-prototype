@@ -2,20 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { findTemplateById } from '@/app/checklists/templatesStore';
 import { BriefingFrame, Masthead, Part, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
-import { readPretState, usePretState } from '@/components/Pret/pretStore';
+import { usePretState } from '@/components/Pret/pretStore';
 import { greeting } from '@/components/Pret/tasks/TaskBriefing';
 import { usePendingSync } from '@/components/Pret/tasks/TaskSteps';
-import { cancelTask, sendTask, useSentTasks, type SentTask } from '@/components/Pret/tasks/taskStore';
-import { firstName, memberNamed, senderFor, shopName, shopOf, teamAt } from '@/components/Pret/tasks/teams';
+import { cancelTask, useSentTasks } from '@/components/Pret/tasks/taskStore';
+import { firstName, memberNamed, shopName, shopOf, teamAt } from '@/components/Pret/tasks/teams';
 import { useShopTodo } from '@/components/Pret/tasks/todo';
+import { clearRecalls, raiseDemoRecall, recallFor, useRecalls, type Recall } from '@/components/Pret/recall/recallStore';
 import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
 import { useTomorrowValues } from './Tomorrow';
-import { CUTOFF, DAY, dayKey, FORECAST_CHECK, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
+import { CUTOFF, DAY, dayKey, FORECAST_CHECK, groupsOf, hm, PACE, planDay, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
 import { TOMORROW, tomorrowAt } from './tomorrowData';
 
 const ink = 'var(--color-text-primary)';
@@ -38,6 +38,26 @@ function seed(siteId: string): DemoState {
   return { clock: Math.min(start + 220, toMin(shopOf(siteId)?.close ?? '18:00') - 60), events: [], undone: [], ticked: {}, day: dayKey(new Date()) };
 }
 
+/** A live recall from the Support Centre shows as the plan's recall event, at the demo clock if it was sent "later" than that. */
+function withRecall(demo: DemoState, recall: Recall | undefined, siteId: string): DemoState {
+  if (!recall) return demo;
+  const shop = recall.shops.find(s => s.siteId === siteId);
+  const minutes = (iso: string) => new Date(iso).getHours() * 60 + new Date(iso).getMinutes();
+  const sentAt = minutes(recall.raisedAt);
+  const ev: DemoEvent = {
+    id: `ev-recall-${recall.id}`,
+    kind: 'recall',
+    at: Math.min(sentAt, demo.clock),
+    sentAt,
+    dueAt: minutes(recall.dueAt),
+    title: `Recall: ${recall.product}, batch ${recall.batch}`,
+    detail: recall.why,
+    href: `/stock/recall/${recall.id}`,
+    doneText: shop?.doneAt ? `${hm(new Date(shop.doneAt).getHours() * 60 + new Date(shop.doneAt).getMinutes())}, ${shop.found ? `${shop.found} ${shop.found === 1 ? shop.unit.replace(/s$/, '') : shop.unit} set aside` : 'none found'}` : undefined,
+  };
+  return { ...demo, events: [...demo.events.filter(e => e.kind !== 'recall'), ev] };
+}
+
 // ── The page ────────────────────────────────────────────────────────
 
 /** A shop's day plan: the To do list and the briefing in one, re-planned as the day changes. */
@@ -47,8 +67,11 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const todo = useShopTodo(siteId);
   usePendingSync(siteId);
   const [today] = useState(() => new Date());
-  const [demo, setDemo] = usePretState<DemoState>(`day-plan-${siteId}`, seed(siteId));
+  const [saved, setDemo] = usePretState<DemoState>(`day-plan-${siteId}`, seed(siteId));
   const [sent] = useSentTasks();
+  const [recalls] = useRecalls();
+  const storeRecall = recallFor(recalls, siteId);
+  const demo = useMemo(() => withRecall(saved, storeRecall, siteId), [saved, storeRecall, siteId]);
 
   const approval = useApprovalAsk(siteId, person.name);
   const tomorrow = useMemo(() => tomorrowAt(siteId), [siteId]);
@@ -74,30 +97,10 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const trigger = (kind: DemoEvent['kind']) => {
     const live = demo.events.find(e => e.kind === kind && e.at <= demo.clock);
     if (kind === 'recall') {
-      const existing = demo.events.find(e => e.kind === 'recall');
-      if (live) {
-        cancelRecall(live);
-        setDemo(d => ({ ...d, events: d.events.filter(e => e.kind !== 'recall') }));
-      } else if (existing) {
-        setDemo(d => ({ ...d, events: d.events.map(e => (e.kind === 'recall' ? { ...e, at: d.clock } : e)) }));
-      } else {
-        const tpl = findTemplateById('pret-recall');
-        const receipt = sendTask(
-          {
-            title: RECALL.title,
-            steps: tpl?.questions ?? [],
-            sourceTemplateId: 'pret-recall',
-            part: 'whole',
-            recipients: [{ kind: 'shop', siteId }],
-            dueAt: new Date(Date.now() + 30 * 60000).toISOString(),
-            needsManager: true,
-            why: RECALL.why,
-          },
-          senderFor('all-sites'),
-        );
-        const recordId = readPretState<SentTask[]>('tasks-sent', []).find(t => t.id === receipt.taskId)?.deliveries[0]?.instanceId;
-        setDemo(d => ({ ...d, events: [...d.events, { id: `ev-recall-${d.clock}`, kind, at: d.clock, recordId, taskId: receipt.taskId }] }));
-      }
+      demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
+      setDemo(d => ({ ...d, events: d.events.filter(e => e.kind !== 'recall') }));
+      if (storeRecall) clearRecalls();
+      else raiseDemoRecall(new Date(), siteId);
       return;
     }
     setDemo(d => ({
@@ -117,6 +120,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
   const reset = () => {
     demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
+    clearRecalls();
     setDemo(d => ({ ...seed(siteId), firstVersion: d.firstVersion }));
     for (const l of tomorrow?.lines ?? []) {
       if (adjustments.find(tomorrow!.kitchen, l.skuId, TOMORROW)) adjustments.remove(tomorrow!.kitchen, l.skuId, TOMORROW);

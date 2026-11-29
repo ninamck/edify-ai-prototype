@@ -8,6 +8,7 @@ import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs } from '@/components/Pret/or
 import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
+import { useRecallBlocks } from '@/components/Pret/recall/recallStore';
 import { freshnessAt, readLiveDemo } from '@/components/Stock/live/liveStock';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { formatShortDate, formatTime, toBase } from './format';
@@ -66,6 +67,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     return saved && new Date(saved.savedAt).getTime() > cutOffs(now).last.cutOffAt.getTime() ? saved : null;
   });
 
+  const recalled = useRecallBlocks();
   const [liveDemo] = useState(readLiveDemo);
   const stockFresh = useMemo(() => freshnessAt(now, liveDemo), [now, liveDemo]);
   const fixtures = useMemo<Fixtures>(
@@ -178,7 +180,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   const visibleOrders = useMemo<ActiveOrder[]>(() => {
     return [...suggestedOrders, ...builtOrders].map((raw) => {
       const order = cleared.has(raw.id) ? { ...raw, lines: raw.lines.filter((l) => l.addedByYou) } : raw;
-      const activeLines = order.lines.filter((l) => !removed.has(l.id) && !stopped.has(l.id) && (quantities[l.id] ?? 0) > 0);
+      const activeLines = order.lines.filter((l) => !removed.has(l.id) && !stopped.has(l.id) && !recalled.has(l.productId) && (quantities[l.id] ?? 0) > 0);
       const total = activeLines.reduce((sum, l) => sum + (quantities[l.id] ?? 0) * l.unitPrice, 0);
       const deliveryDate = order.id in dates ? dates[order.id] : order.deliveryDate;
       const supplier = fixtures.suppliers.find((s) => s.id === order.supplierId);
@@ -187,7 +189,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
         && activeLines.some((l) => !l.addedByYou && (quantities[l.id] ?? 0) > APPROVAL_MULTIPLE * l.suggested);
       return { ...order, activeLines, total, deliveryDate, cutOffAt, needsApproval };
     });
-  }, [cleared, suggestedOrders, builtOrders, removed, stopped, quantities, dates, fixtures, person.role]);
+  }, [cleared, suggestedOrders, builtOrders, removed, stopped, recalled, quantities, dates, fixtures, person.role]);
 
   const ordersWithLines = visibleOrders.filter((o) => o.activeLines.length > 0);
   const basketTotal = ordersWithLines.reduce((sum, o) => sum + toBase(o.total, o.currency), 0);
@@ -482,6 +484,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     quantities,
     removed,
     stopped,
+    recalled,
     reasons,
     visibleOrders,
     ordersWithLines,

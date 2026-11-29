@@ -113,13 +113,12 @@ function DeliveryBody({ delivery, openLine, now }: { delivery: BflDelivery; open
     };
     setCredits((prev) => [credit, ...prev]);
 
-    const stockId = stockItemIdOf(claimLine.productId);
-    const item = stockNow.get(stockId);
+    const item = stockNow.get(stockItemIdOf(claimLine.productId)) ?? [...stockNow.values()].find((i) => i.id.endsWith(`-${claimLine.productId}`));
     if (item) {
       setEdits((prev) => [
         {
           siteId: delivery.siteId,
-          itemId: stockId,
+          itemId: item.id,
           from: item.currentStock,
           to: Math.max(0, Math.round((item.currentStock - claim.qty) * 100) / 100),
           at,

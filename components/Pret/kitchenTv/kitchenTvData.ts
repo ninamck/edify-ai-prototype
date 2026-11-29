@@ -438,7 +438,7 @@ function duties(events: TvEvent[], now: number, phases: TvPhase[]): Duty[] {
 
 // ── Recall ──────────────────────────────────────────────────────────
 
-const RECALL_PRODUCT = RECALL.title.replace(/^Recall:\s*/, '');
+const RECALL_PRODUCT = RECALL.product;
 
 export type RecallNow = {
   product: string;

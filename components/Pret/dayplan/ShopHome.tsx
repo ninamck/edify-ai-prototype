@@ -698,10 +698,10 @@ function RecallCard({ item, wide }: { item: PlanItem; wide: boolean }) {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#FF5C7A', color: NAVY, borderRadius: 100, padding: '3px 10px', fontWeight: 700 }}>
           <AlertTriangle size={13} aria-hidden /> Recall
         </span>
-        <span style={{ color: '#D3DBF7' }}>{`From Leah · ${hm(item.at)}`}</span>
+        <span style={{ color: '#D3DBF7' }}>{`From Leah · ${hm(item.sentAt ?? item.at)}`}</span>
       </div>
-      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Take ${RECALL.product} off sale now`}</h2>
-      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${RECALL.why.split('. ')[0]}. ${count(RECALL.steps.length, 'step')}, about 10 minutes.`}</p>
+      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Stop using ${RECALL.product}, batch ${RECALL.batch}`}</h2>
+      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${(item.detail ?? RECALL.why).split('. ')[0]}. ${count(RECALL.steps.length, 'step')}, about 10 minutes.`}</p>
       <ol style={{ margin: '10px 0 0', padding: 0, listStyle: 'none' }}>
         {RECALL.steps.map((s, k) => (
           <li key={s} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 14 }}>

@@ -24,7 +24,7 @@ export default function RecallTakeover({ recall, screen }: { recall: RecallNow; 
           From Support Centre {hm(recall.sentAt)}
         </Pill>
       </div>
-      <div style={{ ...BIG(116), lineHeight: 0.98, marginTop: 30 }}>Stop selling {recall.product}.</div>
+      <div style={{ ...BIG(116), lineHeight: 0.98, marginTop: 30 }}>Stop using {recall.product}.</div>
       <div style={{ fontSize: 40, fontWeight: 600, lineHeight: 1.25, marginTop: 22, color: C.ink }}>{recall.why}</div>
       <ol style={{ listStyle: 'none', margin: '34px 0 0', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
         {recall.steps.map((step, i) => (

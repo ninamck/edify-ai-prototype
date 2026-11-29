@@ -9,6 +9,7 @@ import { formatMoney, formatTime, weekdayLong, weekdayShort } from './format';
 import type { BasketLine, BasketOrder } from './types';
 import type { Clash, LineReasons, OtherChange, SinceLastLooked } from './useBasket';
 import LineWhy from './LineWhy';
+import type { Recall } from '@/components/Pret/recall/recallStore';
 
 type RowProps = {
   line: BasketLine;
@@ -16,6 +17,7 @@ type RowProps = {
   quantity: number;
   removed: boolean;
   stopped: boolean;
+  recalled?: Recall;
   reasons: LineReasons | undefined;
   today: string;
   siteName: string;
@@ -89,6 +91,25 @@ export default function BasketLineRow(props: RowProps) {
   const [counting, setCounting] = useState(false);
   const closeCount = useCallback(() => setCounting(false), []);
   const detailId = `why-${line.id}`;
+
+  if (props.recalled) {
+    const r = props.recalled;
+    return (
+      <li className={s.lineItem}>
+        <div className={s.removedRow}>
+          <div style={{ minWidth: 0 }}>
+            <div className={s.removedName}>
+              <span>{line.name}</span>
+              <Badge tone="bad">Recalled</Badge>
+            </div>
+            <p className={s.removedNote}>
+              {r.raisedBy.split(' ')[0]} recalled batch {r.batch} at {formatTime(new Date(r.raisedAt))}. You can&apos;t order this until she lifts it.
+            </p>
+          </div>
+        </div>
+      </li>
+    );
+  }
 
   if (stopped) {
     return (

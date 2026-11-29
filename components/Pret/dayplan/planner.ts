@@ -48,11 +48,14 @@ const BASE_PACE: Record<string, number> = {
 export const PACE = { ahead: 18, behind: -15 };
 
 export const RECALL = {
-  title: 'Recall: Egg & Cress sandwiches',
-  why: 'Batch L2304 may contain mustard, which is not on the label. Take every pack off the shelf and out of the chiller, count them, and put them in the returns cage.',
-  product: 'Egg & Cress sandwiches',
+  title: 'Recall: Coronation Mayo, batch L2304',
+  why: 'BFL says batch L2304 may contain mustard, which is not on the label. Take every tub from that batch out of the walk-in, count them, and put them in the returns cage.',
+  product: 'Coronation Mayo',
+  productId: 'pret-coronation-mayo-chef-special-new-pack-size',
   batch: 'L2304',
-  steps: ['Take every pack off the shelf and out of the chiller', 'Count them and log the number', 'Label them DO NOT SELL and put them in the returns cage'],
+  /** What the Hub makes with it, so what comes off the next run. */
+  madeInto: 'Coronation Chicken',
+  steps: ['Take every tub from batch L2304 out of the walk-in', 'Count them and photograph a batch label', 'Label them DO NOT USE and put them in the returns cage'],
 };
 
 /** The forecast takings from opening up to a minute, by part of the day. */
@@ -79,6 +82,14 @@ export type DemoEvent = {
   /** Fridge temperatures logged from Ask Edify, and when an over-limit fridge gets rechecked. */
   readings?: Reading[];
   recheckAt?: number;
+  /** A recall from the Support Centre's recall store: its own check page, and how it finished. */
+  title?: string;
+  detail?: string;
+  href?: string;
+  doneText?: string;
+  /** Leah's real send and due times, in minutes, which can be ahead of the demo clock. */
+  sentAt?: number;
+  dueAt?: number;
 };
 
 /** Pret's limit on the fridge temperatures checklist. */
@@ -104,6 +115,8 @@ export type PlanItem = {
   /** When to do it, in minutes from midnight. Later days run past 1440. */
   at: number;
   due?: number;
+  /** The time to show when it differs from where it sits in the plan. */
+  sentAt?: number;
   dayLabel?: string;
   /** Happens at a set time, so Edify won't move it. */
   fixed?: boolean;
@@ -494,21 +507,22 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
       begin(ev.id, t, 'Leah sent a recall');
       const record = todo.find(x => x.id === ev.recordId);
       const base = record ? fromTodo(record, now, today, siteId) : null;
-      const done = base?.state === 'done';
+      const done = base?.state === 'done' || ev.doneText !== undefined;
       items.push({
         id: ev.recordId ?? ev.id,
         kind: 'recall',
-        title: RECALL.title,
-        detail: RECALL.why,
+        title: ev.title ?? RECALL.title,
+        detail: ev.detail ?? RECALL.why,
         from: 'Leah, Support Centre',
         at: t,
-        due: t + 30,
+        due: ev.dueAt ?? t + 30,
+        sentAt: ev.sentAt,
         fixed: true,
         urgent: !done,
         who: [],
-        state: done ? 'done' : now > t + 30 ? 'late' : 'open',
-        doneText: base?.doneText,
-        href: base?.href ?? '/checklists/history',
+        state: done ? 'done' : now > (ev.dueAt ?? t + 30) ? 'late' : 'open',
+        doneText: ev.doneText ?? base?.doneText,
+        href: ev.href ?? base?.href ?? '/checklists/history',
         cta: base?.cta ?? 'Start',
         progress: base?.progress,
         marks: [],
@@ -530,12 +544,13 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
           mine.at += 30;
         }
       }
+      if (shop?.hub && replan) change(`${ev.id}:bench`, `Took ${RECALL.madeInto} off the bench plan until the recall is lifted`);
       const run = shop?.hub || !replan ? undefined : nextHubRun(t);
       if (run) {
         const rid = `${ev.id}:run`;
-        if (change(rid, `${hubName(run)} took Egg & Cress off the ${hm(run.at)} run`)) {
-          run.detail = `${run.detail} No Egg & Cress on this run.`;
-          run.marks.push({ text: 'Egg & Cress taken off because of the recall', changeId: rid });
+        if (change(rid, `${hubName(run)} took ${RECALL.madeInto} off the ${hm(run.at)} run`)) {
+          run.detail = `${run.detail} No ${RECALL.madeInto} on this run.`;
+          run.marks.push({ text: `${RECALL.madeInto} taken off because of the recall`, changeId: rid });
         }
       }
     }

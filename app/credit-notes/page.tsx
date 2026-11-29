@@ -4,13 +4,16 @@ import { useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import CreditNoteList from '@/components/CreditNotes/CreditNoteList';
 import CreditNoteDetail from '@/components/CreditNotes/CreditNoteDetail';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { syncCreditNotes, useDeliveryCredits } from '@/components/Receiving/pret/bflDeliveries';
 
 export default function CreditNotesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [credits] = useDeliveryCredits();
+  const [allCredits] = useDeliveryCredits();
+  const { activeSiteId } = useActiveSite();
+  const credits = allCredits.filter((c) => c.siteId === activeSiteId);
   syncCreditNotes(credits);
-  const sent = credits.filter((c) => c.status === 'sent').length;
+  const sent = `${activeSiteId}-${credits.filter((c) => c.status === 'sent').length}`;
 
   return (
     <>
