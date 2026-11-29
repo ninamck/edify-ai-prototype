@@ -50,7 +50,15 @@ function FirstCutOff({ orders: all, now }: { orders: ActiveOrder[]; now: Date })
     .filter((o): o is ActiveOrder & { cutOffAt: Date } => !!o.cutOffAt)
     .sort((a, b) => a.cutOffAt.getTime() - b.cutOffAt.getTime())[0];
   if (!upcoming) return null;
-  const text = `First cut-off ${formatCutOffLabel(upcoming.cutOffAt, now)} · ${upcoming.supplierName}`;
+  const closes = closesIn(upcoming.cutOffAt, now);
+  const lines = `${upcoming.activeLines.length} ${upcoming.activeLines.length === 1 ? 'line' : 'lines'}`;
+  const later = orders.filter((o) => o !== upcoming && o.cutOffAt && isoDate(o.cutOffAt) === isoDate(now)).length;
+  const text = [
+    `${upcoming.supplierName} cut-off ${formatCutOffLabel(upcoming.cutOffAt, now)}`,
+    isoDate(upcoming.cutOffAt) === isoDate(now) && closes && `closes in ${closes}`,
+    lines,
+    later > 0 && `${later} more due today`,
+  ].filter(Boolean).join(' · ');
   return (
     <div className={s.cutOffLine}>
       {cutOffUrgency(upcoming.cutOffAt, now) === 'urgent' ? (
@@ -59,25 +67,6 @@ function FirstCutOff({ orders: all, now }: { orders: ActiveOrder[]; now: Date })
         <><Clock size={13} aria-hidden /> {text}</>
       )}
     </div>
-  );
-}
-
-function DueToday({ orders, now }: { orders: ActiveOrder[]; now: Date }) {
-  const due = orders
-    .filter((o): o is ActiveOrder & { cutOffAt: Date } => !!o.cutOffAt && isoDate(o.cutOffAt) === isoDate(now) && cutOffUrgency(o.cutOffAt, now) !== 'passed')
-    .sort((a, b) => a.cutOffAt.getTime() - b.cutOffAt.getTime());
-  if (due.length === 0) return null;
-  return (
-    <section className={cx(s.note, s.callout)} aria-labelledby="due-today" style={{ display: 'block' }}>
-      <h2 id="due-today" className={s.sectionTitle} style={{ margin: '0 0 6px' }}>Orders due today</h2>
-      <ul style={{ margin: 0, paddingLeft: 18 }}>
-        {due.map((o) => (
-          <li key={o.id}>
-            <strong>{o.supplierName}</strong> by {formatTime(o.cutOffAt)}, closes in {closesIn(o.cutOffAt, now)} · {o.activeLines.length} lines
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -309,7 +298,6 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                   </span>
                 </p>
               )}
-              <DueToday orders={ordersWithLines} now={now} />
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
               <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} covered={covered} />
               {demand && covered.has(demand.date) && (

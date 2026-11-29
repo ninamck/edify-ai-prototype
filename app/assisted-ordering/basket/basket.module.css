@@ -249,7 +249,10 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--navy);
+  min-width: 0;
 }
+
+.cutOffLine .badge { max-width: 100%; white-space: normal; }
 
 /* ── Segmented tabs ──────────────────────────────────── */
 
@@ -301,6 +304,7 @@
 }
 
 .tabs:has(.sideTab) { align-self: flex-start; }
+.sideTab:not(.tabActive) .tabCount { background: #fff; }
 
 .sideTitle {
   display: flex;
