@@ -17,7 +17,11 @@ export type DeliveryLine = {
   id: string;
   productId: string;
   name: string;
+  /** BFL's product code. */
+  code: string;
   side: Side;
+  /** Percent. Food is zero-rated; drinks, crisps and packaging are standard-rated. */
+  vatRate: number;
   orderUnit: string;
   orderUnitPlural: string;
   /** Stock units in one order unit. */
@@ -57,6 +61,14 @@ function at(day: Date, h: number, m: number): Date {
   return d;
 }
 
+const STANDARD_RATED = /cup|lid|sleeve|napkin|straw|box|wrap|film|foil|glove|cutlery|fork|spoon|stirrer|cola|lemonade|water|juice|soda|crisps|chocolate|clean|sanitiser|liner|label/i;
+
+function bflCode(productId: string): string {
+  let h = 0;
+  for (let i = 0; i < productId.length; i += 1) h = (h * 31 + productId.charCodeAt(i)) | 0;
+  return `BFL-${100000 + (Math.abs(h) % 900000)}`;
+}
+
 function deliveryFor(site: BasketSite, day: Date): BflDelivery {
   const dayNumber = Math.floor(at(day, 12, 0).getTime() / DAY);
   const id = `bfl-${site.id}-${dayNumber}`;
@@ -72,7 +84,9 @@ function deliveryFor(site: BasketSite, day: Date): BflDelivery {
       id: `${id}|${l.productId}`,
       productId: l.productId,
       name: l.name,
+      code: bflCode(l.productId),
       side: sideOf(l.productId) ?? 'back',
+      vatRate: STANDARD_RATED.test(l.name) ? 20 : 0,
       orderUnit: l.orderUnit,
       orderUnitPlural: l.orderUnitPlural,
       packSize: l.packSize,
@@ -119,6 +133,7 @@ export function deliveryById(site: BasketSite, now: Date, id: string): BflDelive
 }
 
 export const lineValue = (l: DeliveryLine) => Math.round(l.received * l.unitPrice * 100) / 100;
+export const lineVat = (l: DeliveryLine) => Math.round(lineValue(l) * l.vatRate) / 100;
 export const deliveryValue = (d: BflDelivery) => Math.round(d.lines.reduce((s, l) => s + lineValue(l), 0) * 100) / 100;
 /** Price of one stock unit: claims are made on what's in the case, not whole cases. */
 export const unitPriceOf = (l: DeliveryLine) => Math.round((l.unitPrice / l.packSize) * 100) / 100;

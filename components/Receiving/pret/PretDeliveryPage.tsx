@@ -9,13 +9,14 @@ import { personFor } from '@/components/Pret/people';
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
 import { hm, landsBy, useFreshness, useLiveEdits, useNow, withLiveEdits } from '@/components/Stock/live/liveStock';
 import ClaimSheet from '../ClaimSheet';
+import StatusBadge from '../StatusBadge';
+import AcceptedLines, { ACCEPTED_LINES_CSS } from './AcceptedLines';
 import { reasonById, type Claim } from '../claims';
 import {
   creditValue,
   deliveryById,
   deliveryValue,
   invoiceMatchedAt,
-  lineValue,
   nextCnRef,
   raiser,
   stockItemIdOf,
@@ -149,7 +150,7 @@ function DeliveryBody({ delivery, openLine, now }: { delivery: BflDelivery; open
 
   return (
     <div className="pdl" style={BODY}>
-      <style>{CSS}</style>
+      <style>{CSS + ACCEPTED_LINES_CSS}</style>
       <Link href="/receive/accepted" style={BACK}><ArrowLeft size={14} aria-hidden /> Accepted deliveries</Link>
 
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -182,7 +183,7 @@ function DeliveryBody({ delivery, openLine, now }: { delivery: BflDelivery; open
 
       <div className="pdl-facts">
         <Fact label="Lines" value={String(delivery.lines.length)} />
-        <Fact label="Accepted" value={gbp(deliveryValue(delivery))} />
+        <Fact label="Accepted ex VAT" value={gbp(deliveryValue(delivery))} />
         <Fact label="Claimed at the door" value={gbp(doorValue)} />
         <Fact label="Claimed since" value={gbp(sinceValue)} />
       </div>
@@ -233,9 +234,12 @@ function DeliveryBody({ delivery, openLine, now }: { delivery: BflDelivery; open
         </section>
       )}
 
-      <section aria-labelledby="pdl-lines" style={{ ...CARD, padding: 0 }}>
+      <section aria-labelledby="pdl-lines" style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderBottom: '1px solid var(--color-border-subtle)' }}>
-          <h2 id="pdl-lines" style={{ ...H2, margin: 0 }}>What was accepted</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 id="pdl-lines" style={{ ...H2, margin: 0 }}>What was accepted</h2>
+            <StatusBadge status="Delivered" variant="success" />
+          </div>
           <label style={SEARCH}>
             <Search size={15} aria-hidden style={{ color: 'var(--color-text-muted)' }} />
             <span className="pdl-sr">Search this delivery</span>
@@ -252,47 +256,17 @@ function DeliveryBody({ delivery, openLine, now }: { delivery: BflDelivery; open
         {shown.length === 0 ? (
           <p style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--color-text-muted)' }}>No lines match.</p>
         ) : (
-          (side === 'all' ? SIDES : [side]).map((s) => {
-            const group = shown.filter((l) => l.side === s);
-            if (group.length === 0) return null;
-            return (
-              <div key={s}>
-                <h3 style={GROUP}>{SIDE_LABEL[s]} <span style={{ fontWeight: 500, color: 'var(--color-text-muted)' }}>{group.length} lines</span></h3>
-                <ul style={LIST}>
-                  {group.map((l) => {
-                    const door = delivery.doorClaims.find((c) => c.lineId === l.id);
-                    const claimed = claimedOn(l.id);
-                    const left = l.received * l.packSize - claimed;
-                    return (
-                      <li key={l.id} style={{ ...ROW, padding: '12px 16px' }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600 }}>{l.name}</div>
-                          <div style={SUB}>
-                            {l.received} {l.received === 1 ? l.orderUnit : l.orderUnitPlural}
-                            {l.packSize > 1 ? `, ${l.received * l.packSize} ${l.stockUnit}` : ''}
-                            {door ? ` · ${door.qty / l.packSize} short at the door` : ''}
-                            {claimed > 0 ? ` · ${units(claimed, l.stockUnit)} claimed since` : ''}
-                          </div>
-                        </div>
-                        <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{gbp(lineValue(l))}</span>
-                        {open && (
-                          <button
-                            type="button"
-                            onClick={() => setClaimLine(l)}
-                            disabled={left <= 0}
-                            style={{ ...BTN, opacity: left > 0 ? 1 : 0.45 }}
-                            aria-label={`Request credit on ${l.name}`}
-                          >
-                            Request credit
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })
+          <AcceptedLines
+            delivery={delivery}
+            groups={(side === 'all' ? SIDES : [side])
+              .map((s) => ({ side: s, lines: shown.filter((l) => l.side === s) }))
+              .filter((g) => g.lines.length > 0)}
+            credits={mine}
+            open={open}
+            managerFirstName={manager.name.split(' ')[0]}
+            claimedOn={claimedOn}
+            onClaim={setClaimLine}
+          />
         )}
       </section>
 
@@ -330,7 +304,7 @@ const CSS = `
 
 const BODY: CSSProperties = {
   width: '100%',
-  maxWidth: 920,
+  maxWidth: 1120,
   margin: '0 auto',
   padding: '20px 16px 64px',
   display: 'flex',
@@ -346,8 +320,6 @@ const BACK: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap:
 const CARD: CSSProperties = { background: '#ffffff', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border-subtle)', borderRadius: 12, padding: 16 };
 
 const H2: CSSProperties = { margin: '0 0 8px', fontSize: 15, fontWeight: 700 };
-
-const GROUP: CSSProperties = { margin: 0, padding: '10px 16px', fontSize: 13, fontWeight: 700, background: 'var(--color-bg-hover)', borderBottom: '1px solid var(--color-border-subtle)' };
 
 const LIST: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 
