@@ -8,7 +8,7 @@ import type { Freshness, LiveEdit } from './liveStock';
  * this stands in for live stock's movements table.
  */
 
-export type EntryKind = 'count' | 'delivery' | 'sale' | 'waste' | 'edit';
+export type EntryKind = 'count' | 'delivery' | 'sale' | 'waste' | 'edit' | 'credit';
 
 export type Entry = {
   id: string;
@@ -30,7 +30,7 @@ export type ItemHistory = {
   entries: Entry[];
   days: Day[];
   lastCount?: Entry;
-  sinceCount: { sold: number; delivered: number; wasted: number; edited: number };
+  sinceCount: { sold: number; delivered: number; wasted: number; edited: number; credited: number };
   lastMoved?: Entry;
 };
 
@@ -166,7 +166,7 @@ export function itemHistory(
     entries.push({
       id: `edit|${edit.at}`, kind: edit.kind, at: new Date(edit.at),
       qty: round(edit.to - before, unit), level: edit.to, who: edit.by,
-      cause: edit.kind === 'count' ? edit.source ?? 'Count' : 'On hand update',
+      cause: edit.kind === 'edit' ? 'On hand update' : edit.source ?? (edit.kind === 'count' ? 'Count' : 'Credit'),
       updating: Date.parse(edit.at) > fresh.stockAt.getTime(),
     });
   }
@@ -197,7 +197,7 @@ export function itemHistory(
     entries: newestFirst,
     days,
     lastCount,
-    sinceCount: { sold: total('sale'), delivered: total('delivery'), wasted: total('waste'), edited: net('edit') },
+    sinceCount: { sold: total('sale'), delivered: total('delivery'), wasted: total('waste'), edited: net('edit'), credited: total('credit') },
     lastMoved: newestFirst[0],
   };
 }

@@ -15,6 +15,8 @@ import {
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { personFor } from '@/components/Pret/people';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { bflDeliveries, invoiceMatchedAt, stockItemIdOf, useDeliveryDemo } from '@/components/Receiving/pret/bflDeliveries';
 import { STOCK_TYPE_CONFIG, type SiteStockSnapshot } from '../status';
 import { itemHistory, type Day, type Entry, type EntryKind } from './history';
 import { FreshnessLine, ParBadge, UpdatingChip, parStatus, qty } from './LiveParts';
@@ -36,6 +38,7 @@ const KIND_LABEL: Record<EntryKind, string> = {
   sale: 'Sale',
   waste: 'Waste',
   edit: 'On hand update',
+  credit: 'Credit',
 };
 
 const KIND_COLOUR: Record<EntryKind, string> = {
@@ -44,6 +47,7 @@ const KIND_COLOUR: Record<EntryKind, string> = {
   sale: 'var(--color-text-secondary)',
   waste: 'var(--color-error)',
   edit: 'var(--color-text-secondary)',
+  credit: 'var(--color-error)',
 };
 
 const RANGES = [7, 14, 28] as const;
@@ -77,6 +81,23 @@ export default function LiveItemPage({ site, itemId }: { site: SiteStockSnapshot
   const [open, setOpen] = useState<EntryKind | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
+  const [deliveryDemo] = useDeliveryDemo();
+  const { isSpoke } = useActiveSite();
+
+  /** The newest delivery still open for claims that brought this item. */
+  const claimable = (stockId: string) => {
+    if (!now) return null;
+    for (const d of bflDeliveries({ id: site.siteId, name: site.siteName, spoke: isSpoke }, now)) {
+      if (invoiceMatchedAt(d, deliveryDemo)) continue;
+      const line = d.lines.find((l) => stockItemIdOf(l.productId) === stockId);
+      if (!line) continue;
+      const day = new Date(d.acceptedAt).toDateString() === now.toDateString()
+        ? "this morning's delivery"
+        : `${new Date(d.acceptedAt).toLocaleDateString('en-GB', { weekday: 'long' })}'s delivery`;
+      return { href: `/receive/delivery/${encodeURIComponent(d.id)}?line=${encodeURIComponent(line.id)}`, label: day };
+    }
+    return null;
+  };
 
   const bar = <AreaTopBar title="Stock" backTo="/stock?tab=all" />;
 
@@ -127,12 +148,13 @@ export default function LiveItemPage({ site, itemId }: { site: SiteStockSnapshot
   };
 
   const inRange = history ? history.entries.filter((e) => now && now.getTime() - e.at.getTime() < range * 86_400_000) : [];
-  const tiles = (['count', 'delivery', 'sale', 'waste', 'edit'] as EntryKind[])
+  const tiles = (['count', 'delivery', 'sale', 'waste', 'credit', 'edit'] as EntryKind[])
     .map((kind) => {
       const list = inRange.filter((e) => e.kind === kind);
       return { kind, list, net: list.reduce((s, e) => s + e.qty, 0) };
     })
-    .filter((t) => t.list.length > 0 || t.kind !== 'edit');
+    .filter((t) => t.list.length > 0 || (t.kind !== 'edit' && t.kind !== 'credit'));
+  const claimFrom = claimable(item.id);
 
   return (
     <>
@@ -182,7 +204,7 @@ export default function LiveItemPage({ site, itemId }: { site: SiteStockSnapshot
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6, fontSize: 12, color: 'var(--color-text-secondary)' }}>
                     <UpdatingChip />
                     <span>
-                      {pending.kind === 'count' ? `${pending.source ?? 'Count'} by` : 'Edited by'} {pending.by.split(' ')[0]} at {hm(new Date(pending.at))}. Edify adds it at the next update, {fresh ? landsBy(fresh) : ''}.
+                      {pending.kind === 'count' ? `${pending.source ?? 'Count'} by` : pending.kind === 'credit' ? 'Claimed by' : 'Edited by'} {pending.by.split(' ')[0]} at {hm(new Date(pending.at))}. Edify adds it at the next update, {fresh ? landsBy(fresh) : ''}.
                     </span>
                   </div>
                 </div>
@@ -192,7 +214,14 @@ export default function LiveItemPage({ site, itemId }: { site: SiteStockSnapshot
                 </div>
               )}
               {editing === null && (
-                <button type="button" onClick={startEdit} style={{ ...BTN, marginTop: 10 }}>Update on hand</button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  <button type="button" onClick={startEdit} style={BTN}>Update on hand</button>
+                  {claimFrom && (
+                    <Link href={claimFrom.href} style={{ ...BTN, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+                      Claim from {claimFrom.label}
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
             <Fact label="Par level" value={item.parLevel === null ? 'No par set' : qty(item.parLevel, item.stockUnit)} />
@@ -219,6 +248,7 @@ export default function LiveItemPage({ site, itemId }: { site: SiteStockSnapshot
               <Sum label="Delivered" value={signed(history.sinceCount.delivered, item.stockUnit)} />
               <Sum label="Sold" value={signed(-history.sinceCount.sold, item.stockUnit)} />
               <Sum label="Wasted" value={signed(-history.sinceCount.wasted, item.stockUnit)} />
+              {history.sinceCount.credited !== 0 && <Sum label="Claimed" value={signed(-history.sinceCount.credited, item.stockUnit)} />}
               {history.sinceCount.edited !== 0 && <Sum label="Edited" value={signed(history.sinceCount.edited, item.stockUnit)} />}
               <Sum label="On hand now" value={qty(item.currentStock, item.stockUnit)} strong />
             </div>

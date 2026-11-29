@@ -12,6 +12,8 @@ import {
   PHOTO_SOURCE_LABEL,
 } from '@/components/Receiving/mockData';
 import { BASE_CURRENCY, formatMoney } from '@/lib/currency';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import PretAcceptedList from '@/components/Receiving/pret/PretAcceptedList';
 
 /**
  * Accepted deliveries — the Deliveries area's record of everything that
@@ -47,6 +49,11 @@ const tdStyle: React.CSSProperties = {
 };
 
 export default function AcceptedDeliveriesPage() {
+  const { brand, isAllSites } = useActiveSite();
+  return brand === 'pret' && !isAllSites ? <PretAcceptedList /> : <AllAcceptedDeliveries />;
+}
+
+function AllAcceptedDeliveries() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('all');

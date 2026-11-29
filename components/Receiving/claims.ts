@@ -11,7 +11,7 @@ import { MOCK_CREDIT_NOTES, type CreditNote, type CreditNoteReason } from '@/com
  * `ask` is the one extra fact each reason needs, so the claim reaches the
  * supplier complete and nobody has to phone the shop back.
  */
-export type ClaimReasonId = 'short' | 'missing' | 'damaged' | 'quality' | 'short-life' | 'temperature' | 'wrong' | 'recall' | 'other';
+export type ClaimReasonId = 'short' | 'missing' | 'case-short' | 'damaged' | 'quality' | 'short-life' | 'temperature' | 'wrong' | 'recall' | 'other';
 
 type Ask = { label: string; placeholder: string; kind: 'text' | 'date' | 'temp'; optional?: boolean };
 
@@ -19,27 +19,36 @@ export type ClaimReason = {
   id: ClaimReasonId;
   label: string;
   hint: string;
+  /** Replaces `hint` once the delivery is accepted, where the door wording no longer fits. */
+  hintLater?: string;
   photo: 'required' | 'optional' | 'none';
   photoOf?: string;
   ask?: Ask;
   /** Short and missing come from the count, so they aren't picked by hand. */
   fromCount?: boolean;
+  /** Only found once the case is opened, after the delivery is accepted. */
+  afterAccepting?: boolean;
   creditNote: CreditNoteReason;
 };
 
 export const CLAIM_REASONS: ClaimReason[] = [
   { id: 'short', label: 'Short', hint: 'Fewer arrived than on the delivery note', photo: 'none', fromCount: true, creditNote: 'Short delivery' },
   { id: 'missing', label: 'Missing', hint: 'None arrived', photo: 'none', fromCount: true, creditNote: 'Missing' },
+  { id: 'case-short', label: 'Fewer in the case', hint: 'The case held fewer than its label says', photo: 'required', photoOf: 'the opened case and its label', afterAccepting: true, creditNote: 'Short delivery' },
   { id: 'damaged', label: 'Damaged', hint: 'Crushed, split, leaking or broken', photo: 'required', photoOf: 'the damage', creditNote: 'Damaged goods' },
   { id: 'quality', label: 'Poor quality', hint: 'Mouldy, bruised, off or the wrong colour', photo: 'required', photoOf: 'the product', creditNote: 'Quality' },
   { id: 'short-life', label: 'Short life', hint: 'Use-by date too close to sell it', photo: 'required', photoOf: 'the date label', ask: { label: 'Use-by date', placeholder: '', kind: 'date' }, creditNote: 'Short life' },
-  { id: 'temperature', label: 'Too warm', hint: 'Chilled or frozen arrived above temperature', photo: 'required', photoOf: 'the probe reading', ask: { label: 'Probe reading', placeholder: 'e.g. 9', kind: 'temp' }, creditNote: 'Temperature' },
-  { id: 'wrong', label: 'Wrong product', hint: 'Something else came and went back with the driver', photo: 'required', photoOf: 'the label of what came', ask: { label: 'What came instead', placeholder: 'e.g. Semi-skimmed milk 2L', kind: 'text' }, creditNote: 'Wrong product' },
+  { id: 'temperature', label: 'Too warm', hint: 'Chilled or frozen arrived above temperature', hintLater: 'Chilled or frozen was warm when the case was opened', photo: 'required', photoOf: 'the probe reading', ask: { label: 'Probe reading', placeholder: 'e.g. 9', kind: 'temp' }, creditNote: 'Temperature' },
+  { id: 'wrong', label: 'Wrong product', hint: 'Something else came and went back with the driver', hintLater: 'Something else was in the case', photo: 'required', photoOf: 'the label of what came', ask: { label: 'What came instead', placeholder: 'e.g. Semi-skimmed milk 2L', kind: 'text' }, creditNote: 'Wrong product' },
   { id: 'recall', label: 'Recall', hint: 'Named in a supplier or Pret recall', photo: 'required', photoOf: 'the batch code', ask: { label: 'Batch code', placeholder: 'e.g. L2491', kind: 'text', optional: true }, creditNote: 'Recall' },
   { id: 'other', label: 'Something else', hint: 'Tell the supplier what happened', photo: 'optional', ask: { label: 'What happened', placeholder: 'One line for the supplier', kind: 'text' }, creditNote: 'Other' },
 ];
 
 export const reasonById = (id: ClaimReasonId) => CLAIM_REASONS.find(r => r.id === id)!;
+
+export const REASONS_AT_THE_DOOR = CLAIM_REASONS.filter(r => !r.fromCount && !r.afterAccepting);
+/** Short and missing were for the door: once it's signed for, what's left is what turns up on opening. */
+export const REASONS_AFTER_ACCEPTING = CLAIM_REASONS.filter(r => !r.fromCount).map(r => (r.hintLater ? { ...r, hint: r.hintLater } : r));
 
 export type ClaimPhoto = { src: string; name: string; takenAt: string };
 

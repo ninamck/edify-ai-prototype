@@ -92,8 +92,8 @@ export type LiveEdit = {
   to: number;
   at: string;
   by: string;
-  kind: 'count' | 'edit';
-  /** "Full count", "Spot count", for a count. */
+  kind: 'count' | 'edit' | 'credit';
+  /** "Full count", "Spot count", for a count; the delivery and reason, for a credit. */
   source?: string;
 };
 

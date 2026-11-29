@@ -44,7 +44,8 @@ export function LiveStockControls() {
   );
 }
 
-export default function StockDemoPanel() {
+/** `children` adds the area's own controls above the live stock ones. */
+export default function StockDemoPanel({ children }: { children?: ReactNode }) {
   const [open, setOpen] = usePretState<boolean>('stock-demo-open', false);
 
   useEffect(() => {
@@ -72,19 +73,20 @@ export default function StockDemoPanel() {
           <X size={14} aria-hidden />
         </button>
       </div>
+      {children}
       <Label>Live stock</Label>
       <LiveStockControls />
     </section>
   );
 }
 
-function Label({ children }: { children: ReactNode }) {
+export function Label({ children }: { children: ReactNode }) {
   return <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)' }}>{children}</span>;
 }
 
-const HINT: CSSProperties = { fontSize: 11, color: 'var(--color-text-secondary)' };
+export const HINT: CSSProperties = { fontSize: 11, color: 'var(--color-text-secondary)' };
 
-const BTN: CSSProperties = {
+export const BTN: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 6,
@@ -101,7 +103,7 @@ const BTN: CSSProperties = {
   cursor: 'pointer',
 };
 
-const ON: CSSProperties = {
+export const ON: CSSProperties = {
   background: 'var(--color-accent-active)',
   borderColor: 'var(--color-accent-active)',
   color: '#ffffff',

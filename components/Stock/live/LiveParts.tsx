@@ -66,7 +66,7 @@ export function freshnessWarning(fresh: Freshness): { title: string; body: strin
 /** One line per screen saying how fresh the figures are. Never one per row. */
 export function FreshnessLine({ fresh, updating = 0 }: { fresh: Freshness; updating?: number }) {
   const mine = updating > 0
-    ? ` ${updating === 1 ? 'One line you counted or edited is' : `${updating} lines you counted or edited are`} marked updating until Edify adds ${updating === 1 ? 'it' : 'them'}, ${landsBy(fresh)}.`
+    ? ` ${updating === 1 ? 'One line you changed is' : `${updating} lines you changed are`} marked updating until Edify adds ${updating === 1 ? 'it' : 'them'}, ${landsBy(fresh)}.`
     : '';
   const warning = freshnessWarning(fresh);
   if (!warning) {

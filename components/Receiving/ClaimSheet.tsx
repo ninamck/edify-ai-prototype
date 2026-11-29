@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, Check, ChevronDown, ImageIcon, Minus, Plus, X } from 'lucide-react';
-import { CLAIM_REASONS, claimReady, claimValue, reasonById, type Claim, type ClaimPhoto, type ClaimReasonId } from './claims';
+import { REASONS_AFTER_ACCEPTING, REASONS_AT_THE_DOOR, claimReady, claimValue, reasonById, type Claim, type ClaimPhoto, type ClaimReason, type ClaimReasonId } from './claims';
 
 type Line = { id: string; name: string; unit: string; price: number };
 
@@ -17,13 +17,18 @@ type Props = {
   claim?: Claim;
   onSave: (claim: Claim) => void;
   onClose: () => void;
+  /** Claiming on a delivery already signed for: the units come out of stock rather than never going in. */
+  afterAccepting?: boolean;
+  /** Label for the main button. */
+  saveLabel?: string;
 };
 
-const PICKABLE = CLAIM_REASONS.filter(r => !r.fromCount);
 const DEMO_PHOTO = 'demo';
 const gbp = (n: number) => `£${n.toFixed(2)}`;
 
-export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, claim, onSave, onClose }: Props) {
+export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, claim, onSave, onClose, afterAccepting, saveLabel }: Props) {
+  const reasons = afterAccepting ? REASONS_AFTER_ACCEPTING : REASONS_AT_THE_DOOR;
+  const got = afterAccepting ? 'accepted' : 'arrived';
   const most = Math.max(0, arrived - claimedElsewhere);
   const [draft, setDraft] = useState<Claim>(() => claim ?? { id: `claim-${Date.now()}`, lineId: line.id, reason: 'damaged', qty: Math.min(1, most), price: line.price });
   const [picking, setPicking] = useState(!claim);
@@ -50,7 +55,7 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 id="claim-title" style={{ margin: 0, fontSize: 19, fontWeight: 700, color: 'var(--color-text-primary)' }}>Request credit</h2>
             <p style={{ margin: '4px 0 0', fontSize: 14, fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-              <strong style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{line.name}</strong> · {arrived} arrived · {gbp(line.price)} each
+              <strong style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{line.name}</strong> · {arrived} {got} · {gbp(line.price)} each
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} aria-hidden /></button>
@@ -58,11 +63,11 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
 
         <div data-sheet-body style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '4px 22px 20px', overflowY: 'auto' }}>
           <Field label="What's wrong?">
-            <ReasonPicker value={draft.reason} open={picking} onOpen={setPicking} onPick={id => { set({ reason: id, detail: undefined, photo: id === draft.reason ? draft.photo : undefined }); setPicking(false); }} />
+            <ReasonPicker reasons={reasons} value={draft.reason} open={picking} onOpen={setPicking} onPick={id => { set({ reason: id, detail: undefined, photo: id === draft.reason ? draft.photo : undefined }); setPicking(false); }} />
           </Field>
 
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <Field label="How many?" below={`Of the ${arrived} that arrived${claimedElsewhere ? `, ${claimedElsewhere} already claimed` : ''}`} style={{ flex: '1 1 160px', minWidth: 0 }}>
+          <Field label="How many?" below={`Of the ${arrived} that ${afterAccepting ? 'were accepted' : 'arrived'}${claimedElsewhere ? `, ${claimedElsewhere} already claimed` : ''}`} style={{ flex: '1 1 160px', minWidth: 0 }}>
             <Count value={draft.qty} max={most} onChange={qty => set({ qty })} label={`How many ${line.name} are ${reason.label.toLowerCase()}`} />
           </Field>
 
@@ -94,14 +99,14 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 22px 18px', borderTop: '1px solid var(--color-border-subtle)', background: '#FCFCFD' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
             <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-              {draft.qty > 0 ? `${draft.qty} won’t go into stock` : 'Nothing claimed yet'}
+              {draft.qty > 0 ? `${draft.qty} ${afterAccepting ? 'come out of stock' : 'won’t go into stock'}` : 'Nothing claimed yet'}
             </span>
             <span aria-live="polite" style={{ fontSize: 17, fontWeight: 700, color: 'var(--color-text-primary)' }}>{gbp(claimValue(draft))} credit</span>
           </div>
           {tried && problem && <p role="alert" style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--color-error, #B42318)' }}>{problem}</p>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={onClose} style={secondaryBtn}>Cancel</button>
-            <button type="button" onClick={save} style={primaryBtn}>{claim ? 'Save' : 'Add claim'}</button>
+            <button type="button" onClick={save} style={primaryBtn}>{saveLabel ?? (claim ? 'Save' : 'Add claim')}</button>
           </div>
         </div>
       </div>
@@ -153,8 +158,8 @@ export function PhotoPicker({ photo, of, onChange }: { photo?: ClaimPhoto; of: s
   );
 }
 
-function ReasonPicker({ value, open, onOpen, onPick }: { value: ClaimReasonId; open: boolean; onOpen: (open: boolean) => void; onPick: (id: ClaimReasonId) => void }) {
-  const current = reasonById(value);
+function ReasonPicker({ reasons, value, open, onOpen, onPick }: { reasons: ClaimReason[]; value: ClaimReasonId; open: boolean; onOpen: (open: boolean) => void; onPick: (id: ClaimReasonId) => void }) {
+  const current = reasons.find(r => r.id === value) ?? reasonById(value);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -191,7 +196,7 @@ function ReasonPicker({ value, open, onOpen, onPick }: { value: ClaimReasonId; o
           }}
           style={{ marginTop: 6, padding: '4px 0', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)' }}
         >
-          {PICKABLE.map(r => {
+          {reasons.map(r => {
             const on = r.id === value;
             return (
               <button key={r.id} type="button" role="option" aria-selected={on} onClick={() => onPick(r.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 48, padding: '6px 14px', border: 'none', background: on ? 'rgba(0,28,53,0.05)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>

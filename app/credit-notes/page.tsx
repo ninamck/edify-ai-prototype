@@ -4,9 +4,13 @@ import { useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import CreditNoteList from '@/components/CreditNotes/CreditNoteList';
 import CreditNoteDetail from '@/components/CreditNotes/CreditNoteDetail';
+import { syncCreditNotes, useDeliveryCredits } from '@/components/Receiving/pret/bflDeliveries';
 
 export default function CreditNotesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [credits] = useDeliveryCredits();
+  syncCreditNotes(credits);
+  const sent = credits.filter((c) => c.status === 'sent').length;
 
   return (
     <>
@@ -27,7 +31,7 @@ export default function CreditNotesPage() {
       </AnimatePresence>
 
       <div style={{ padding: '28px 24px 48px', maxWidth: '1040px', margin: '0 auto' }}>
-        <CreditNoteList onView={(id) => setSelectedId(id)} />
+        <CreditNoteList key={sent} onView={(id) => setSelectedId(id)} />
       </div>
 
       {/* Detail slide-in panel */}

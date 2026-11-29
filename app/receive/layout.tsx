@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import DeliveryDemoPanel from '@/components/Receiving/pret/DeliveryDemoPanel';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
@@ -22,7 +23,9 @@ export default function ReceiveLayout({ children }: { children: React.ReactNode 
   const pathname = usePathname() ?? '';
 
   const acceptedActive =
-    pathname.startsWith('/receive/accepted') || pathname.startsWith('/receive/grn');
+    pathname.startsWith('/receive/accepted') ||
+    pathname.startsWith('/receive/grn') ||
+    pathname.startsWith('/receive/delivery');
 
   return (
     <div
@@ -71,6 +74,7 @@ export default function ReceiveLayout({ children }: { children: React.ReactNode 
           {children}
         </div>
       </div>
+      {acceptedActive && <DeliveryDemoPanel />}
     </div>
   );
 }
