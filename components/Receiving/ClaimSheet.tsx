@@ -61,12 +61,13 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
             <ReasonPicker value={draft.reason} open={picking} onOpen={setPicking} onPick={id => { set({ reason: id, detail: undefined, photo: id === draft.reason ? draft.photo : undefined }); setPicking(false); }} />
           </Field>
 
-          <Field label="How many?" note={`Of the ${arrived} that arrived${claimedElsewhere ? `, ${claimedElsewhere} already claimed` : ''}`}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <Field label="How many?" below={`Of the ${arrived} that arrived${claimedElsewhere ? `, ${claimedElsewhere} already claimed` : ''}`} style={{ flex: '1 1 160px', minWidth: 0 }}>
             <Count value={draft.qty} max={most} onChange={qty => set({ qty })} label={`How many ${line.name} are ${reason.label.toLowerCase()}`} />
           </Field>
 
           {reason.ask && (
-            <Field label={reason.ask.label} note={reason.ask.optional ? 'If it’s on the label' : undefined} htmlFor="claim-detail">
+            <Field label={reason.ask.label} note={reason.ask.optional ? 'If it’s on the label' : undefined} htmlFor="claim-detail" style={{ flex: '1 1 160px', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input
                   id="claim-detail"
@@ -81,6 +82,7 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
               </div>
             </Field>
           )}
+          </div>
 
           {reason.photo !== 'none' && (
             <Field label={`Photo of ${reason.photoOf ?? 'the problem'}`} note={reason.photo === 'required' ? `${supplier} needs this to approve it` : 'Optional'}>
@@ -229,14 +231,15 @@ function Count({ value, max, onChange, label }: { value: number; max: number; on
   );
 }
 
-function Field({ label, note, htmlFor, children }: { label: string; note?: string; htmlFor?: string; children: React.ReactNode }) {
+function Field({ label, note, below, htmlFor, style, children }: { label: string; note?: string; below?: string; htmlFor?: string; style?: CSSProperties; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...style }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <label htmlFor={htmlFor} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' }}>{label}</label>
         {note && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{note}</span>}
       </div>
       {children}
+      {below && <span style={{ marginTop: -2, fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{below}</span>}
     </div>
   );
 }
