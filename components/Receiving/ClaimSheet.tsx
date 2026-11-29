@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Camera, Check, ChevronDown, ImageIcon, Minus, Plus, X } from 'lucide-react';
 import { CLAIM_REASONS, claimReady, claimValue, reasonById, type Claim, type ClaimPhoto, type ClaimReasonId } from './claims';
 
@@ -42,7 +43,7 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
     if (!problem) onSave(draft);
   };
 
-  return (
+  return createPortal(
     <div role="presentation" onClick={e => { if (e.target === e.currentTarget) onClose(); }} style={overlay}>
       <div role="dialog" aria-modal aria-labelledby="claim-title" style={sheet}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '20px 22px 14px' }}>
@@ -55,7 +56,7 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
           <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} aria-hidden /></button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '4px 22px 20px', overflowY: 'auto' }}>
+        <div data-sheet-body style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '4px 22px 20px', overflowY: 'auto' }}>
           <Field label="What's wrong?">
             <ReasonPicker value={draft.reason} open={picking} onOpen={setPicking} onPick={id => { set({ reason: id, detail: undefined, photo: id === draft.reason ? draft.photo : undefined }); setPicking(false); }} />
           </Field>
@@ -102,7 +103,8 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -153,7 +155,14 @@ function ReasonPicker({ value, open, onOpen, onPick }: { value: ClaimReasonId; o
   const current = reasonById(value);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    if (!open) return;
+    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    const list = listRef.current;
+    const body = list?.closest<HTMLElement>('[data-sheet-body]');
+    if (list && body) {
+      const over = list.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 8;
+      if (over > 0) body.scrollTop += over;
+    }
   }, [open]);
   return (
     <div style={{ position: 'relative' }}>
@@ -178,7 +187,7 @@ function ReasonPicker({ value, open, onOpen, onPick }: { value: ClaimReasonId; o
               items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
             }
           }}
-          style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 3, maxHeight: 320, overflowY: 'auto', padding: '4px 0', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)' }}
+          style={{ marginTop: 6, padding: '4px 0', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)' }}
         >
           {PICKABLE.map(r => {
             const on = r.id === value;
