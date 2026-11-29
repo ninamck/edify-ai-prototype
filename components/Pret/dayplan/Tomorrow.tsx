@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { deliveriesAt } from '@/components/Pret/briefing/briefingData';
 import { reasonsFor, useForecastAdjustments } from '@/components/Pret/forecastAdjustments';
 import { STAFF_SHOP, staffScreenAt } from '@/components/Pret/staffTv/staffTvData';
 import { firstName, teamAt } from '@/components/Pret/tasks/teams';
-import { NAVY, PALE, primaryBtn } from './AskEdify';
+import { NAVY, PALE, primaryBtn, srOnly } from './AskEdify';
 import { DAY, FORECAST_DUE, hm, type Plan, type PlanItem } from './planner';
 import { runTotals, TOMORROW, type Phases, type Tomorrow, type TomorrowLine } from './tomorrowData';
 
@@ -241,66 +241,79 @@ export function TomorrowCard({ tomorrow, plan, siteId, today, now, check, onOpen
   const checked = check?.state === 'done' && !check.doneText?.startsWith("Pret's");
   const status = checked ? `Checked ${check!.doneText}` : check?.state === 'done' ? "Pret's figures used" : 'Not checked yet';
 
-  const drops = deliveriesAt(siteId).map(d => `${/Hub run/.test(d.what) ? d.what : d.from} ${d.window[0]}`);
-  const rota = siteId === STAFF_SHOP
-    ? staffScreenAt({ clock: now }).tomorrow
-    : null;
-  const on = rota
-    ? rota.rows.map(r => `${r.short.split(' ')[0]} ${hm(r.shift.start)}`)
-    : teamAt(siteId).filter(m => m.shift).map(m => `${firstName(m.name)} ${m.shift!.slice(0, 5)}`);
-  const booked = plan.items.filter(i => i.at >= DAY && i.at < 2 * DAY && i.state !== 'done').map(i => `${i.title}, ${hm(i.at - DAY)}`);
+  const drops = deliveriesAt(siteId)
+    .map(d => ({ at: d.window[0], what: /Hub run/.test(d.what) ? d.what : d.from }))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const rota = siteId === STAFF_SHOP ? staffScreenAt({ clock: now }).tomorrow : null;
+  const on = (rota
+    ? rota.rows.map(r => ({ at: hm(r.shift.start), who: r.short.split(' ')[0] }))
+    : teamAt(siteId).filter(m => m.shift).map(m => ({ at: m.shift!.slice(0, 5), who: firstName(m.name) }))
+  ).sort((a, b) => a.at.localeCompare(b.at));
+  const booked = plan.items
+    .filter(i => i.at >= DAY && i.at < 2 * DAY && i.state !== 'done')
+    .map(i => ({ at: hm(i.at - DAY), what: i.title }));
+  const vsLastWeek = tomorrow.lastWeek > 0 && pct !== 0 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)}% on last ${weekday(day).slice(0, 3)}` : null;
 
-  const rowStyle: CSSProperties = { display: 'grid', gridTemplateColumns: '92px minmax(0, 1fr)', gap: 8, padding: '8px 0', borderTop: line, fontSize: 13.5, lineHeight: 1.45 };
   return (
     <section aria-labelledby="tomorrow-card-title" style={{ background: '#fff', borderRadius: 16, padding: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-        <h2 id="tomorrow-card-title" style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{`Tomorrow · ${shortDate(day)}`}</h2>
-        <span style={{ fontSize: 12.5, fontWeight: 600, padding: '3px 10px', borderRadius: 100, whiteSpace: 'nowrap', background: checked ? CHANGED_BG : '#fff', border: checked ? '1.5px solid transparent' : `1.5px solid ${NAVY}` }}>{status}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <h2 id="tomorrow-card-title" style={{ margin: 0, fontSize: 13, fontWeight: 400 }}>{`Tomorrow · ${shortDate(day)}`}</h2>
+        <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 9px', borderRadius: 100, whiteSpace: 'nowrap', background: checked ? CHANGED_BG : '#fff', border: checked ? '1.5px solid transparent' : `1.5px solid ${NAVY}` }}>{status}</span>
       </div>
-      <dl style={{ margin: '8px 0 0' }}>
-        <div style={{ ...rowStyle, borderTop: 'none' }}>
-          <dt style={{ fontWeight: 700 }}>Forecast</dt>
-          <dd style={{ margin: 0 }}>
-            {`${total} items to make`}
-            {tomorrow.lastWeek > 0 && `, ${pct === 0 ? 'same as' : `${Math.abs(pct)}% ${pct > 0 ? 'up on' : 'down on'}`} last ${weekday(day).slice(0, 3)}`}
-            <div style={{ color: muted }}>{checked ? 'From Pret, with your changes' : 'From Pret'}</div>
-          </dd>
-        </div>
-        <div style={rowStyle}>
-          <dt style={{ fontWeight: 700 }}>Production</dt>
-          <dd style={{ margin: 0 }}>
-            {tomorrow.makesHere ? (
-              <>
-                {runs.map(r => <div key={r.run.label}>{`${r.run.label} at ${hm(r.run.start)} · ${r.items} items`}</div>)}
-                {through > 0 && <div style={{ color: muted }}>{`${through} more made through the day`}</div>}
-              </>
-            ) : 'The Hub makes it from your figures'}
-          </dd>
-        </div>
-        {drops.length > 0 && (
-          <div style={rowStyle}>
-            <dt style={{ fontWeight: 700 }}>Deliveries</dt>
-            <dd style={{ margin: 0 }}>{drops.join(', ')}</dd>
-          </div>
-        )}
-        <div style={rowStyle}>
-          <dt style={{ fontWeight: 700 }}>On</dt>
-          <dd style={{ margin: 0 }}>
-            {on.join(', ')}
-            {rota && rota.off.length > 0 && <div style={{ color: muted }}>{`${rota.off.join(', ')} off`}</div>}
-          </dd>
-        </div>
-        {booked.length > 0 && (
-          <div style={rowStyle}>
-            <dt style={{ fontWeight: 700 }}>Booked</dt>
-            <dd style={{ margin: 0 }}>{booked.join(', ')}</dd>
-          </div>
-        )}
-      </dl>
-      <button type="button" onClick={onOpen} style={{ ...linkBtn, marginTop: 6, fontSize: 14, textDecoration: 'none' }}>
+      <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, marginTop: 2 }}>{`${total} items`}</div>
+      <div style={{ fontSize: 13 }}>{[checked ? "Pret's forecast, with your changes" : "Pret's forecast", vsLastWeek].filter(Boolean).join(' · ')}</div>
+
+      <Group title="Production">
+        {tomorrow.makesHere ? (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {runs.map(r => (
+                <span key={r.run.label} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '4px 10px', borderRadius: 10, background: '#EEF1FB', fontSize: 13 }}>
+                  <span style={srOnly}>{`${r.run.label} at ${hm(r.run.start)}, ${r.items} items`}</span>
+                  <strong aria-hidden>{r.run.label}</strong>
+                  <span aria-hidden style={{ fontVariantNumeric: 'tabular-nums' }}>{hm(r.run.start)}</span>
+                  <strong aria-hidden style={{ fontVariantNumeric: 'tabular-nums' }}>{r.items}</strong>
+                </span>
+              ))}
+            </div>
+            {through > 0 && <div style={{ fontSize: 13, color: muted, marginTop: 4 }}>{`+${through} made through the day`}</div>}
+          </>
+        ) : <div style={{ fontSize: 13 }}>The Hub makes it from your figures</div>}
+      </Group>
+
+      {drops.length > 0 && <Group title="Deliveries"><TimeList rows={drops.map(d => [d.at, d.what])} /></Group>}
+      <Group title="On">
+        <TimeList rows={on.map(o => [o.at, o.who])} columns={2} />
+        {rota && rota.off.length > 0 && <div style={{ fontSize: 13, color: muted, marginTop: 4 }}>{`Off: ${rota.off.join(', ')}`}</div>}
+      </Group>
+      {booked.length > 0 && <Group title="Booked"><TimeList rows={booked.map(b => [b.at, b.what])} /></Group>}
+
+      <button type="button" onClick={onOpen} style={{ ...linkBtn, marginTop: 8, fontSize: 13, textDecoration: 'none' }}>
         {check?.state === 'open' ? "Check tomorrow's forecast" : "See tomorrow's forecast"}
       </button>
     </section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div style={{ borderTop: line, marginTop: 10, paddingTop: 8 }}>
+      <h3 style={{ margin: '0 0 5px', fontSize: 12.5, fontWeight: 700, color: muted }}>{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function TimeList({ rows, columns = 1 }: { rows: [string, string][]; columns?: number }) {
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: '3px 12px' }}>
+      {rows.map(([at, text]) => (
+        <li key={`${at}-${text}`} style={{ display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.4, minWidth: 0 }}>
+          <span style={{ width: 38, flex: 'none', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{at}</span>
+          <span style={{ minWidth: 0 }}>{text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
