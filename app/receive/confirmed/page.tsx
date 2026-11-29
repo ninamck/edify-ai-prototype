@@ -15,6 +15,8 @@ function ConfirmedContent() {
   const masterId = searchParams.get('master') ?? undefined;
   const backOrderCount = parseInt(searchParams.get('backorders') ?? '0', 10);
   const openPoNumbers = (searchParams.get('openpos') ?? '').split(',').filter(Boolean);
+  const creditRefs = (searchParams.get('credits') ?? '').split(',').filter(Boolean);
+  const creditTotal = Number(searchParams.get('credit') ?? 0);
 
   const grnNumber = searchParams.get('grn') ?? `GRN-${1245 + Math.floor(Math.random() * 10)}`;
 
@@ -28,6 +30,9 @@ function ConfirmedContent() {
       masterId={masterId}
       backOrderCount={backOrderCount}
       openPoNumbers={openPoNumbers}
+      creditRefs={creditRefs}
+      creditTotal={creditTotal}
+      onViewCredits={() => router.push('/credit-notes')}
       receivedBy="Ed Barry"
       onBackToDeliveries={() => router.push('/receive/upcoming')}
       onViewAccepted={() => router.push('/receive/accepted')}

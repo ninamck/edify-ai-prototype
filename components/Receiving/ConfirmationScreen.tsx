@@ -16,6 +16,10 @@ interface ConfirmationScreenProps {
   backOrderCount?: number;
   /** POs left Partially Received (still in Awaiting Delivery). */
   openPoNumbers?: string[];
+  /** Credit notes raised from this delivery's claims. */
+  creditRefs?: string[];
+  creditTotal?: number;
+  onViewCredits?: () => void;
   onBackToDeliveries: () => void;
   onViewMaster?: () => void;
   /** Opens the Accepted tab where the new GRN row now lives. */
@@ -31,6 +35,9 @@ export default function ConfirmationScreen({
   altCount = 0,
   backOrderCount = 0,
   openPoNumbers = [],
+  creditRefs = [],
+  creditTotal = 0,
+  onViewCredits,
   onBackToDeliveries,
   onViewMaster,
   onViewAccepted,
@@ -38,12 +45,14 @@ export default function ConfirmationScreen({
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const statusLabel = backOrderCount > 0
     ? 'Partially Received'
+    : creditRefs.length > 0
+      ? 'Credit requested'
     : altCount > 0
       ? 'Alternative product sent'
       : varianceCount > 0
         ? 'Variance — Awaiting Resolution'
         : 'Fully Received';
-  const statusVariant = altCount > 0 && backOrderCount === 0 ? 'warning' : undefined;
+  const statusVariant = (altCount > 0 || creditRefs.length > 0) && backOrderCount === 0 ? 'warning' : undefined;
 
   // "1st/2nd delivery · PO-x" — shown when this GRN's PO has been split
   // across multiple deliveries (e.g. the back-order's second drop).
@@ -107,6 +116,25 @@ export default function ConfirmationScreen({
           )}
         </div>
       </div>
+
+      {creditRefs.length > 0 && (
+        <div style={{ border: '1px solid var(--color-border-subtle)', background: '#fff', borderRadius: '12px', padding: '18px 20px', marginBottom: '24px' }}>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 6px' }}>
+            £{creditTotal.toFixed(2)} credit claimed from {supplier}
+          </h3>
+          <p style={{ fontSize: '13.5px', color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>
+            Edify sent {creditRefs.length === 1 ? 'the claim' : `${creditRefs.length} claims, one per reason`} to {supplier} ({creditRefs.join(', ')}).
+            {onViewCredits && (
+              <>
+                {' '}
+                <button type="button" onClick={onViewCredits} style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', fontWeight: 700, color: 'var(--color-accent-deep)', textDecoration: 'underline', cursor: 'pointer' }}>
+                  Track them in credit notes
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       {/* Back-order note — the rest comes in a second delivery */}
       {backOrderCount > 0 && (

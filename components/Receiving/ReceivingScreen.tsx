@@ -9,6 +9,9 @@ import AddAlternativeProductModal, { type AlternativeProductPrefill, type Staged
 import { ScanCaptureModal, LineActionModal, AddCatalogueItemModal, type CatalogueExtra } from './ReceivingModals';
 import { formatPrice } from '@/components/Suppliers/fixtures';
 import { BASE_CURRENCY, formatDual, fxRateLabel } from '@/lib/currency';
+import { Camera, X } from 'lucide-react';
+import ClaimSheet from './ClaimSheet';
+import { claimValue, countReason, describeClaim, reasonById, takenOutOfStock, type Claim } from './claims';
 
 interface ReceivedLine {
   poLineId: string;
@@ -33,6 +36,7 @@ interface ReceivingScreenProps {
     lines: ReceivedLine[];
     alternatives: StagedAlternative[];
     extras: CatalogueExtra[];
+    claims: Claim[];
   }) => void;
   onBack: () => void;
   onAddPO: () => void;
@@ -71,6 +75,8 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const [scanImageUrl, setScanImageUrl] = useState<string | null>(null);
   const [grnFile, setGrnFile] = useState<{ name: string; image: string | null } | null>(null);
   const [lineActionLine, setLineActionLine] = useState<POLine | null>(null);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [claimFor, setClaimFor] = useState<{ line: POLine; claim?: Claim } | null>(null);
 
   const poForLine = (lineId: string): PO => pos.find(p => p.lines.some(l => l.id === lineId)) ?? pos[0];
   const modalPO = altModal?.line ? poForLine(altModal.line.id) : pos[0];
@@ -101,8 +107,18 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     }
   };
 
+  // A claim can't cover more than arrived, so a lower count trims the claims on that line.
   const setQty = (lineId: string, qty: number) => {
     setReceivedMap(prev => ({ ...prev, [lineId]: qty }));
+    setClaims(prev => {
+      let room = qty;
+      return prev.flatMap(c => {
+        if (c.lineId !== lineId) return [c];
+        const kept = Math.min(c.qty, room);
+        room -= kept;
+        return kept > 0 ? [{ ...c, qty: kept }] : [];
+      });
+    });
   };
 
   const setAltQty = (altId: string, qty: number) => {
@@ -173,16 +189,27 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const unresolvedVariances = varianceLines.filter(l => !resolutionMap[l.id]);
   const canConfirm = unresolvedVariances.length === 0;
 
+  // A short line resolved with credit becomes a claim on its own: the count says how many and why.
+  const countClaims: Claim[] = varianceLines.flatMap(l => {
+    const arrived = receivedMap[l.id] ?? l.expectedQty;
+    if (resolutionMap[l.id] !== 'Request credit note' || arrived >= l.expectedQty) return [];
+    return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: l.expectedQty - arrived, price: l.price }];
+  });
+  const allClaims = [...countClaims, ...claims];
+  const creditTotal = allClaims.reduce((s, c) => s + claimValue(c), 0);
+  const claimsOn = (lineId: string) => claims.filter(c => c.lineId === lineId);
+
   const handleConfirm = () => {
     onConfirm({
       invoiceNumber,
       lines: allLines.map(l => ({
         poLineId: l.id,
-        receivedQty: receivedMap[l.id] ?? l.expectedQty,
-        resolution: resolutionMap[l.id],
+        receivedQty: (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id),
+        resolution: resolutionMap[l.id] ?? (claimsOn(l.id).length ? 'Request credit note' : undefined),
       })),
       alternatives,
       extras,
+      claims: allClaims,
     });
   };
 
@@ -200,6 +227,14 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                 {row.line.name}
               </div>
               <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>{row.line.sku} · {row.line.unit}</div>
+              {claimsOn(row.line.id).map(c => (
+                <ClaimChip
+                  key={c.id}
+                  claim={c}
+                  onEdit={() => setClaimFor({ line: row.line, claim: c })}
+                  onRemove={() => setClaims(prev => prev.filter(x => x.id !== c.id))}
+                />
+              ))}
             </div>
           );
         }
@@ -260,12 +295,17 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           // a disabled stepper so the number lines up with editable rows.
           return <Stepper value={0} onChange={() => {}} label={row.line.name} disabled />;
         }
+        const arrived = receivedMap[row.line.id] ?? row.line.expectedQty;
+        const out = takenOutOfStock(claims, row.line.id);
         return (
-          <Stepper
-            value={receivedMap[row.line.id] ?? row.line.expectedQty}
-            onChange={(v) => setQty(row.line.id, v)}
-            label={row.line.name}
-          />
+          <div>
+            <Stepper value={arrived} onChange={(v) => setQty(row.line.id, v)} label={row.line.name} />
+            {out > 0 && (
+              <div style={{ marginTop: 4, fontSize: '12.5px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                {arrived - out} into stock
+              </div>
+            )}
+          </div>
         );
       },
     },
@@ -303,14 +343,14 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           return <StatusBadge status="Substitution sent" variant="warning" />;
         }
         const v = getVarianceLabel(row.line.expectedQty, receivedMap[row.line.id] ?? row.line.expectedQty);
-        if (!v) return <StatusBadge status="OK" variant="success" />;
+        if (!v) return claimsOn(row.line.id).length ? <StatusBadge status="Claimed" variant="warning" /> : <StatusBadge status="OK" variant="success" />;
         return <StatusBadge status={v.label} variant={v.variant} />;
       },
     },
     {
       key: 'actions',
       header: '',
-      width: '80px',
+      width: '200px',
       align: 'right',
       render: (row) => {
         if (row.kind === 'alt') {
@@ -320,10 +360,19 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           return <button onClick={() => removeExtra(row.extra.id)} style={removeBtnStyle}>Remove</button>;
         }
         if (substitutedLineIds.has(row.line.id)) return null;
+        const arrived = receivedMap[row.line.id] ?? row.line.expectedQty;
+        const room = arrived - takenOutOfStock(claims, row.line.id);
         return (
-          <button onClick={() => setLineActionLine(row.line)} style={substituteBtnStyle}>
-            Edit
-          </button>
+          <div style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end' }}>
+            {room > 0 && (
+              <button onClick={() => setClaimFor({ line: row.line })} style={substituteBtnStyle} aria-label={`Request credit on ${row.line.name}`}>
+                Request credit
+              </button>
+            )}
+            <button onClick={() => setLineActionLine(row.line)} style={substituteBtnStyle}>
+              Edit
+            </button>
+          </div>
         );
       },
     },
@@ -521,6 +570,11 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                       receive when the rest arrives.
                     </div>
                   )}
+                  {countClaims.filter(c => c.lineId === line.id).map(c => (
+                    <div key={c.id} style={{ width: '100%', fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+                      <strong style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>£{claimValue(c).toFixed(2)} credit</strong> for {c.qty} {reasonById(c.reason).label.toLowerCase()}. No photo needed: your count is the evidence.
+                    </div>
+                  ))}
                 </div>
               );
             })}
@@ -690,6 +744,29 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         </div>
       )}
 
+      {allClaims.length > 0 && (
+        <div style={{ marginTop: '24px', padding: '18px', borderRadius: '10px', border: '1px solid var(--color-border-subtle)', background: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>Credit to claim from {pos[0]?.supplier}</h3>
+            <span style={{ fontSize: '17px', fontWeight: 700, color: 'var(--color-text-primary)' }}>£{creditTotal.toFixed(2)}</span>
+          </div>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {allClaims.map(c => {
+              const line = allLines.find(l => l.id === c.lineId);
+              return (
+                <li key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+                  <span><strong style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{line?.name}</strong>: {describeClaim(c)}{c.photo ? ', photo attached' : ''}</span>
+                  <span style={{ whiteSpace: 'nowrap', fontWeight: 600, color: 'var(--color-text-primary)' }}>£{claimValue(c).toFixed(2)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p style={{ margin: '12px 0 0', fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+            {`Edify sends these to ${pos[0]?.supplier} when you accept. Claimed items don’t go into stock.`}
+          </p>
+        </div>
+      )}
+
       {/* Confirm button */}
       <div style={{ marginTop: '28px', display: 'flex', justifyContent: 'flex-end' }}>
         <button
@@ -708,9 +785,24 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
             transition: 'all 0.15s',
           }}
         >
-          Accept Delivery
+          {creditTotal > 0 ? `Accept and claim £${creditTotal.toFixed(2)}` : 'Accept Delivery'}
         </button>
       </div>
+
+      {claimFor && (
+        <ClaimSheet
+          line={claimFor.line}
+          supplier={poForLine(claimFor.line.id).supplier}
+          arrived={receivedMap[claimFor.line.id] ?? claimFor.line.expectedQty}
+          claimedElsewhere={claimsOn(claimFor.line.id).filter(c => c.id !== claimFor.claim?.id).reduce((n, c) => n + c.qty, 0)}
+          claim={claimFor.claim}
+          onSave={c => {
+            setClaims(prev => (prev.some(x => x.id === c.id) ? prev.map(x => (x.id === c.id ? c : x)) : [...prev, c]));
+            setClaimFor(null);
+          }}
+          onClose={() => setClaimFor(null)}
+        />
+      )}
 
       {scanCapture && (
         <ScanCaptureModal
@@ -751,6 +843,21 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         />
       )}
     </div>
+  );
+}
+
+function ClaimChip({ claim, onEdit, onRemove }: { claim: Claim; onEdit: () => void; onRemove: () => void }) {
+  const label = `${describeClaim(claim)} · £${claimValue(claim).toFixed(2)}`;
+  return (
+    <span style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '2px', marginTop: '6px', marginRight: '6px', padding: '0 2px 0 10px', minHeight: '28px', borderRadius: '100px', background: 'var(--color-error-light, #FDECEC)', border: '1px solid var(--color-error-border, #F5C2C0)', fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+      <button type="button" onClick={onEdit} aria-label={`Edit claim: ${label}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: 0, border: 'none', background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
+        {claim.photo && <Camera size={13} aria-label="Photo attached" />}
+        {label}
+      </button>
+      <button type="button" onClick={onRemove} aria-label={`Remove claim: ${label}`} style={{ display: 'grid', placeItems: 'center', width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '100px', background: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+        <X size={12} aria-hidden />
+      </button>
+    </span>
   );
 }
 

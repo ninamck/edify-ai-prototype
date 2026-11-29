@@ -13,6 +13,7 @@ import {
   findProduct,
   genId,
 } from '@/components/Suppliers/store';
+import { raiseClaims } from '@/components/Receiving/claims';
 
 function EntryContent() {
   const router = useRouter();
@@ -59,6 +60,8 @@ function EntryContent() {
       <ReceivingScreen
         pos={selectedPOs}
         onConfirm={(data) => {
+          // applyReceiptToPOs below trims the live PO lines, so keep the ordered lines for the summary.
+          const poLines = selectedPOs.flatMap(p => p.lines);
           // 1. Commit alternative / off-PO products: create a real supplier
           //    product under the resolved supplier and blend its cost into the
           //    linked master's per-site weighted-average cost.
@@ -145,7 +148,7 @@ function EntryContent() {
           );
           const variances = data.lines.filter(l => {
             if (substitutedLineIds.has(l.poLineId)) return false;
-            const po = selectedPOs.flatMap(p => p.lines).find(pl => pl.id === l.poLineId);
+            const po = poLines.find(pl => pl.id === l.poLineId);
             return po && l.receivedQty !== po.expectedQty;
           }).length;
           const supplier = selectedPOs[0].supplier;
@@ -157,6 +160,17 @@ function EntryContent() {
             alts: String(data.alternatives.length),
           });
           if (recordedGRN) params.set('grn', recordedGRN.grnNumber);
+          if (data.claims.length > 0) {
+            const notes = raiseClaims({
+              claims: data.claims,
+              supplier,
+              grnNumber: recordedGRN?.grnNumber ?? '',
+              by: 'Ed Barry',
+              lineName: id => poLines.find(pl => pl.id === id)?.name ?? 'Item',
+            });
+            params.set('credits', notes.map(n => n.ref).join(','));
+            params.set('credit', notes.reduce((s, n) => s + n.amount, 0).toFixed(2));
+          }
           if (affectedMasterId) params.set('master', affectedMasterId);
 
           // Back-ordered lines → tell the confirmation screen which POs

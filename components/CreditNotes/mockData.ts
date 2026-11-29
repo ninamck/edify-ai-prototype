@@ -1,5 +1,7 @@
 export type CreditNoteStatus = 'Requested' | 'Chasing' | 'Overdue' | 'Received' | 'Applied';
-export type CreditNoteReason = 'Short delivery' | 'Damaged goods' | 'Price variance' | 'Returned goods';
+export type CreditNoteReason =
+  | 'Short delivery' | 'Missing' | 'Damaged goods' | 'Quality' | 'Short life' | 'Temperature'
+  | 'Wrong product' | 'Recall' | 'Other' | 'Price variance' | 'Returned goods';
 export type ChaseMethod = 'Email' | 'Phone call' | 'Supplier portal';
 
 export interface ChaseEvent {
