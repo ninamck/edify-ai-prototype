@@ -22,9 +22,6 @@ export const kitchenOf = (siteId: string) => KITCHEN[siteId];
 export const TOMORROW = dayOffset(1, DEMO_TODAY);
 const LAST_WEEK = dayOffset(-6, DEMO_TODAY);
 
-/** When Pret's forecast for tomorrow lands. Demo time until Pret confirm it. */
-export const FORECAST_IN = '04:30';
-
 export type Phases = { morning: number; midday: number; afternoon: number };
 
 export type TomorrowLine = {

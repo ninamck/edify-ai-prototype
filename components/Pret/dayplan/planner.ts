@@ -251,8 +251,8 @@ function deliveryItems(siteId: string, now: number): PlanItem[] {
 
 export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
   siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date; approval?: ApprovalAsk | null;
-  /** Pret's forecast for tomorrow: when it came in, and how many lines the GM has changed. */
-  forecast?: { arrived: string; changes: number } | null;
+  /** Pret's forecast for tomorrow, and how many lines the GM has changed. */
+  forecast?: { changes: number } | null;
 }): Plan {
   const now = demo.clock;
   const replan = !demo.firstVersion;
@@ -331,7 +331,6 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
       id: FORECAST_CHECK,
       kind: 'forecast',
       title: "Check tomorrow's forecast",
-      detail: `Pret's forecast for tomorrow came in at ${forecast.arrived}. Change anything that looks wrong. At ${hm(FORECAST_DUE)} the order and tomorrow's production use it as it stands.`,
       from: 'Pret',
       at: shift ? shift[0] : open,
       due: FORECAST_DUE,

@@ -16,7 +16,7 @@ import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
 import { useTomorrowValues } from './Tomorrow';
 import { CUTOFF, DAY, dayKey, FORECAST_CHECK, groupsOf, hm, PACE, planDay, RECALL, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
-import { FORECAST_IN, TOMORROW, tomorrowAt } from './tomorrowData';
+import { TOMORROW, tomorrowAt } from './tomorrowData';
 
 const ink = 'var(--color-text-primary)';
 const muted = 'var(--color-text-secondary)';
@@ -53,7 +53,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const approval = useApprovalAsk(siteId, person.name);
   const tomorrow = useMemo(() => tomorrowAt(siteId), [siteId]);
   const { changes, adjustments } = useTomorrowValues(tomorrow);
-  const forecast = useMemo(() => (tomorrow ? { arrived: FORECAST_IN, changes } : null), [tomorrow, changes]);
+  const forecast = useMemo(() => (tomorrow ? { changes } : null), [tomorrow, changes]);
   const plan = useMemo(() => planDay({ siteId, todo, demo, me, today, approval, forecast }), [siteId, todo, demo, me, today, approval, forecast]);
   const start = me?.shift ? toMin(me.shift) : plan.open;
   const firstVersion = demo.firstVersion;
