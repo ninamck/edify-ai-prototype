@@ -125,7 +125,7 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
         <div style={{ minWidth: 0 }}>
           <div className={s.titleRow}>
             <h1 className={s.title}>
-              Your orders
+              {basket.ordersWithLines.filter((o) => !o.addOnFor).length > 1 ? 'Your orders' : 'Your order'}
               <span className={s.titleDate}> for {formatShortDate(fixtures.today)}</span>
             </h1>
             {predicted && <BetaBadge />}
