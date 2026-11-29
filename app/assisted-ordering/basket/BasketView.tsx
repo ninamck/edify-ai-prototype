@@ -342,8 +342,12 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
             </span>
           )}
           <div className={s.barRight}>
+            <span className={s.savedNote} role="status">
+              {basket.savedDraft
+                ? `Saved ${formatTime(new Date(basket.savedDraft.savedAt))}${basket.savedDraft.savedBy === basket.personName ? '' : ` by ${basket.savedDraft.savedBy.split(' ')[0]}`}`
+                : 'Changes save automatically'}
+            </span>
             <Button onClick={continueShopping}>Continue shopping</Button>
-            <Button onClick={basket.saveDraft} disabled={ordersWithLines.length === 0}>Save for later</Button>
             <Button variant="primary" className={s.barPrimary} onClick={() => basket.setStep('checkout')} disabled={ordersWithLines.length === 0 || basket.clashes.length > 0}>
               Checkout · {formatMoney(basketTotal)}
             </Button>

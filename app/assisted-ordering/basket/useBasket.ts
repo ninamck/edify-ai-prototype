@@ -393,20 +393,26 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     showToast(`Counted ${quantity} ${line.stockUnit} of ${line.name}. The suggestion is updated.`);
   }, [person.name, setCounts, showToast]);
 
-  const saveDraft = useCallback(() => {
-    const suggestions: Record<string, number> = {};
-    for (const order of fixtures.orders) for (const line of order.lines) suggestions[line.id] = line.suggested;
-    setDraft({
-      savedAt: stampNow().toISOString(),
-      savedBy: person.name,
-      overrides,
-      removed: [...removed],
-      stopped: [...stopped],
-      reasons,
-      suggestions,
-    });
-    showToast(`Saved at ${formatTime(stampNow())}. Come back to it any time before cut-off.`);
-  }, [fixtures, person.name, overrides, removed, stopped, reasons, setDraft, showToast]);
+  // Every change saves itself. What the basket opened with isn't a change, so it doesn't overwrite an earlier draft.
+  const opened = useRef({ overrides, removed, stopped, reasons });
+  useEffect(() => {
+    const o = opened.current;
+    if (overrides === o.overrides && removed === o.removed && stopped === o.stopped && reasons === o.reasons) return;
+    const timer = setTimeout(() => {
+      const suggestions: Record<string, number> = {};
+      for (const order of fixtures.orders) for (const line of order.lines) suggestions[line.id] = line.suggested;
+      setDraft({
+        savedAt: stampNow().toISOString(),
+        savedBy: person.name,
+        overrides,
+        removed: [...removed],
+        stopped: [...stopped],
+        reasons,
+        suggestions,
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [overrides, removed, stopped, reasons]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const placeOrders = useCallback(() => {
     const placedAt = stampNow().toISOString();
@@ -496,8 +502,9 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     startAgain,
     missingReasons,
     recordCount,
-    saveDraft,
     draft,
+    /** The draft for the order still open, not one that went at the last cut-off. */
+    savedDraft: draft && new Date(draft.savedAt).getTime() > cutOffs(now).last.cutOffAt.getTime() ? draft : null,
     sinceLastLooked,
     resumedFrom,
     personName: person.name,
