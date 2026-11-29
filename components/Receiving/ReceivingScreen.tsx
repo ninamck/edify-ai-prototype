@@ -581,12 +581,11 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           <p style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
             Probe one item from each group before you put it away.
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {tempGroups.map(({ group, lines }) => (
               <TempRow
                 key={group.id}
                 group={group}
-                names={lines.map(l => l.name)}
                 check={temps[group.id]}
                 claimed={tempClaims.filter(c => lines.some(l => l.id === c.lineId)).reduce((s, c) => s + claimValue(c), 0)}
                 onChange={patch => setTemp(group.id, patch)}
@@ -951,36 +950,31 @@ function PriceInput({ value, ordered, currency, label, note, onChange }: { value
   );
 }
 
-function TempRow({ group, names, check, claimed, onChange }: { group: TempGroup; names: string[]; check?: TempCheck; claimed: number; onChange: (patch: Partial<TempCheck>) => void }) {
+function TempRow({ group, check, claimed, onChange }: { group: TempGroup; check?: TempCheck; claimed: number; onChange: (patch: Partial<TempCheck>) => void }) {
   const id = `temp-${group.id}`;
   const warm = tooWarm(group, check);
   const within = !!check?.reading.trim() && !warm && !Number.isNaN(Number(check.reading));
-  const which = names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ');
   const choice = (on: boolean): React.CSSProperties => ({
     minHeight: '36px', padding: '0 14px', borderRadius: '100px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer',
     border: on ? '1.5px solid var(--color-accent-active)' : '1.5px solid var(--color-border)', background: on ? 'var(--color-accent-active)' : '#fff', color: on ? '#fff' : 'var(--color-text-primary)',
   });
   return (
     <div>
-      <label htmlFor={id} style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
-      <span id={`${id}-hint`} style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '2px 0 8px' }}>
-        {which}. Must be {group.limit}°C or below.
-      </span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <label htmlFor={id} style={{ flex: 1, fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
+        {within && <StatusBadge status="Within limit" variant="success" />}
+        {warm && <StatusBadge status="Too warm" variant="error" />}
         <div style={{ display: 'inline-flex', alignItems: 'center', width: '140px', height: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: `1.5px solid ${warm ? 'var(--color-error)' : 'var(--color-border)'}`, background: '#fff' }}>
           <input
             id={id}
-            aria-describedby={`${id}-hint`}
             inputMode="decimal"
             value={check?.reading ?? ''}
             onChange={e => onChange({ reading: e.target.value.replace(/[^\d.-]/g, '') })}
-            placeholder="Reading"
+            placeholder={`${group.limit} or below`}
             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: '15px', fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
           />
           <span aria-hidden style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>°C</span>
         </div>
-        {within && <StatusBadge status="Within limit" variant="success" />}
-        {warm && <StatusBadge status="Too warm" variant="error" />}
       </div>
 
       {warm && (
