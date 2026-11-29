@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { SIDE_LABEL, type Side } from '@/app/assisted-ordering/basket/side';
+import { reasonById } from '../claims';
 import { lineValue, lineVat, type BflDelivery, type DeliveryCredit, type DeliveryLine } from './bflDeliveries';
 
 /**
@@ -36,23 +37,23 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
   const notes = (l: DeliveryLine): ReactNode[] => {
     const out: ReactNode[] = [];
     const door = delivery.doorClaims.find((c) => c.lineId === l.id);
+    const note = (key: string, color: string, status: string, what: string, more: string) => (
+      <div key={key} title={`${status}: ${what}. ${more}`} style={{ ...NOTE_LINE, color }}>
+        <span style={{ fontWeight: 600 }}>{status}</span> · {what}
+      </div>
+    );
     if (door) {
-      out.push(
-        <div key="door" style={{ ...NOTE_LINE, color: PINK }}>
-          {units(door.qty / l.packSize, l.orderUnitPlural)} short at the door: credit requested · {shortDate(door.at)}
-        </div>,
-      );
+      out.push(note('door', PINK, 'Credit requested', `${units(door.qty / l.packSize, l.orderUnitPlural)} short`, `At the door, ${shortDate(door.at)}`));
     }
     for (const c of credits.filter((x) => x.lineId === l.id)) {
-      const what = units(c.qty, c.unit);
+      const what = `${units(c.qty, c.unit)}, ${reasonById(c.reason).label.toLowerCase()}`;
+      const when = shortDate(c.decidedAt ?? c.at);
       out.push(
-        c.status === 'sent' ? (
-          <div key={c.id} style={{ ...NOTE_LINE, color: PINK }}>{what}: credit requested, {c.cnRef} · {shortDate(c.decidedAt ?? c.at)}</div>
-        ) : c.status === 'waiting' ? (
-          <div key={c.id} style={{ ...NOTE_LINE, color: 'var(--color-warning)' }}>{what}: credit waiting for {managerFirstName}</div>
-        ) : (
-          <div key={c.id} style={{ ...NOTE_LINE, color: 'var(--color-text-muted)' }}>{what}: credit declined</div>
-        ),
+        c.status === 'sent'
+          ? note(c.id, PINK, 'Credit requested', what, `${c.cnRef}, ${when}`)
+          : c.status === 'waiting'
+            ? note(c.id, 'var(--color-warning)', `Waiting for ${managerFirstName}`, what, `Raised by ${c.by}, ${when}`)
+            : note(c.id, 'var(--color-text-muted)', 'Credit declined', what, `Declined by ${c.decidedBy ?? managerFirstName}, ${when}`),
       );
     }
     return out;
@@ -82,15 +83,15 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
         <table style={{ width: '100%', minWidth: open ? 1000 : 860, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
           <colgroup>
             <col />
-            <col style={{ width: 190 }} />
-            <col style={{ width: 84 }} />
+            <col style={{ width: 176 }} />
             <col style={{ width: 80 }} />
-            <col style={{ width: 60 }} />
             <col style={{ width: 76 }} />
+            <col style={{ width: 56 }} />
             <col style={{ width: 70 }} />
             <col style={{ width: 64 }} />
-            <col style={{ width: 96 }} />
-            {open && <col style={{ width: 140 }} />}
+            <col style={{ width: 58 }} />
+            <col style={{ width: 92 }} />
+            {open && <col style={{ width: 152 }} />}
           </colgroup>
           <thead>
             <tr>
@@ -197,7 +198,7 @@ const TH_C: CSSProperties = { ...TH, textAlign: 'center' };
 const TD: CSSProperties = { borderBottom: '1px solid var(--color-border-subtle)', padding: '12px 14px', verticalAlign: 'middle' };
 const NUM: CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 const CODE: CSSProperties = { paddingLeft: 24, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, color: 'var(--color-text-muted)' };
-const NOTE_LINE: CSSProperties = { marginTop: 2, fontSize: 11 };
+const NOTE_LINE: CSSProperties = { marginTop: 2, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 const EXPECTED: CSSProperties = { display: 'inline-flex', minWidth: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 999, background: 'var(--color-bg-hover)', padding: '4px 10px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' };
 const GROUP: CSSProperties = { margin: 0, padding: '10px 16px', textAlign: 'left', fontSize: 13, fontWeight: 700, background: 'var(--color-bg-hover)', borderBottom: '1px solid var(--color-border-subtle)' };
 const M_SUB: CSSProperties = { marginTop: 2, fontSize: 14, color: 'var(--color-text-muted)' };

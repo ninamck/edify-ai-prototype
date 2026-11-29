@@ -304,7 +304,7 @@ const CSS = `
 
 const BODY: CSSProperties = {
   width: '100%',
-  maxWidth: 1120,
+  maxWidth: 1240,
   margin: '0 auto',
   padding: '20px 16px 64px',
   display: 'flex',
