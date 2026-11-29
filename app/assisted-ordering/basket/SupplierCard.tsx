@@ -8,8 +8,9 @@ import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDat
 import { freshPastCutOff } from './logic';
 import { ProductSearch } from './ProductSearch';
 import type { ActiveOrder, BasketState } from './useBasket';
-import type { CatalogueProduct } from './types';
+import type { BasketLine, CatalogueProduct } from './types';
 import BasketLineRow from './BasketLineRow';
+import { SIDES, SIDE_LABEL, sideOf, type Side, type SideView } from './side';
 
 export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
   if (!order.cutOffAt) return null;
@@ -156,8 +157,13 @@ function SuggestionsControl({ order, basket }: { order: ActiveOrder; basket: Bas
   );
 }
 
-export default function SupplierCard({ order, basket, now }: { order: ActiveOrder; basket: BasketState; now: Date }) {
+export default function SupplierCard({ order, basket, now, side = 'all' }: { order: ActiveOrder; basket: BasketState; now: Date; side?: SideView }) {
   const [adding, setAdding] = useState(false);
+  const split = order.lines.some((line) => sideOf(line.productId));
+  const on = (which: Side) => (line: BasketLine) => (sideOf(line.productId) ?? 'back') === which;
+  const going = (which: Side) => order.activeLines.filter(on(which)).length;
+  const shown = split && side !== 'all' ? order.lines.filter(on(side)) : order.lines;
+  const groups = split && side === 'all' ? SIDES.map((which) => ({ which, lines: order.lines.filter(on(which)) })).filter((g) => g.lines.length > 0) : [];
   const { fixtures } = basket;
   const products = fixtures.catalogue.filter((p) => p.supplierId === order.supplierId && (!order.addOnFor || p.frozen));
   const addOnFor = order.addOnFor;
@@ -209,39 +215,62 @@ export default function SupplierCard({ order, basket, now }: { order: ActiveOrde
         </div>
       )}
 
-      <div className={s.cols} aria-hidden>
-        <span>Product</span>
-        <span>On hand</span>
-        <span>Used, last 3 {weekdayShort(fixtures.today)}</span>
-        <span>Order</span>
-        <span className={s.right}>Subtotal</span>
-      </div>
-      <ul className={s.lines}>
-        {order.lines.map((line) => (
-          <BasketLineRow
-            key={line.id}
-            line={line}
-            order={order}
-            quantity={basket.quantities[line.id] ?? 0}
-            removed={basket.removed.has(line.id)}
-            stopped={basket.stopped.has(line.id)}
-            reasons={basket.reasons[line.id]}
-            today={fixtures.today}
-            siteName={fixtures.siteName}
-            onQuantity={(next) => basket.setQuantity(line.id, next)}
-            onRemove={() => basket.removeLine(order, line)}
-            onUndo={() => basket.undoRemove(line)}
-            onStop={() => basket.stopSuggesting(line)}
-            onReasons={(value) => basket.setLineReasons(line.id, value)}
-            onCount={(n) => basket.recordCount(line, n)}
-            changedBy={basket.otherChanges[line.id]}
-            moved={movedSince(basket, line.id)}
-            clash={basket.clashes.find((c) => c.lineId === line.id)}
-            onSettle={(keep) => basket.settleClash(line.id, keep)}
-          />
-        ))}
-      </ul>
+      {split && side !== 'all' && (
+        <p className={s.sideNote}>
+          {shown.length === 0
+            ? `No ${SIDE_LABEL[side].toLowerCase()} lines on this order.`
+            : `Showing the ${SIDE_LABEL[side].toLowerCase()} lines, ${going(side)} of ${order.activeLines.length} on this order.`}
+          {' The total and minimum are for the whole order.'}
+        </p>
+      )}
+      {shown.length > 0 && (
+        <div className={s.cols} aria-hidden>
+          <span>Product</span>
+          <span>On hand</span>
+          <span>Used, last 3 {weekdayShort(fixtures.today)}</span>
+          <span>Order</span>
+          <span className={s.right}>Subtotal</span>
+        </div>
+      )}
+      {groups.length > 1 ? (
+        groups.map((g) => (
+          <div key={g.which}>
+            <h3 className={s.sideTitle}>
+              {SIDE_LABEL[g.which]} <span className={s.sideCount}>{going(g.which)} {going(g.which) === 1 ? 'line' : 'lines'}</span>
+            </h3>
+            <ul className={s.lines}>{g.lines.map(renderLine)}</ul>
+          </div>
+        ))
+      ) : (
+        <ul className={s.lines}>{shown.map(renderLine)}</ul>
+      )}
       <SuggestionsControl order={order} basket={basket} />
     </section>
   );
+
+  function renderLine(line: BasketLine) {
+    return (
+      <BasketLineRow
+        key={line.id}
+        line={line}
+        order={order}
+        quantity={basket.quantities[line.id] ?? 0}
+        removed={basket.removed.has(line.id)}
+        stopped={basket.stopped.has(line.id)}
+        reasons={basket.reasons[line.id]}
+        today={fixtures.today}
+        siteName={fixtures.siteName}
+        onQuantity={(next) => basket.setQuantity(line.id, next)}
+        onRemove={() => basket.removeLine(order, line)}
+        onUndo={() => basket.undoRemove(line)}
+        onStop={() => basket.stopSuggesting(line)}
+        onReasons={(value) => basket.setLineReasons(line.id, value)}
+        onCount={(n) => basket.recordCount(line, n)}
+        changedBy={basket.otherChanges[line.id]}
+        moved={movedSince(basket, line.id)}
+        clash={basket.clashes.find((c) => c.lineId === line.id)}
+        onSettle={(keep) => basket.settleClash(line.id, keep)}
+      />
+    );
+  }
 }

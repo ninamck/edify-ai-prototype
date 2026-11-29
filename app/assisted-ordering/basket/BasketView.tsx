@@ -14,6 +14,7 @@ import { deliveryOptions } from './fixtures';
 import { ProductSearch } from './ProductSearch';
 import SupplierCard from './SupplierCard';
 import SendPanel from './SendPanel';
+import { SIDES, SIDE_LABEL, sideOf, type SideView } from './side';
 import type { ActiveOrder, BasketState } from './useBasket';
 import type { ForecastTile } from './types';
 
@@ -247,6 +248,23 @@ function ManualSuppliers({ basket }: { basket: BasketState }) {
   );
 }
 
+/** One order to the supplier; the switch only changes which lines each side works through. */
+function SideSwitch({ orders, side, onSide }: { orders: ActiveOrder[]; side: SideView; onSide: (next: SideView) => void }) {
+  const lines = orders.filter((o) => o.lines.some((l) => sideOf(l.productId))).flatMap((o) => o.activeLines);
+  if (lines.length === 0) return null;
+  const count = (which: SideView) => (which === 'all' ? lines.length : lines.filter((l) => (sideOf(l.productId) ?? 'back') === which).length);
+  const options: { id: SideView; label: string }[] = [{ id: 'all', label: 'Everything' }, ...SIDES.map((id) => ({ id, label: SIDE_LABEL[id] }))];
+  return (
+    <div className={s.tabs} role="group" aria-label="Show lines for">
+      {options.map((o) => (
+        <button key={o.id} type="button" className={cx(s.tab, s.sideTab, side === o.id && s.tabActive)} aria-pressed={side === o.id} onClick={() => onSide(o.id)}>
+          {o.label} <span className={s.tabCount}>{count(o.id)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function CoEditing({ basket }: { basket: BasketState }) {
   if (basket.coEditors.length === 0) return null;
   return (
@@ -264,6 +282,7 @@ function CoEditing({ basket }: { basket: BasketState }) {
 export default function BasketView({ basket, now }: { basket: BasketState; now: Date }) {
   const { fixtures, visibleOrders, ordersWithLines, basketTotal } = basket;
   const searchRef = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState<SideView>('all');
   const demand = fixtures.demandChange;
   const covered = coveredDays(basket);
   const cards = visibleOrders.filter((o) => o.lines.length > 0 || basket.cleared.has(o.id));
@@ -302,8 +321,9 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                 </p>
               )}
 
+              <SideSwitch orders={cards} side={side} onSide={setSide} />
               {cards.map((order) => (
-                <SupplierCard key={order.id} order={order} basket={basket} now={now} />
+                <SupplierCard key={order.id} order={order} basket={basket} now={now} side={side} />
               ))}
 
               <div ref={searchRef}>
