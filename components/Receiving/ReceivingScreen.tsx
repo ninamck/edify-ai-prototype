@@ -73,6 +73,8 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const [extras, setExtras] = useState<CatalogueExtra[]>([]);
   const [catalogueModalOpen, setCatalogueModalOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [pickingSubstitute, setPickingSubstitute] = useState(false);
+  const closeAddMenu = () => { setAddMenuOpen(false); setPickingSubstitute(false); };
   const [altModal, setAltModal] = useState<{ open: boolean; line?: POLine; initialValues?: AlternativeProductPrefill; autoScan?: boolean } | null>(null);
   const [scanCapture, setScanCapture] = useState(false);
   const [scanImageUrl, setScanImageUrl] = useState<string | null>(null);
@@ -426,7 +428,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           {/* Less-frequent "add something to this delivery" actions live in
               one menu; the scan flow keeps its own button as the hero path. */}
           <div style={{ position: 'relative' }}>
-            <button onClick={() => setAddMenuOpen(o => !o)} style={secondaryBtnStyle}>
+            <button onClick={() => (addMenuOpen ? closeAddMenu() : setAddMenuOpen(true))} style={secondaryBtnStyle}>
               Add{' '}
               <span aria-hidden style={{ fontSize: '10px', verticalAlign: '1px' }}>▾</span>
             </button>
@@ -434,7 +436,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
               <>
                 <div
                   style={{ position: 'fixed', inset: 0, zIndex: 50 }}
-                  onClick={() => setAddMenuOpen(false)}
+                  onClick={closeAddMenu}
                 />
                 <div
                   style={{
@@ -450,21 +452,47 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                     overflow: 'hidden',
                   }}
                 >
+                  {pickingSubstitute ? (
+                    <div role="group" aria-label="Which item did it replace?">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 14px', borderBottom: '1px solid var(--color-border-subtle)' }}>
+                        <button type="button" onClick={() => setPickingSubstitute(false)} aria-label="Back" style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontSize: '15px', color: 'var(--color-text-secondary)' }}>←</button>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>Which item did it replace?</span>
+                      </div>
+                      <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
+                        {allLines.filter(l => !substitutedLineIds.has(l.id)).map(l => (
+                          <AddMenuItem
+                            key={l.id}
+                            title={l.name}
+                            desc={`${l.expectedQty} ordered · ${poForLine(l.id).poNumber}`}
+                            onClick={() => { closeAddMenu(); setAltModal({ open: true, line: l }); }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                  <>
                   <AddMenuItem
                     title="Purchase order"
                     desc="Receive another PO in this delivery."
-                    onClick={() => { setAddMenuOpen(false); onAddPO(); }}
+                    onClick={() => { closeAddMenu(); onAddPO(); }}
+                  />
+                  <AddMenuItem
+                    title="Substitute"
+                    desc="They sent something different for an item you ordered."
+                    onClick={() => setPickingSubstitute(true)}
                   />
                   <AddMenuItem
                     title="Catalogue item"
                     desc="Already in your catalogue — added to the order after the PO was sent."
-                    onClick={() => { setAddMenuOpen(false); setCatalogueModalOpen(true); }}
+                    onClick={() => { closeAddMenu(); setCatalogueModalOpen(true); }}
                   />
                   <AddMenuItem
                     title="New product"
                     desc="Not in your catalogue yet — log it and link it to a master product."
-                    onClick={() => { setAddMenuOpen(false); setAltModal({ open: true }); }}
+                    onClick={() => { closeAddMenu(); setAltModal({ open: true }); }}
                   />
+                  </>
+                  )}
                 </div>
               </>
             )}
@@ -509,7 +537,6 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
               style={{
                 padding: '16px 18px',
                 borderRadius: '10px',
-                background: 'var(--color-bg-hover)',
                 border: '1px solid var(--color-border-subtle)',
               }}
             >
