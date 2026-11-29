@@ -547,8 +547,10 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     const to = waited.to + 15;
     begin(`forecast:${waited.label}`, waited.from, `The ${lower(waited.label)} started`);
     const id = `forecast:${waited.label}:move`;
-    if (change(id, `Moved check tomorrow's forecast to ${hm(to)}, after the ${lower(waited.label)}. It still lands before ${hm(FORECAST_DUE)}`)) {
-      check.marks.push({ text: `Moved to after the ${lower(waited.label)}`, changeId: id });
+    const text = `Moved from ${hm(check.at)} to ${hm(to)}, after the ${lower(waited.label)}`;
+    if (change(id, `${text.replace('Moved', "Moved check tomorrow's forecast")}. Still before ${hm(FORECAST_DUE)}`)) {
+      // Once the new time comes round the move has done its job, so only the log keeps it.
+      if (now < to) check.marks.push({ text, changeId: id });
       check.at = to;
     }
   }
