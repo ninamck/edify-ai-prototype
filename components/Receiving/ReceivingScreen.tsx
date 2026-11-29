@@ -581,7 +581,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           <p style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
             Probe one item from each group before you put it away.
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {tempGroups.map(({ group, lines }) => (
               <TempRow
                 key={group.id}
@@ -961,22 +961,23 @@ function TempRow({ group, names, check, claimed, onChange }: { group: TempGroup;
     border: on ? '1.5px solid var(--color-accent-active)' : '1.5px solid var(--color-border)', background: on ? 'var(--color-accent-active)' : '#fff', color: on ? '#fff' : 'var(--color-text-primary)',
   });
   return (
-    <div style={{ padding: '12px 14px', borderRadius: '10px', background: warm ? 'var(--color-error-light)' : 'var(--color-bg-hover)', border: `1px solid ${warm ? 'var(--color-error-border)' : 'transparent'}` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <label htmlFor={id} style={{ display: 'block', fontSize: '14.5px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
-          <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>{which} · {group.limit}°C or below</span>
-        </div>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+    <div>
+      <label htmlFor={id} style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
+      <span id={`${id}-hint`} style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '2px 0 8px' }}>
+        {which}. Must be {group.limit}°C or below.
+      </span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', width: '140px', height: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: `1.5px solid ${warm ? 'var(--color-error)' : 'var(--color-border)'}`, background: '#fff' }}>
           <input
             id={id}
+            aria-describedby={`${id}-hint`}
             inputMode="decimal"
             value={check?.reading ?? ''}
             onChange={e => onChange({ reading: e.target.value.replace(/[^\d.-]/g, '') })}
-            placeholder="—"
-            style={{ width: '76px', minHeight: '40px', padding: '0 10px', boxSizing: 'border-box', borderRadius: '8px', border: '1.5px solid var(--color-border)', background: '#fff', fontSize: '16px', fontWeight: 700, fontFamily: 'var(--font-primary)', textAlign: 'right', color: 'var(--color-text-primary)' }}
+            placeholder="Reading"
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: '15px', fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
           />
-          <span style={{ fontSize: '15px', fontWeight: 600 }}>°C</span>
+          <span aria-hidden style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>°C</span>
         </div>
         {within && <StatusBadge status="Within limit" variant="success" />}
         {warm && <StatusBadge status="Too warm" variant="error" />}
