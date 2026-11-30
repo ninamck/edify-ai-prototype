@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatTime, plural } from '@/app/assisted-ordering/basket/format';
 import { useDeskActions, useShopOrders, type DeskAction, type ShopOrders } from './orderDesk';
@@ -102,11 +101,6 @@ function Approvals({ now }: { now: Date }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: 'var(--font-primary)' }}>
       <header>
         <h1 style={ui.h1}>{estate ? 'Waiting for approval across shops' : 'Waiting for your approval'}</h1>
-        <p style={ui.lede}>
-          A line over 3 times Edify&apos;s figure needs the shop manager&apos;s approval, unless the manager placed it. That&apos;s{' '}
-          <Link href="/support-centre/rules" style={{ color: 'inherit' }}>Pret&apos;s rule</Link>. Nothing here has gone to BFL yet. If nobody
-          approves by cut-off, the flagged lines go at Edify&apos;s figure so the shop still gets its delivery.
-        </p>
       </header>
 
       {held.length === 0 ? (
