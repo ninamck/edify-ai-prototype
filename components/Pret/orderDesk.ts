@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
-import { bflSupplier, deliveryOptions } from '@/app/assisted-ordering/basket/fixtures';
+import { ACTIVE_SITES } from '@/components/ActiveSite/ActiveSiteContext';
+import { bflSupplier, buildFixtures, deliveryOptions, type FixtureLine } from '@/app/assisted-ordering/basket/fixtures';
 import { addDays, formatTime, isoDate } from '@/app/assisted-ordering/basket/format';
 import { usePlacedOrders, type BasketDraft, type PlacedOrder } from './basketStore';
 import { personFor, TEAM_MEMBER, type PretPerson } from './people';
@@ -15,9 +16,42 @@ export const APPROVAL_MULTIPLE = 3;
 
 /**
  * Every shop's BFL order for the last cut-off and the next one, for the
- * Support Centre tracker, Review approvals and the basket. The figures are
- * made up but sit on the real clock, so "goes in 2h 10m" stays true.
+ * Support Centre tracker, Review approvals and the basket. Who changed what
+ * is made up; lines and totals come from the basket's own order, and all of
+ * it sits on the real clock, so "goes in 2h 10m" stays true.
  */
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const DAY_MS = 86_400_000;
+
+export type OrderItem = FixtureLine & { quantity: number };
+
+/**
+ * A shop's BFL order as the basket builds it at a time. Someone's changes go
+ * on top the way the basket seeds them, then a saved draft's; held lines can
+ * go back to Edify's figure, as they do when nobody approved them.
+ */
+function bflOrderAt(siteId: string, at: Date, opts: { draft?: BasketDraft | null; revertHeld?: boolean; changes?: LineChange[] } = {}) {
+  const { draft, revertHeld, changes = [] } = opts;
+  const site = ACTIVE_SITES.find((s) => s.id === siteId);
+  const order = buildFixtures(at, { id: siteId, name: site?.name ?? siteId, spoke: site?.type === 'SPOKE' })
+    .orders.find((o) => o.supplierId === 'sup-bfl');
+  const all = order?.lines ?? [];
+  const overrides: Record<string, number> = {};
+  for (const c of changes) {
+    const line = all.find((l) => l.name === c.name);
+    if (line) overrides[line.id] = Number.parseInt(c.now, 10);
+  }
+  Object.assign(overrides, draft?.overrides);
+  if (revertHeld) for (const h of draft?.held ?? []) delete overrides[h.lineId];
+  const out = new Set([...(draft ? draft.removed : all.filter((l) => l.startsRemoved).map((l) => l.id)), ...(draft?.stopped ?? [])]);
+  const items: OrderItem[] = all
+    .map((l) => ({ ...l, quantity: overrides[l.id] ?? l.startQuantity }))
+    .filter((l) => !out.has(l.id) && l.quantity > 0);
+  return { items, lines: items.length, total: round2(items.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0)) };
+}
+
+const size = ({ lines, total }: { lines: number; total: number }) => ({ lines, total });
 
 export type LineChange = { name: string; edify: string; now: string; by: string; reason?: string; money: number };
 export type HeldLine = { name: string; edify: string; asked: string; by: string; times: number; money: number };
@@ -66,6 +100,8 @@ export type LastOrder = {
   additions: Addition[];
   lines: number;
   total: number;
+  /** What went, line by line. */
+  items: OrderItem[];
   timeline: { at: Date; what: string; tone?: 'good' | 'warn' | 'bad' }[];
 };
 
@@ -119,7 +155,7 @@ function before(now: Date, at: Date): Date {
 
 function lastOrder(
   cutOffAt: Date, deliveryDate: string, now: Date,
-  shape: { po: number; lines: number; total: number; went: string; status: LastStatus; reverted?: LastOrder['reverted']; additions?: Addition[] },
+  shape: { po: number; lines?: number; total?: number; went: string; status: LastStatus; reverted?: LastOrder['reverted']; additions?: Addition[] },
 ): LastOrder {
   const sentAt = bflSendAt(cutOffAt);
   const status: LastStatus = now.getTime() < sentAt.getTime() ? 'closed' : shape.status;
@@ -144,14 +180,14 @@ function lastOrder(
     cutOffAt, deliveryDate, po: `PRT-${String(shape.po).padStart(6, '0')}`, sentAt, went: shape.went, status, ackAt,
     tries: status === 'failed' ? 3 : undefined,
     toldAt: status === 'failed' ? minutes(sentAt, 15) : undefined,
-    reverted: shape.reverted ?? [], checks: [], additions: shape.additions ?? [], lines: shape.lines, total: shape.total,
+    reverted: shape.reverted ?? [], checks: [], additions: shape.additions ?? [], lines: shape.lines ?? 0, total: shape.total ?? 0, items: [],
     timeline: timeline.filter((t) => t.at.getTime() <= now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime()),
   };
 }
 
-function nextOrder(cutOffAt: Date, deliveryDate: string, approver: PretPerson, shape: Partial<NextOrder> & { lines: number; total: number }): NextOrder {
+function nextOrder(cutOffAt: Date, deliveryDate: string, approver: PretPerson, shape: Partial<NextOrder> = {}): NextOrder {
   return {
-    cutOffAt, deliveryDate, status: 'untouched', editors: [], changes: [], held: [], essentialsZero: [], approver, ...shape,
+    cutOffAt, deliveryDate, status: 'untouched', editors: [], changes: [], held: [], essentialsZero: [], approver, lines: 0, total: 0, ...shape,
   };
 }
 
@@ -169,7 +205,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
     {
       siteId: 'fitzroy-espresso', siteName: names['fitzroy-espresso'], manager: hub,
       next: nextOrder(next.cutOffAt, next.date, hub, {
-        status: 'draft', lines: 14, total: 612.4,
+        status: 'draft',
         lastChange: { by: hub.name, at: before(now, minutes(now, -42)) },
         changes: [
           { name: 'Baguette-Artisan', edify: '4 cases', now: '5 cases', by: hub.name, reason: 'Catering order', money: 11.1 },
@@ -177,7 +213,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48204, lines: 15, total: 655.8, went: `Edify's figures and ${hub.name}'s changes`, status: 'acknowledged',
+        po: 48204, went: `Edify's figures and ${hub.name}'s changes`, status: 'acknowledged',
         additions: [{
           at: sinceCutOff(150), by: hub.name, lines: ['Baguette-Artisan, 2 cases'], status: 'acknowledged',
           why: "The Spokes' forecast went up 40 baguettes after cut-off",
@@ -187,7 +223,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
     {
       siteId: 'fitzroy-kings-cross', siteName: names['fitzroy-kings-cross'], manager: kx,
       next: nextOrder(next.cutOffAt, next.date, kx, {
-        status: 'editing', lines: 11, total: 391.6,
+        status: 'editing',
         editors: [
           { name: kx.name, role: kx.role, since: before(now, minutes(now, -6)) },
           { name: TEAM_MEMBER.name, role: TEAM_MEMBER.role, since: before(now, minutes(now, -14)) },
@@ -198,13 +234,13 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48205, lines: 12, total: 402.1, went: NOBODY_CHANGED, status: 'acknowledged',
+        po: 48205, went: NOBODY_CHANGED, status: 'acknowledged',
       }),
     },
     {
       siteId: 'fitzroy-heathrow', siteName: names['fitzroy-heathrow'], manager: lhr,
       next: nextOrder(next.cutOffAt, next.date, lhr, {
-        status: 'held', lines: 16, total: 884.2,
+        status: 'held',
         heldBy: 'Luis Ortega', heldAt: before(now, minutes(now, -95)),
         held: [
           { name: 'Coca-Cola - 330ml', edify: '2 cases', asked: '8 cases', by: 'Luis Ortega', times: 4, money: 70.56 },
@@ -212,30 +248,35 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48206, lines: 15, total: 801.9, went: "Edify's figures and Luis Ortega's changes", status: 'acknowledged',
+        po: 48206, went: "Edify's figures and Luis Ortega's changes", status: 'acknowledged',
         reverted: [{ name: 'Crisps - Sea Salt & Cider Vinegar', edify: '2 cases', asked: '7 cases', by: 'Luis Ortega', times: 3.5, money: 106.8, approver: lhr.name }],
       }),
     },
     {
       siteId: 'fitzroy-islington', siteName: names['fitzroy-islington'], manager: isl,
       next: nextOrder(next.cutOffAt, next.date, isl, {
-        status: 'untouched', lines: 12, total: 433.5, essentialsZero: ['Semi-skimmed milk'],
+        status: 'untouched', essentialsZero: ['Semi-skimmed milk'],
         inputsChanged: 'Bread - Fosters Bloomer stock is 40% lower than when Edify worked out the order',
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48207, lines: 13, total: 458.2, went: `Edify's figures and ${isl.name}'s changes`, status: 'failed',
+        po: 48207, went: `Edify's figures and ${isl.name}'s changes`, status: 'failed',
       }),
     },
   ];
-  if (now.toDateString() !== last.cutOffAt.toDateString()) return shops;
+  const closedToday = now.toDateString() === last.cutOffAt.toDateString();
+  const justBefore = minutes(last.cutOffAt, -1);
+  const withSizes = shops.map((shop) => ({
+    ...shop,
+    next: { ...shop.next, ...size(bflOrderAt(shop.siteId, now, { changes: closedToday ? [] : shop.next.changes })) },
+    last: { ...shop.last, ...bflOrderAt(shop.siteId, justBefore, { changes: closedToday ? shop.next.changes : [] }) },
+  }));
+  if (!closedToday) return withSizes;
 
   // From when shops close until midnight, the order these fixtures describe is the one that closed today, and the next one has only just opened.
-  return shops.map((shop) => ({
+  return withSizes.map((shop) => ({
     ...shop,
     last: {
       ...shop.last,
-      lines: shop.next.lines,
-      total: shop.next.total,
       went: closedWent(shop.next),
       reverted: shop.next.status === 'held' ? shop.next.held.map((h) => ({ ...h, approver: shop.next.approver.name })) : [],
       checks: [
@@ -254,6 +295,13 @@ function closedWent(next: NextOrder): string {
   return by ? `Edify's figures and ${by}'s changes` : NOBODY_CHANGED;
 }
 
+/** "What went", once the person who saved the shop's draft is counted in. */
+function wentWith(went: string, savedBy: string): string {
+  if (went.includes(savedBy)) return went;
+  const before = went.match(/^Edify's figures and (.+)'s changes$/)?.[1];
+  return before ? `Edify's figures and changes from ${before} and ${savedBy}` : `Edify's figures and ${savedBy}'s changes`;
+}
+
 /** Layer on what happened in the walkthrough: drafts, sends, approvals, retries. */
 function withLive(
   shops: ShopOrders[], now: Date, placed: PlacedOrder[], actions: Record<string, DeskAction[]>, lastCutOff: Date,
@@ -262,10 +310,15 @@ function withLive(
     let next = shop.next;
     let last = shop.last;
     const draft = readPretState<BasketDraft | null>(`basket-draft.${shop.siteId}`, null);
-    if (draft && new Date(draft.savedAt).getTime() > lastCutOff.getTime()) {
+    const savedAt = draft ? new Date(draft.savedAt).getTime() : 0;
+    if (draft && savedAt <= lastCutOff.getTime() && savedAt > lastCutOff.getTime() - DAY_MS) {
+      last = { ...last, ...bflOrderAt(shop.siteId, minutes(lastCutOff, -1), { draft, revertHeld: true }), went: wentWith(last.went, draft.savedBy) };
+    }
+    if (draft && savedAt > lastCutOff.getTime()) {
       next = {
         ...next, status: next.status === 'editing' ? 'editing' : 'draft',
         lastChange: { by: draft.savedBy, at: new Date(draft.savedAt) },
+        ...size(bflOrderAt(shop.siteId, now, { draft })),
       };
       const held = draft.held ?? [];
       if (held.length > 0) {
@@ -343,6 +396,7 @@ function withDemoLast(shop: ShopOrders, kind: DemoLastOrder | undefined, now: Da
         status: kind === 'reverted' ? 'acknowledged' : kind, reverted, additions: last.additions,
       }),
       checks: last.checks,
+      items: last.items,
     },
   };
 }

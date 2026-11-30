@@ -13,6 +13,12 @@ function useLastSent(siteId: string, today: string, now: Date): LastOrder | null
   return shop.last;
 }
 
+/** The day's order has closed for shops, so the basket holds the next one, which nobody needs to look at until tomorrow. */
+export function useClosedToday(siteId: string, today: string, now: Date): LastOrder | null {
+  const last = useLastSent(siteId, today, now);
+  return last && last.cutOffAt.toDateString() === now.toDateString() ? last : null;
+}
+
 /**
  * The full card shows for the rest of the day the order closed, and after that
  * only when something on it needs the manager: BFL hasn't taken it, or a line

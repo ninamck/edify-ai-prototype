@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { CalendarClock, ChevronDown, Clock, Info, RefreshCw, TriangleAlert } from 'lucide-react';
 import { freshnessWarning } from '@/components/Stock/live/LiveParts';
 import s from './basket.module.css';
-import LastSent, { LastSentPanel } from './LastSent';
+import LastSent, { LastSentPanel, useClosedToday } from './LastSent';
 import OrderingDemoPanel from './OrderingDemoPanel';
 import { Badge, Button, cx, useDismiss } from './ui';
 import {
@@ -116,6 +116,8 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
   const predicted = fixtures.orders.length > 0;
   const today = parseIsoDate(fixtures.today);
   const weekday = today.toLocaleDateString('en-GB', { weekday: 'short' });
+  const mains = basket.ordersWithLines.filter((o) => !o.addOnFor);
+  const delivery = mains.length === 1 ? mains[0].deliveryDate : undefined;
   return (
     <header className={s.header}>
       <div className={s.headerMain}>
@@ -126,8 +128,12 @@ function BasketHeader({ basket, now }: { basket: BasketState; now: Date }) {
         <div style={{ minWidth: 0 }}>
           <div className={s.titleRow}>
             <h1 className={s.title}>
-              {basket.ordersWithLines.filter((o) => !o.addOnFor).length > 1 ? 'Your orders' : 'Your order'}
-              <span className={s.titleDate}> for {formatShortDate(fixtures.today)}</span>
+              {delivery ? `${formatShortDate(delivery)}'s order` : (
+                <>
+                  {mains.length > 1 ? 'Your orders' : 'Your order'}
+                  <span className={s.titleDate}> for {formatShortDate(fixtures.today)}</span>
+                </>
+              )}
             </h1>
             {predicted && <BetaBadge />}
             <CoEditing basket={basket} />
@@ -279,6 +285,9 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
   const stockWarning = freshnessWarning(basket.stockFresh);
   const main = ordersWithLines.find((o) => !o.addOnFor && o.cutOffAt && cutOffUrgency(o.cutOffAt, now) !== 'passed');
   const goesAt = main?.cutOffAt ? formatCutOffLabel(main.cutOffAt, now) : null;
+  const closedToday = useClosedToday(basket.siteId, fixtures.today, now);
+  const [lookNow, setLookNow] = useState(false);
+  const resting = !!closedToday && !!main && !lookNow;
 
   const continueShopping = () => {
     const input = searchRef.current?.querySelector('input');
@@ -305,6 +314,28 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                 </p>
               )}
               <LastSent siteId={basket.siteId} today={fixtures.today} now={now} />
+              {resting ? (
+                <>
+                  <section className={s.card} aria-labelledby="done-for-today">
+                    <div className={s.restCard}>
+                      <h2 id="done-for-today" className={s.sectionTitle}>Done for today</h2>
+                      <p className={s.restBody}>
+                        {`${formatShortDate(main.deliveryDate!)}'s order is open. Edify works it out again tomorrow morning with the latest sales and counts, and it closes ${goesAt}. Any line nobody changes takes Edify's latest figure then.`}
+                      </p>
+                      <p className={s.restBody}>
+                        {`Nothing to do tonight, unless you already know about something for ${formatShortDate(main.deliveryDate!)}, like a catering order.`}
+                      </p>
+                      <div>
+                        <Button onClick={() => setLookNow(true)}>Look at it now</Button>
+                      </div>
+                    </div>
+                  </section>
+                  {cards.filter((o) => o.addOnFor).map((order) => (
+                    <SupplierCard key={order.id} order={order} basket={basket} now={now} side={side} />
+                  ))}
+                </>
+              ) : (
+              <>
               <SalesForecastStrip tiles={fixtures.forecast} today={fixtures.today} covered={covered} />
               {demand && covered.has(demand.date) && (
                 <p className={s.note}>
@@ -333,18 +364,22 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
               </div>
 
               <ManualSuppliers basket={basket} />
+              </>
+              )}
             </div>
             <OrderingDemoPanel basket={basket} />
-            <SendPanel
-              orders={ordersWithLines}
-              total={basketTotal}
-              note={goesAt ? `Nobody needs to send it. Edify takes the order as it stands at ${goesAt}: lines someone changed keep that figure, every other line takes Edify's latest.` : undefined}
-            />
+            {!resting && (
+              <SendPanel
+                orders={ordersWithLines}
+                total={basketTotal}
+                note={goesAt ? `Nobody needs to send it. Edify takes the order as it stands at ${goesAt}: lines someone changed keep that figure, every other line takes Edify's latest.` : undefined}
+              />
+            )}
           </div>
         </div>
       </div>
 
-      <div className={s.actionBar}>
+      {!resting && <div className={s.actionBar}>
         <div className={s.barInner}>
           {basket.clashes.length > 0 ? (
             <span className={s.barNote} role="status">
@@ -366,7 +401,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
             <span className={s.barTotal}>Total <strong>{formatMoney(basketTotal)}</strong></span>
           </div>
         </div>
-      </div>
+      </div>}
 
     </>
   );

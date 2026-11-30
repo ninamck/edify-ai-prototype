@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
-import { buildFixtures } from '@/app/assisted-ordering/basket/fixtures';
 import { formatShortDate, formatTime, isoDate } from '@/app/assisted-ordering/basket/format';
 import { arrivedBy, deliveriesAt, statusAt } from '@/components/Pret/briefing/briefingData';
 import { useShopOrders } from '@/components/Pret/orderDesk';
@@ -42,7 +41,7 @@ const sku = (name: string) => `HUB-${name.replace(/[^A-Za-z]/g, '').slice(0, 6).
 /** The active shop's Pret orders, also registered with the receiving screen. Null until the clock is known. */
 export function usePretReceivePos(): PO[] | null {
   const now = useDemoNow();
-  const { activeSiteId, activeSite, isSpoke } = useActiveSite();
+  const { activeSiteId, activeSite } = useActiveSite();
   const shops = useShopOrders(now ?? new Date(0));
   const shop = shops.find((s) => s.siteId === activeSiteId);
 
@@ -71,10 +70,7 @@ export function usePretReceivePos(): PO[] | null {
 
     const last = shop?.last;
     if (last && (last.status === 'acknowledged' || last.status === 'waiting')) {
-      const day = new Date(last.cutOffAt);
-      day.setHours(12, 0, 0, 0);
-      const bfl = buildFixtures(day, { id: activeSiteId, name: activeSite.name, spoke: isSpoke }).orders.find((o) => o.supplierId === 'sup-bfl');
-      const lines = (bfl?.lines ?? []).filter((l) => !l.startsRemoved && l.suggested > 0).slice(0, last.lines);
+      const lines = last.items;
       if (lines.length > 0) {
         out.push({
           id: `${PRET_PO_PREFIX}${activeSiteId}-${last.po}`,
@@ -90,13 +86,13 @@ export function usePretReceivePos(): PO[] | null {
             sku: l.productId.toUpperCase(),
             unit: l.orderUnit,
             price: l.unitPrice,
-            expectedQty: l.suggested,
+            expectedQty: l.quantity,
           })),
         });
       }
     }
     return out;
-  }, [now, activeSiteId, activeSite.name, isSpoke, shop?.last]);
+  }, [now, activeSiteId, activeSite.name, shop?.last]);
 
   // Receiving looks orders up in MOCK_POS, so the shop's orders join it. Received ones keep their status.
   if (pos) for (const po of pos) if (!MOCK_POS.some((p) => p.id === po.id)) MOCK_POS.unshift(po);

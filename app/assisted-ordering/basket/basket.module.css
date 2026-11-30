@@ -500,6 +500,9 @@
 .lastSentHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .lastSentTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; color: var(--navy); }
 .lastSentMeta { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.restCard { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.restCard .sectionTitle { margin: 0; }
+.restBody { margin: 0; max-width: 60ch; font-size: 14px; line-height: 1.5; color: var(--color-text-primary); }
 .lastSentAdds { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .lastSentAdds li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .resultChoice { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
