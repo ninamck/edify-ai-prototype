@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  attentionFor, bflSendAt, cutOffs, lastStatusLabel, nextStatusLabel, useDeskActions, useShopOrders,
+  approvalReminderAt, attentionFor, bflSendAt, cutOffs, lastStatusLabel, nextStatusLabel, useDeskActions, useShopOrders,
   type Attention, type LastOrder, type NextOrder, type ShopOrders,
 } from '@/components/Pret/orderDesk';
 import { stampNow, useDemoNow as useNow } from '@/components/Pret/orderingDemo';
@@ -113,8 +113,6 @@ function Checks({ items }: { items: string[] }) {
 
 function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
   const { next } = shop;
-  const [actions, setActions] = useDeskActions();
-  const nudged = (actions[shop.siteId] ?? []).find((a) => a.kind === 'nudge');
   const left = closesIn(next.cutOffAt, now);
   const closes = formatCutOffLabel(next.cutOffAt, now);
   const approver = firstName(next.approver.name);
@@ -151,17 +149,9 @@ function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
             <p style={{ ...ui.muted, color: 'var(--color-text-primary)', fontSize: 13 }}>
               Not approved by {closes}, {plural(next.held.length, 'it goes', 'they go')} at Edify&apos;s figure.
             </p>
-            {nudged ? (
-              <span style={ui.muted}>Nudged {approver} at {formatTime(new Date(nudged.at))}</span>
-            ) : (
-              <button
-                type="button"
-                style={ui.primaryBtn}
-                onClick={() => setActions((prev) => ({ ...prev, [shop.siteId]: [...(prev[shop.siteId] ?? []), { kind: 'nudge', at: stampNow().toISOString(), by: SUPPORT_CENTRE.name }] }))}
-              >
-                Nudge {approver}
-              </button>
-            )}
+            <span style={ui.muted}>
+              {now >= approvalReminderAt(next) ? 'Edify reminded' : 'Edify reminds'} {approver} at {formatTime(approvalReminderAt(next))}
+            </span>
           </div>
         </Callout>
       )}

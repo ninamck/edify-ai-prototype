@@ -11,6 +11,8 @@ import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/component
 
 export const DAY = 24 * 60;
 export const CUTOFF = 15 * 60;
+/** Lines still waiting for the manager this long before shops close: Edify reminds her. */
+export const APPROVAL_REMINDER_MIN = 30;
 /** After this, the order and tomorrow's production use Pret's forecast as it stands. */
 export const FORECAST_DUE = CUTOFF - 30;
 export const FORECAST_CHECK = 'forecast-check';
@@ -312,7 +314,7 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     due: CUTOFF,
     who: [],
     state: orderDone ? 'done' : 'open',
-    doneText: orderDone ? `Sent ${hm(Math.min(demo.ticked.order ?? CUTOFF - 8, CUTOFF - 8))}` : undefined,
+    doneText: orderDone ? `Checked ${hm(Math.min(demo.ticked.order ?? CUTOFF - 8, CUTOFF - 8))}` : undefined,
     href: '/assisted-ordering',
     cta: orderDone ? undefined : 'Check the order',
     marks: [],
@@ -324,9 +326,8 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     order.detail = `${lines} over 3 times Edify's figure. If you don't approve by ${hm(CUTOFF)}, they go at Edify's figure and the rest goes as it is.`;
     order.href = '/approvals';
     order.cta = 'Review';
-    if (approval.nudgedBy) {
-      order.detail = `${approval.nudgedBy.split(' ')[0]} at the Support Centre asked you to look at it. ${order.detail}`;
-      order.from = firstName(approval.nudgedBy);
+    if (now >= CUTOFF - APPROVAL_REMINDER_MIN) {
+      order.detail = `Edify reminded you at ${hm(CUTOFF - APPROVAL_REMINDER_MIN)}. ${order.detail}`;
       order.urgent = true;
     }
   }

@@ -8,6 +8,7 @@ import { usePlacedOrders, type BasketDraft, type PlacedOrder } from './basketSto
 import { personFor, TEAM_MEMBER, type PretPerson } from './people';
 import { readPretState, usePretState } from './pretStore';
 import { useDemoNow, useOrderingDemo, type DemoLastOrder } from './orderingDemo';
+import { APPROVAL_REMINDER_MIN } from './dayplan/planner';
 
 /** Pret's rule: a line over 3 times Edify's figure needs the shop manager's approval, unless they placed it. */
 export const APPROVAL_MULTIPLE = 3;
@@ -77,7 +78,6 @@ export type ShopOrders = {
 };
 
 export type DeskAction =
-  | { kind: 'nudge'; at: string; by: string }
   | { kind: 'retry'; at: string; by: string }
   | { kind: 'approved'; at: string; by: string }
   | { kind: 'edify'; at: string; by: string };
@@ -129,7 +129,7 @@ function lastOrder(
     { at: cutOffAt, what: `Closed for shops: ${shape.went}` },
   ];
   for (const r of shape.reverted ?? []) {
-    timeline.push({ at: cutOffAt, what: `${r.name} goes at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by the shop cut-off`, tone: 'warn' });
+    timeline.push({ at: cutOffAt, what: `${r.name} at Edify's ${r.edify}, not ${r.asked}. ${r.approver} didn't approve it in time`, tone: 'warn' });
   }
   timeline.push({ at: sentAt, what: 'Sent to BFL' });
   if (ackAt) timeline.push({ at: ackAt, what: 'BFL acknowledged it', tone: 'good' });
@@ -220,7 +220,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
       siteId: 'fitzroy-islington', siteName: names['fitzroy-islington'], manager: isl,
       next: nextOrder(next.cutOffAt, next.date, isl, {
         status: 'untouched', lines: 12, total: 433.5, essentialsZero: ['Semi-skimmed milk'],
-        inputsChanged: 'Stock of Bread - Fosters Bloomer is 40% lower than when Edify worked the order out',
+        inputsChanged: 'Bread - Fosters Bloomer stock is 40% lower than when Edify worked out the order',
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
         po: 48207, lines: 13, total: 458.2, went: `Edify's figures and ${isl.name}'s changes`, status: 'failed',
@@ -240,7 +240,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
       reverted: shop.next.status === 'held' ? shop.next.held.map((h) => ({ ...h, approver: shop.next.approver.name })) : [],
       checks: [
         ...shop.next.essentialsZero.map((e) => ({ text: `${e} at zero`, detail: `${e} has no quantity on the order going to BFL.` })),
-        ...(shop.next.inputsChanged ? [{ text: 'Stock moved since Edify worked it out', detail: `${shop.next.inputsChanged}.` }] : []),
+        ...(shop.next.inputsChanged ? [{ text: "Stock changed since Edify's suggestion", detail: `${shop.next.inputsChanged}.` }] : []),
       ],
     },
     next: nextOrder(shop.next.cutOffAt, shop.next.deliveryDate, shop.next.approver, { lines: shop.next.lines, total: shop.next.total }),
@@ -358,21 +358,24 @@ export function useShopOrders(now: Date): ShopOrders[] {
   }, [now, placed, actions, demo.lastOrder]);
 }
 
-/** An order held for this person's approval, and who at the Support Centre nudged them about it. */
-export type ApprovalAsk = { heldBy: string; lines: number; nudgedBy?: string };
+/** An order held for this person's approval. */
+export type ApprovalAsk = { heldBy: string; lines: number };
+
+/** When Edify reminds the manager about lines still waiting for her. */
+export function approvalReminderAt(next: NextOrder): Date {
+  return minutes(next.cutOffAt, -APPROVAL_REMINDER_MIN);
+}
 
 const BEFORE_MOUNT = new Date(0);
 
 export function useApprovalAsk(siteId: string, approverName: string): ApprovalAsk | null {
   const now = useDemoNow();
   const shops = useShopOrders(now ?? BEFORE_MOUNT);
-  const [actions] = useDeskActions();
   const next = now ? shops.find((s) => s.siteId === siteId)?.next : undefined;
   const held = next?.status === 'held' && next.approver.name === approverName;
   const heldBy = held ? next.heldBy ?? 'Someone in your team' : '';
   const lines = held ? next.held.length : 0;
-  const nudgedBy = held ? (actions[siteId] ?? []).find((a) => a.kind === 'nudge')?.by : undefined;
-  return useMemo(() => (held ? { heldBy, lines, nudgedBy } : null), [held, heldBy, lines, nudgedBy]);
+  return useMemo(() => (held ? { heldBy, lines } : null), [held, heldBy, lines]);
 }
 
 export type Attention = { text: string; tone: 'bad' | 'warn' | 'neutral' | 'good' };
@@ -384,16 +387,16 @@ export function attentionFor(shop: ShopOrders, now: Date): Attention[] {
   if (last.status === 'failed') out.push({ text: `Last order didn't reach BFL after ${last.tries} tries`, tone: 'bad' });
   if (last.status === 'waiting' && now.getTime() - last.sentAt.getTime() > 30 * 60_000) out.push({ text: 'BFL hasn\'t acknowledged the last order', tone: 'warn' });
   if (last.status === 'closed') for (const c of last.checks) out.push({ text: c.text, tone: 'warn' });
-  if (next.status === 'held') out.push({ text: `${next.held.length} ${next.held.length === 1 ? 'line waits' : 'lines wait'} for ${next.approver.name}'s approval`, tone: 'warn' });
+  if (next.status === 'held') out.push({ text: `${next.held.length} ${next.held.length === 1 ? 'line needs' : 'lines need'} ${next.approver.name}'s approval`, tone: 'warn' });
   if (next.essentialsZero.length) out.push({ text: `${next.essentialsZero.join(', ')} at zero`, tone: 'warn' });
-  if (next.inputsChanged) out.push({ text: 'Stock moved since Edify worked it out', tone: 'warn' });
-  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} ${last.status !== 'closed' ? 'went' : last.reverted.length === 1 ? 'goes' : 'go'} at Edify's figure: not approved before the shop closed`, tone: last.status === 'closed' ? 'warn' : 'neutral' });
+  if (next.inputsChanged) out.push({ text: "Stock changed since Edify's suggestion", tone: 'warn' });
+  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} ${last.status !== 'closed' ? 'went' : last.reverted.length === 1 ? 'goes' : 'go'} at Edify's figure, not approved in time`, tone: last.status === 'closed' ? 'warn' : 'neutral' });
   return out;
 }
 
 export function nextStatusLabel(next: NextOrder): { text: string; tone: Attention['tone'] } {
   switch (next.status) {
-    case 'untouched': return { text: "Edify's suggestion, not opened", tone: 'neutral' };
+    case 'untouched': return { text: 'Not opened', tone: 'neutral' };
     case 'draft': return { text: `Draft, changed by ${next.lastChange?.by.split(' ')[0] ?? 'the shop'}`, tone: 'neutral' };
     case 'editing': return { text: `${next.editors.map((e) => e.name.split(' ')[0]).join(' and ')} in it now`, tone: 'neutral' };
     case 'held': return { text: 'Needs approval', tone: 'warn' };
@@ -403,9 +406,9 @@ export function nextStatusLabel(next: NextOrder): { text: string; tone: Attentio
 
 export function lastStatusLabel(last: LastOrder): { text: string; tone: Attention['tone'] } {
   switch (last.status) {
-    case 'closed': return { text: `Closed for shops, goes to BFL at ${formatTime(last.sentAt)}`, tone: 'neutral' };
+    case 'closed': return { text: `Goes to BFL at ${formatTime(last.sentAt)}`, tone: 'neutral' };
     case 'acknowledged': return { text: 'Acknowledged by BFL', tone: 'good' };
     case 'waiting': return { text: 'Waiting for BFL', tone: 'warn' };
-    case 'failed': return { text: 'Not through, retrying', tone: 'bad' };
+    case 'failed': return { text: "Didn't reach BFL", tone: 'bad' };
   }
 }

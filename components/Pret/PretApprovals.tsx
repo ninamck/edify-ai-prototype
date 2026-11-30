@@ -2,7 +2,7 @@
 
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatTime, plural } from '@/app/assisted-ordering/basket/format';
-import { useDeskActions, useShopOrders, type DeskAction, type ShopOrders } from './orderDesk';
+import { approvalReminderAt, useDeskActions, useShopOrders, type DeskAction, type ShopOrders } from './orderDesk';
 import { stampNow, useDemoNow as useNow } from './orderingDemo';
 import { personFor, SUPPORT_CENTRE } from './people';
 import * as ui from './supportCentreUi';
@@ -12,8 +12,7 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
   const left = closesIn(next.cutOffAt, now);
   const urgent = cutOffUrgency(next.cutOffAt, now) === 'urgent';
   const extra = next.held.reduce((sum, h) => sum + h.money, 0);
-  const [actions] = useDeskActions();
-  const nudged = (actions[shop.siteId] ?? []).find((a) => a.kind === 'nudge');
+  const reminder = approvalReminderAt(next);
   const first = next.approver.name.split(' ')[0];
 
   return (
@@ -30,9 +29,9 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
         </span>
       </div>
 
-      {canApprove && nudged && (
+      {canApprove && now >= reminder && (
         <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
-          {`${nudged.by.split(' ')[0]} at the Support Centre asked you to look at this at ${formatTime(new Date(nudged.at))}.`}
+          {`Edify reminded you at ${formatTime(reminder)}.`}
         </p>
       )}
 
@@ -71,10 +70,8 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
             </button>
             <button type="button" style={ui.ghostBtn} onClick={() => onAct('edify')}>Use Edify&apos;s figures</button>
           </>
-        ) : nudged ? (
-          <span style={ui.muted}>Nudged {first} at {formatTime(new Date(nudged.at))}</span>
         ) : (
-          <button type="button" style={ui.ghostBtn} onClick={() => onAct('nudge')}>Nudge {first}</button>
+          <span style={ui.muted}>{now >= reminder ? 'Edify reminded' : 'Edify reminds'} {first} at {formatTime(reminder)}</span>
         )}
       </div>
     </section>
