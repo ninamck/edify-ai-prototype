@@ -227,9 +227,9 @@ export function baseShopOrders(now: Date): ShopOrders[] {
       }),
     },
   ];
-  if (now.getTime() >= bflSendAt(last.cutOffAt).getTime()) return shops;
+  if (now.toDateString() !== last.cutOffAt.toDateString()) return shops;
 
-  // In the Support Centre's window the order these fixtures describe has just closed, and the next one has only just opened.
+  // From when shops close until midnight, the order these fixtures describe is the one that closed today, and the next one has only just opened.
   return shops.map((shop) => ({
     ...shop,
     last: {

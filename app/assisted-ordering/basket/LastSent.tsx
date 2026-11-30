@@ -14,12 +14,18 @@ function useLastSent(siteId: string, today: string, now: Date): LastOrder | null
 }
 
 /**
- * The full card shows while the closed order is with the Support Centre, or
- * when something on the sent order needs the manager: BFL hasn't taken it, or
- * a line went at Edify's figure.
+ * The full card shows for the rest of the day the order closed, and after that
+ * only when something on it needs the manager: BFL hasn't taken it, or a line
+ * went at Edify's figure.
  */
-function showCard(last: LastOrder) {
-  return last.status === 'closed' || last.status === 'failed' || last.reverted.length > 0;
+function showCard(last: LastOrder, now: Date) {
+  return last.cutOffAt.toDateString() === now.toDateString() || last.status === 'failed' || last.reverted.length > 0;
+}
+
+function title(last: LastOrder, now: Date) {
+  const day = formatShortDate(last.deliveryDate);
+  if (last.status === 'acknowledged' || last.status === 'waiting') return `${day}'s order went to BFL at ${formatTime(last.sentAt)}`;
+  return `${day}'s order closed ${formatCutOffLabel(last.cutOffAt, now)}`;
 }
 
 function statusText(last: LastOrder) {
@@ -63,7 +69,7 @@ function Detail({ last }: { last: LastOrder }) {
 /** The sent order inside "About these orders", once it has gone and nothing on it needs the manager. */
 export function LastSentPanel({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
   const last = useLastSent(siteId, today, now);
-  if (!last || showCard(last)) return null;
+  if (!last || showCard(last, now)) return null;
   return (
     <div className={s.aboutSection}>
       <h3 className={s.aboutTitle}>
@@ -77,12 +83,12 @@ export function LastSentPanel({ siteId, today, now }: { siteId: string; today: s
 
 export default function LastSent({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
   const last = useLastSent(siteId, today, now);
-  if (!last || !showCard(last)) return null;
+  if (!last || !showCard(last, now)) return null;
   return (
     <section className={s.lastSent} aria-labelledby="last-sent">
       <div className={s.lastSentHead}>
         <h2 id="last-sent" className={s.lastSentTitle}>
-          <Send size={15} aria-hidden /> {formatShortDate(last.deliveryDate)}&apos;s order closed {formatCutOffLabel(last.cutOffAt, now)}
+          <Send size={15} aria-hidden /> {title(last, now)}
         </h2>
         <Badge tone={last.status === 'acknowledged' ? 'ok' : last.status === 'failed' ? 'bad' : last.status === 'closed' ? 'muted' : 'warn'}>{statusText(last)}</Badge>
       </div>
