@@ -14,7 +14,7 @@ import type { SupplierSummary } from './types';
 
 function orderProblem(order: ActiveOrder, now: Date): string | null {
   if (!order.deliveryDate) return 'Choose a delivery date.';
-  if (freshPastCutOff(order, now).length > 0) return 'Fresh lines closed at the cut-off. Pick a later date.';
+  if (freshPastCutOff(order, now).length > 0) return 'Fresh lines closed with the order. Pick a later date.';
   return null;
 }
 
@@ -56,7 +56,7 @@ function DatePicker({
                 }}
               >
                 <span>{formatShortDate(option.date)}</span>
-                <span>Cut-off {formatCutOffLabel(option.cutOffAt, now)}</span>
+                <span>Closes {formatCutOffLabel(option.cutOffAt, now)}</span>
               </button>
             </li>
           ))}
@@ -137,7 +137,7 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
               onChange={(date) => basket.setDeliveryDate(order.id, date)}
             />
           )}
-          <Button size="sm" onClick={() => setCutOffsOpen(true)}>Cut-off times</Button>
+          <Button size="sm" onClick={() => setCutOffsOpen(true)}>When orders close</Button>
           {!noteOpen && (
             <Button size="sm" variant="ghost" onClick={() => setNoteOpen(true)}>
               <StickyNote size={14} aria-hidden /> Add note
@@ -147,7 +147,7 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
         {problem && <p className={s.problem}>{problem}</p>}
         {order.needsApproval && (
           <p className={s.help}>
-            {`Lines over ${APPROVAL_MULTIPLE} times Edify's figure need the shop manager's approval. If nobody approves by cut-off, they go at Edify's figure and the rest goes as it is.`}
+            {`Lines over ${APPROVAL_MULTIPLE} times Edify's figure need the shop manager's approval. If nobody approves before the order closes, they go at Edify's figure and the rest goes as it is.`}
           </p>
         )}
         {noteOpen && (
@@ -166,7 +166,7 @@ function CheckoutCard({ order, basket, now }: { order: ActiveOrder; basket: Bask
         )}
       </div>
 
-      <Dialog open={cutOffsOpen} onClose={() => setCutOffsOpen(false)} title={`${order.supplierName} cut-off times`}>
+      <Dialog open={cutOffsOpen} onClose={() => setCutOffsOpen(false)} title={`When ${order.supplierName} orders close`}>
         <p className={s.dialogBody}>{leadText(supplier)}.</p>
         <ul className={s.schedule}>
           {WEEK.map((day) => (

@@ -10,7 +10,7 @@ import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/component
  */
 
 export const DAY = 24 * 60;
-export const CUTOFF = 14 * 60;
+export const CUTOFF = 15 * 60;
 /** After this, the order and tomorrow's production use Pret's forecast as it stands. */
 export const FORECAST_DUE = CUTOFF - 30;
 export const FORECAST_CHECK = 'forecast-check';

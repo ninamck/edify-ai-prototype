@@ -17,22 +17,22 @@ export function CutOffMeta({ order, now }: { order: ActiveOrder; now: Date }) {
   if (order.addOnFor) {
     return (
       <span className={s.cardMetaItem}>
-        <Snowflake size={13} aria-hidden /> Frozen only · cut-off was {formatCutOffLabel(order.cutOffAt, now)}
+        <Snowflake size={13} aria-hidden /> Frozen only · fresh lines closed {formatCutOffLabel(order.cutOffAt, now)}
       </span>
     );
   }
   const urgency = cutOffUrgency(order.cutOffAt, now);
   const closes = closesIn(order.cutOffAt, now);
-  const label = `${formatCutOffLabel(order.cutOffAt, now)}${closes ? ` · closes in ${closes}` : ''}`;
+  const label = `${formatCutOffLabel(order.cutOffAt, now)}${closes ? ` · in ${closes}` : ''}`;
   if (urgency === 'passed') {
-    return <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> Cut-off passed {formatCutOffLabel(order.cutOffAt, now)}</Badge>;
+    return <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> Closed {formatCutOffLabel(order.cutOffAt, now)}</Badge>;
   }
   if (urgency === 'urgent') {
-    return <Badge tone="warn"><Clock size={12} aria-hidden /> Cut-off {label}</Badge>;
+    return <Badge tone="warn"><Clock size={12} aria-hidden /> Closes {label}</Badge>;
   }
   return (
     <span className={s.cardMetaItem}>
-      <Clock size={13} aria-hidden /> Cut-off {label}
+      <Clock size={13} aria-hidden /> Closes {label}
     </span>
   );
 }
@@ -63,10 +63,10 @@ export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Da
           {order.builtByYou && <span>· Built by you</span>}
         </div>
         {urgency === 'passed' && fresh.length > 0 && (
-          <div className={s.cardNote}>Fresh lines closed at the cut-off. Pick a later delivery date at checkout. Frozen lines can still go.</div>
+          <div className={s.cardNote}>Fresh lines closed with the order. Pick a later delivery date at checkout. Frozen lines can still go.</div>
         )}
         {order.addOnFor && (
-          <div className={s.cardNoteQuiet}>These join the order Edify sent at the cut-off.</div>
+          <div className={s.cardNoteQuiet}>These join the order that already went to {order.supplierName}.</div>
         )}
       </div>
       <div className={s.cardSide}>

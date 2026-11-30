@@ -13,13 +13,17 @@ function useLastSent(siteId: string, today: string, now: Date): LastOrder | null
   return shop.last;
 }
 
-/** Something on the sent order needs the manager: BFL hasn't taken it, or a line went at Edify's figure. */
-function needsYou(last: LastOrder) {
-  return last.status === 'failed' || last.reverted.length > 0;
+/**
+ * The full card shows while the closed order is with the Support Centre, or
+ * when something on the sent order needs the manager: BFL hasn't taken it, or
+ * a line went at Edify's figure.
+ */
+function showCard(last: LastOrder) {
+  return last.status === 'closed' || last.status === 'failed' || last.reverted.length > 0;
 }
 
 function statusText(last: LastOrder) {
-  if (last.status === 'closed') return 'The Support Centre checks it before it goes to BFL';
+  if (last.status === 'closed') return `The Support Centre checks it. Edify sends it to BFL at ${formatTime(last.sentAt)}`;
   if (last.status === 'acknowledged') return `BFL acknowledged it${last.ackAt ? ` at ${formatTime(last.ackAt)}` : ''}`;
   if (last.status === 'failed') return 'Not through yet. Edify is retrying';
   return 'Waiting for BFL';
@@ -33,7 +37,7 @@ function Detail({ last }: { last: LastOrder }) {
       </p>
       {last.reverted.map((r) => (
         <p key={r.name} className={s.lastSentMeta}>
-          {`${r.name} ${last.status === 'closed' ? 'goes' : 'went'} at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it by cut-off.`}
+          {`${r.name} ${last.status === 'closed' ? 'goes' : 'went'} at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it before the order closed.`}
         </p>
       ))}
       {last.additions.length > 0 && (
@@ -56,10 +60,10 @@ function Detail({ last }: { last: LastOrder }) {
   );
 }
 
-/** The sent order inside "About these orders", while nothing on it needs the manager. */
+/** The sent order inside "About these orders", once it has gone and nothing on it needs the manager. */
 export function LastSentPanel({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
   const last = useLastSent(siteId, today, now);
-  if (!last || needsYou(last)) return null;
+  if (!last || showCard(last)) return null;
   return (
     <div className={s.aboutSection}>
       <h3 className={s.aboutTitle}>
@@ -71,10 +75,9 @@ export function LastSentPanel({ siteId, today, now }: { siteId: string; today: s
   );
 }
 
-/** The full card, only when the sent order needs the manager. */
 export default function LastSent({ siteId, today, now }: { siteId: string; today: string; now: Date }) {
   const last = useLastSent(siteId, today, now);
-  if (!last || !needsYou(last)) return null;
+  if (!last || !showCard(last)) return null;
   return (
     <section className={s.lastSent} aria-labelledby="last-sent">
       <div className={s.lastSentHead}>

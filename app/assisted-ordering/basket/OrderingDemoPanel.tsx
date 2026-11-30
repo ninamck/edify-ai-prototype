@@ -98,7 +98,7 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
         ))}
       </Group>
 
-      <Group label="Time" hint="Morning: order due today. 13:45: about to close. 15:00: shops have closed, the Support Centre checks before BFL at 16:00. 18:00: it went, frozen lines can still go, the next order is open.">
+      <Group label="Time" hint="Morning: order due today. 14:45: about to close. 15:30: shops have closed at 15:00, the Support Centre checks before Edify sends to BFL at 16:00. 18:00: it went to BFL, frozen lines can still go, the next order is open.">
         {DEMO_CLOCKS.map((c) => (
           <Pill key={c.id} active={demo.clock === c.id} onClick={() => set('clock', c.id)}>{c.label}</Pill>
         ))}

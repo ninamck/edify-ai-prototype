@@ -60,6 +60,8 @@ export type LastOrder = {
   toldAt?: Date;
   /** Lines that went at Edify's figure because nobody approved them by cut-off. */
   reverted: (HeldLine & { approver: string })[];
+  /** What the Support Centre should look at in its window, before the order goes to BFL. */
+  checks: { text: string; detail: string }[];
   additions: Addition[];
   lines: number;
   total: number;
@@ -101,10 +103,10 @@ function minutes(from: Date, mins: number): Date {
 
 /**
  * Shops close at Pret's own cut-off; Edify sends to BFL later, and the gap is
- * the Support Centre's check (SUG-016). 14:00 and 16:00 are placeholders:
- * Pret said 2pm against BFL's 4-5pm, Ed said 3pm against 4pm.
+ * the Support Centre's check (SUG-016). 15:00 and 16:00 are what Ed told Gio;
+ * Pret said 2pm against BFL's 4-5pm, so both are still to confirm.
  */
-export const BFL_SENDS_AFTER_MIN = 120;
+export const BFL_SENDS_AFTER_MIN = 60;
 
 export function bflSendAt(shopCutOff: Date): Date {
   return minutes(shopCutOff, BFL_SENDS_AFTER_MIN);
@@ -142,7 +144,7 @@ function lastOrder(
     cutOffAt, deliveryDate, po: `PRT-${String(shape.po).padStart(6, '0')}`, sentAt, went: shape.went, status, ackAt,
     tries: status === 'failed' ? 3 : undefined,
     toldAt: status === 'failed' ? minutes(sentAt, 15) : undefined,
-    reverted: shape.reverted ?? [], additions: shape.additions ?? [], lines: shape.lines, total: shape.total,
+    reverted: shape.reverted ?? [], checks: [], additions: shape.additions ?? [], lines: shape.lines, total: shape.total,
     timeline: timeline.filter((t) => t.at.getTime() <= now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime()),
   };
 }
@@ -163,7 +165,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
   const lhr = personFor('fitzroy-heathrow');
   const isl = personFor('fitzroy-islington');
 
-  return [
+  const shops: ShopOrders[] = [
     {
       siteId: 'fitzroy-espresso', siteName: names['fitzroy-espresso'], manager: hub,
       next: nextOrder(next.cutOffAt, next.date, hub, {
@@ -225,6 +227,33 @@ export function baseShopOrders(now: Date): ShopOrders[] {
       }),
     },
   ];
+  if (now.getTime() >= bflSendAt(last.cutOffAt).getTime()) return shops;
+
+  // In the Support Centre's window the order these fixtures describe has just closed, and the next one has only just opened.
+  return shops.map((shop) => ({
+    ...shop,
+    last: {
+      ...shop.last,
+      lines: shop.next.lines,
+      total: shop.next.total,
+      went: closedWent(shop.next),
+      reverted: shop.next.status === 'held' ? shop.next.held.map((h) => ({ ...h, approver: shop.next.approver.name })) : [],
+      checks: [
+        ...shop.next.essentialsZero.map((e) => ({ text: `${e} at zero`, detail: `${e} has no quantity on the order going to BFL.` })),
+        ...(shop.next.inputsChanged ? [{ text: 'Stock moved since Edify worked it out', detail: `${shop.next.inputsChanged}.` }] : []),
+      ],
+    },
+    next: nextOrder(shop.next.cutOffAt, shop.next.deliveryDate, shop.next.approver, { lines: shop.next.lines, total: shop.next.total }),
+  }));
+}
+
+function closedWent(next: NextOrder): string {
+  if (next.status === 'held') {
+    const n = next.held.length;
+    return `${next.heldBy ?? 'The shop'}'s draft, with ${n} ${n === 1 ? 'line' : 'lines'} at Edify's figure`;
+  }
+  if (next.lastChange) return `${next.lastChange.by}'s draft`;
+  return "Edify's latest suggestion (nobody changed it)";
 }
 
 /** Layer on what happened in the walkthrough: drafts, sends, approvals, retries. */
@@ -300,11 +329,14 @@ function withDemoLast(shop: ShopOrders, kind: DemoLastOrder | undefined, now: Da
     : [];
   return {
     ...shop,
-    last: lastOrder(last.cutOffAt, last.deliveryDate, now, {
-      po: Number(last.po.slice(4)), lines: last.lines, total: last.total,
-      went: reverted.length ? `${last.went.replace(/, with .*$/, '')}, with 1 line at Edify's figure` : last.went.replace(/, with .*$/, ''),
-      status: kind === 'reverted' ? 'acknowledged' : kind, reverted, additions: last.additions,
-    }),
+    last: {
+      ...lastOrder(last.cutOffAt, last.deliveryDate, now, {
+        po: Number(last.po.slice(4)), lines: last.lines, total: last.total,
+        went: reverted.length ? `${last.went.replace(/, with .*$/, '')}, with 1 line at Edify's figure` : last.went.replace(/, with .*$/, ''),
+        status: kind === 'reverted' ? 'acknowledged' : kind, reverted, additions: last.additions,
+      }),
+      checks: last.checks,
+    },
   };
 }
 
@@ -344,10 +376,11 @@ export function attentionFor(shop: ShopOrders, now: Date): Attention[] {
   const { next, last } = shop;
   if (last.status === 'failed') out.push({ text: `Last order didn't reach BFL after ${last.tries} tries`, tone: 'bad' });
   if (last.status === 'waiting' && now.getTime() - last.sentAt.getTime() > 30 * 60_000) out.push({ text: 'BFL hasn\'t acknowledged the last order', tone: 'warn' });
+  if (last.status === 'closed') for (const c of last.checks) out.push({ text: c.text, tone: 'warn' });
   if (next.status === 'held') out.push({ text: `${next.held.length} ${next.held.length === 1 ? 'line waits' : 'lines wait'} for ${next.approver.name}'s approval`, tone: 'warn' });
   if (next.essentialsZero.length) out.push({ text: `${next.essentialsZero.join(', ')} at zero`, tone: 'warn' });
   if (next.inputsChanged) out.push({ text: 'Stock moved since Edify worked it out', tone: 'warn' });
-  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} ${last.status !== 'closed' ? 'went' : last.reverted.length === 1 ? 'goes' : 'go'} at Edify's figure at the shop cut-off`, tone: 'neutral' });
+  if (last.reverted.length) out.push({ text: `${last.reverted.length} ${last.reverted.length === 1 ? 'line' : 'lines'} ${last.status !== 'closed' ? 'went' : last.reverted.length === 1 ? 'goes' : 'go'} at Edify's figure: not approved before the shop closed`, tone: last.status === 'closed' ? 'warn' : 'neutral' });
   return out;
 }
 

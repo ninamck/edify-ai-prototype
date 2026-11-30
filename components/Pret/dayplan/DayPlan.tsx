@@ -30,7 +30,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${WORDS[n] ?? n} ${
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
-const TIMES = ['06:00', '09:40', '11:30', '13:15', '15:30', '18:00', '20:30'];
+const TIMES = ['06:00', '09:40', '11:30', '14:15', '15:30', '18:00', '20:30'];
 
 function seed(siteId: string): DemoState {
   const me = memberNamed(personFor(siteId).name);

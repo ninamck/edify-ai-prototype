@@ -43,7 +43,7 @@ function FirstCutOff({ orders: all, now }: { orders: ActiveOrder[]; now: Date })
   if (passed) {
     return (
       <div className={s.cutOffLine}>
-        <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> {passed.supplierName} cut-off passed</Badge>
+        <Badge tone="warn"><TriangleAlert size={12} aria-hidden /> {passed.supplierName} order closed</Badge>
       </div>
     );
   }
@@ -55,8 +55,8 @@ function FirstCutOff({ orders: all, now }: { orders: ActiveOrder[]; now: Date })
   const lines = `${upcoming.activeLines.length} ${upcoming.activeLines.length === 1 ? 'line' : 'lines'}`;
   const later = orders.filter((o) => o !== upcoming && o.cutOffAt && isoDate(o.cutOffAt) === isoDate(now)).length;
   const text = [
-    `${upcoming.supplierName} cut-off ${formatCutOffLabel(upcoming.cutOffAt, now)}`,
-    isoDate(upcoming.cutOffAt) === isoDate(now) && closes && `closes in ${closes}`,
+    `${upcoming.supplierName} order closes ${formatCutOffLabel(upcoming.cutOffAt, now)}`,
+    isoDate(upcoming.cutOffAt) === isoDate(now) && closes && `in ${closes}`,
     lines,
     later > 0 && `${later} more due today`,
   ].filter(Boolean).join(' · ');

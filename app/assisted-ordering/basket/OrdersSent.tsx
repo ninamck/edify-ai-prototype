@@ -29,7 +29,7 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
                 <div>
                   <div className={s.timelineTitle}>Sent</div>
                   <div className={s.timelineMeta}>
-                    {`Just now · ${summary.sent.length} purchase ${plural(summary.sent.length, 'order', 'orders')} to ${summary.sent.join(', ')}. The Support Centre checks every shop's order after cut-off, then Edify sends it to BFL.`}
+                    {`Just now · ${summary.sent.length} purchase ${plural(summary.sent.length, 'order', 'orders')} to ${summary.sent.join(', ')}. When shops close, the Support Centre checks every shop's order, then Edify sends it to BFL.`}
                   </div>
                   <div className={s.timelineMeta}>{summary.sent.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>
@@ -41,7 +41,7 @@ export default function OrdersSent({ summary, onAgain }: { summary: SentSummary;
                 <div>
                   <div className={s.timelineTitle}>Sent for approval</div>
                   <div className={s.timelineMeta}>
-                    {"Lines over 3 times Edify's figure wait for the shop manager. If nobody approves by cut-off, they go at Edify's figure and the rest goes as it is."}
+                    {"Lines over 3 times Edify's figure wait for the shop manager. If nobody approves before the order closes, they go at Edify's figure and the rest goes as it is."}
                   </div>
                   <div className={s.timelineMeta}>{summary.awaitingApproval.map((n) => summary.poNumbers[n]).join(' · ')}</div>
                 </div>

@@ -72,7 +72,7 @@ export type TaskSchedule = {
   why?: string;
 };
 
-const CUTOFF = '14:00';
+const CUTOFF = '15:00';
 
 const SEED_SENT: SentTask[] = [
   {

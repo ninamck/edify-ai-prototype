@@ -79,7 +79,7 @@ function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
       {(next.essentialsZero.length > 0 || next.inputsChanged) && (
         <ul style={ui.list}>
           {next.essentialsZero.map((e) => (
-            <li key={e} style={{ fontSize: 13 }}><span style={ui.pill('warn')}>Reminder</span> {e} has no quantity. Edify reminds the shop an hour before cut-off.</li>
+            <li key={e} style={{ fontSize: 13 }}><span style={ui.pill('warn')}>Reminder</span> {e} has no quantity. Edify reminds the shop an hour before the order closes.</li>
           ))}
           {next.inputsChanged && (
             <li style={{ fontSize: 13 }}><span style={ui.pill('warn')}>Review</span> {next.inputsChanged}. Edify has asked the shop to look again.</li>
@@ -116,7 +116,9 @@ function LastCard({ shop, now }: { shop: ShopOrders; now: Date }) {
   return (
     <section style={{ ...ui.card, flex: '1 1 360px' }} aria-labelledby={`last-${shop.siteId}`}>
       <div>
-        <h3 id={`last-${shop.siteId}`} style={ui.h2}>Last order: arrives {formatShortDate(last.deliveryDate)}</h3>
+        <h3 id={`last-${shop.siteId}`} style={ui.h2}>
+          {last.status === 'closed' ? `Going to BFL at ${formatTime(last.sentAt)}` : 'Last order'}: arrives {formatShortDate(last.deliveryDate)}
+        </h3>
         <p style={{ ...ui.muted, marginTop: 4 }}>
           {`${last.po} · shops closed ${formatCutOffLabel(last.cutOffAt, now)} · ${last.status === 'closed' ? 'goes' : 'went'} to BFL at ${formatTime(last.sentAt)}`} · {last.lines} lines · {formatMoney(last.total)}
         </p>
@@ -127,6 +129,13 @@ function LastCard({ shop, now }: { shop: ShopOrders; now: Date }) {
         <p style={{ margin: 0, fontSize: 13 }}>
           {`The shop can't change it now. This is your window to check it before ${formatTime(last.sentAt)}. Changing it from here isn't built yet, and who can change what is still to confirm with Natalia.`}
         </p>
+      )}
+      {last.status === 'closed' && last.checks.length > 0 && (
+        <ul style={ui.list}>
+          {last.checks.map((c) => (
+            <li key={c.text} style={{ fontSize: 13 }}><span style={ui.pill('warn')}>Check</span> {c.detail}</li>
+          ))}
+        </ul>
       )}
 
       <ol style={{ ...ui.list, gap: 8 }} aria-label="What happened">
@@ -212,7 +221,7 @@ function Tracker({ now }: { now: Date }) {
           {inWindow
             ? `Shops closed at ${formatTime(last.cutOffAt)}. Edify sends every order to BFL at ${formatTime(sendAt)}${sendIn ? `, in ${sendIn}` : ''}, so this is the window to check them. `
             : `Every shop's BFL order. Shops close ${formatCutOffLabel(next.cutOffAt, now)}${left ? `, in ${left}` : ''}, for ${formatShortDate(next.date)}, and Edify sends to BFL at ${formatTime(bflSendAt(next.cutOffAt))}. `}
-          At the shop cut-off Edify takes the manager&apos;s draft if there is one, otherwise its latest suggestion
+          When shops close, Edify takes the manager&apos;s draft if there is one, otherwise its latest suggestion
           (<Link href="/support-centre/rules" style={{ color: 'inherit' }}>the rule</Link>). {needing.length} of {shops.length} shops need someone.
         </p>
       </header>
@@ -239,10 +248,16 @@ function Tracker({ now }: { now: Date }) {
           <thead>
             <tr>
               <th scope="col" style={ui.th}>Shop</th>
-              <th scope="col" style={ui.th}>Next order, closes {formatCutOffLabel(next.cutOffAt, now)}</th>
-              <th scope="col" style={ui.th}>Changed from Edify</th>
-              <th scope="col" style={ui.th}>Last order, closed {formatCutOffLabel(last.cutOffAt, now)}</th>
-              <th scope="col" style={ui.th}>Needs</th>
+              {inWindow ? (
+                <th scope="col" style={ui.th}>Going to BFL at {formatTime(sendAt)}, arrives {formatShortDate(last.date)}</th>
+              ) : (
+                <>
+                  <th scope="col" style={ui.th}>Next order, closes {formatCutOffLabel(next.cutOffAt, now)}</th>
+                  <th scope="col" style={ui.th}>Changed from Edify</th>
+                  <th scope="col" style={ui.th}>Last order, closed {formatCutOffLabel(last.cutOffAt, now)}</th>
+                </>
+              )}
+              <th scope="col" style={ui.th}>{inWindow ? `Check before ${formatTime(sendAt)}` : 'Needs'}</th>
               <th scope="col" style={ui.th}><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -253,6 +268,13 @@ function Tracker({ now }: { now: Date }) {
                   <strong>{shop.siteName}</strong>
                   <div style={ui.muted}>{shop.manager.name}</div>
                 </td>
+                {inWindow ? (
+                  <td style={ui.td}>
+                    <div>{shop.last.went}</div>
+                    <div style={{ ...ui.muted, marginTop: 4 }}>{shop.last.po} · {shop.last.lines} lines · {formatMoney(shop.last.total)}</div>
+                  </td>
+                ) : (
+                <>
                 <td style={ui.td}>
                   <Pill label={nextStatusLabel(shop.next)} />
                   <div style={{ ...ui.muted, marginTop: 4 }}>{shop.next.lines} lines · {formatMoney(shop.next.total)}</div>
@@ -276,6 +298,8 @@ function Tracker({ now }: { now: Date }) {
                     {shop.last.additions.length > 0 ? ` · ${shop.last.additions.length} frozen ${plural(shop.last.additions.length, 'addition', 'additions')}` : ''}
                   </div>
                 </td>
+                </>
+                )}
                 <td style={ui.td}>
                   {attention.length === 0 ? <span style={ui.muted}>Nothing</span> : (
                     <ul style={{ ...ui.list, gap: 2 }}>
@@ -297,14 +321,28 @@ function Tracker({ now }: { now: Date }) {
           </tbody>
         </table>
         {filter === 'attention' && needing.length === 0 && <p style={ui.muted}>Nothing needs anyone. Every order is in hand.</p>}
+        {inWindow && (
+          <p style={{ ...ui.muted, marginTop: 10 }}>
+            {`Orders for ${formatShortDate(next.date)} opened at ${formatTime(last.cutOffAt)}. They show here once these have gone to BFL at ${formatTime(sendAt)}.`}
+          </p>
+        )}
       </section>
 
       {selected && (
         <section aria-label={`${selected.siteName} orders`} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2 style={ui.h2}>{selected.siteName}</h2>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <NextCard shop={selected} now={now} />
-            <LastCard shop={selected} now={now} />
+            {inWindow ? (
+              <>
+                <LastCard shop={selected} now={now} />
+                <NextCard shop={selected} now={now} />
+              </>
+            ) : (
+              <>
+                <NextCard shop={selected} now={now} />
+                <LastCard shop={selected} now={now} />
+              </>
+            )}
           </div>
         </section>
       )}

@@ -15,7 +15,7 @@ const JUMPS: { label: string; at: number }[] = [
   { label: 'Lunch peak', at: 12 * 60 + 14 },
   { label: 'Bench clean', at: 12 * 60 + 31.25 },
   { label: 'Tuna sold out', at: 12 * 60 + 53 },
-  { label: 'Order cut-off', at: 13 * 60 + 37 },
+  { label: 'Order closes', at: 14 * 60 + 37 },
   { label: 'Afternoon', at: 15 * 60 + 10 },
   { label: 'Close', at: 17 * 60 + 35 },
 ];

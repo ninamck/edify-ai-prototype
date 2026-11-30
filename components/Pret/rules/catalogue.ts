@@ -177,7 +177,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'order-autosubmit', area: 'ordering', kind: 'rule',
-    sentence: "At cut-off, Edify submits every order: the manager's draft if there is one, otherwise the latest suggestion.",
+    sentence: "When shops close at 15:00, Edify takes every order: the manager's draft if there is one, otherwise the latest suggestion. It sends them to BFL at 16:00.",
     when: 'order-cutoff', then: [{ effect: 'edify', detail: 'Submit the order to BFL', level: 'acts-unless-stopped' }],
     where: ALL, from: '2026-09-07', setBy: LEAH, reqs: ['SUG-005', 'SUG-016'], firedLastWeek: 28,
   },
@@ -205,7 +205,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'order-schedule', area: 'ordering', kind: 'schedule',
-    sentence: 'Order by 14:00 on day 1 for delivery on day 3. Shops closed at weekends order on Friday for Monday and Tuesday.',
+    sentence: 'Order by 15:00 on day 1 for delivery on day 3. Shops closed at weekends order on Friday for Monday and Tuesday.',
     where: ALL, from: '2026-09-07', setBy: LEAH, reqs: ['ORD-016'],
   },
   {

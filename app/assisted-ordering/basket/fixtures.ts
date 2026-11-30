@@ -269,7 +269,7 @@ function suppliersFor(): SupplierSummary[] {
       id: 'sup-bfl', name: 'BFL', currency: 'GBP', minimum: 150,
       categories: ['Bread', 'Dairy', 'Fruit and veg', 'Meat', 'Fillings', 'Bakery', 'Drinks', 'Snacks', 'Packaging', 'Coffee bar'],
       deliveryDays: EVERY_DAY,
-      cutOffTime: '14:00', leadTimeDays: 2,
+      cutOffTime: '15:00', leadTimeDays: 2,
     },
   ];
   if (isMultiCurrencyDemo) {

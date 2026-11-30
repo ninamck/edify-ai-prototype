@@ -28,9 +28,9 @@ export const DEMO_SEED: OrderingDemo = { clock: 'real', coEditor: 'auto', orderA
 export const DEMO_CLOCKS: { id: DemoClock; label: string; at?: [number, number] }[] = [
   { id: 'real', label: 'Real time' },
   { id: 'morning', label: 'Morning, 09:30', at: [9, 30] },
-  { id: 'near', label: 'Cut-off close, 13:45', at: [13, 45] },
-  { id: 'window', label: 'Support Centre check, 15:00', at: [15, 0] },
-  { id: 'after', label: 'After cut-off, 18:00', at: [18, 0] },
+  { id: 'near', label: 'About to close, 14:45', at: [14, 45] },
+  { id: 'window', label: 'Support Centre check, 15:30', at: [15, 30] },
+  { id: 'after', label: 'Gone to BFL, 18:00', at: [18, 0] },
 ];
 
 export function useOrderingDemo() {
