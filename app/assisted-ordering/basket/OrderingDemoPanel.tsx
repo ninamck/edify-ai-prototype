@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { FlaskConical, RotateCcw, X } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
@@ -31,11 +31,19 @@ const LAST_ORDER: { id: DemoLastOrder | 'data'; label: string }[] = [
 
 const ORDERING_KEYS = /^(ordering-demo$|basket-|placed-orders$|order-desk\.)/;
 
+/** Most choices rebuild the basket, and the panel with it, so its scroll position lives outside. */
+let panelScroll = 0;
+
 export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
   const [open, setOpen] = usePretState<boolean>('ordering-demo-open', false);
   const [demo, setDemo] = useOrderingDemo();
   const { activeSiteId, setActiveSiteId } = useActiveSite();
   const router = useRouter();
+  const panelRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (open && panelRef.current) panelRef.current.scrollTop = panelScroll;
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,7 +121,13 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
   }
 
   return (
-    <section role="region" aria-label="Demo controls" style={PANEL}>
+    <section
+      ref={panelRef}
+      role="region"
+      aria-label="Demo controls"
+      style={PANEL}
+      onScroll={(e) => { panelScroll = e.currentTarget.scrollTop; }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <strong style={{ fontSize: 13 }}>Demo controls</strong>
         <button type="button" onClick={() => setOpen(false)} style={{ ...BTN, padding: '4px 6px' }} aria-label="Hide demo controls (D)">
