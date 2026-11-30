@@ -6,9 +6,10 @@ import { FlaskConical, RotateCcw, X } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { DEMO_CLOCKS, DEMO_SEED, stampNow, useOrderingDemo, type DemoLastOrder, type OrderingDemo } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
-import { clearPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
+import { clearPretState, readPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
 import type { BasketDraft } from '@/components/Pret/basketStore';
 import { LiveStockControls } from '@/components/Stock/live/LiveStockDemo';
+import { orderFigure } from './logic';
 import type { BasketState } from './useBasket';
 
 /** Demo controls for the ordering screen. Not part of the product. Press D, or use the Demo button. */
@@ -73,6 +74,36 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
     setDemo((d) => ({ ...d, rebuild: d.rebuild + 1 }));
   };
 
+  /** Ade puts two drinks lines in at 4 times Edify's figure, so the manager has an order to review. */
+  const orderToReview = () => {
+    const lines = basket.fixtures.orders.flatMap((o) => o.lines).filter((l) => !l.addedByYou && l.suggested > 0 && !basket.removed.has(l.id));
+    const named = ['Coca-Cola', 'Still Water'].map((n) => lines.find((l) => l.name.includes(n))).filter((l) => !!l);
+    const picked = named.length === 2 ? named : lines.slice(0, 2);
+    const at = stampNow().toISOString();
+    const saved = readPretState<BasketDraft | null>(`basket-draft.${activeSiteId}`, null);
+    const suggestions: Record<string, number> = {};
+    for (const order of basket.fixtures.orders) for (const line of order.lines) suggestions[line.id] = line.suggested;
+    const held = picked.map((l) => {
+      const quantity = l.suggested * 4;
+      return {
+        lineId: l.id, name: l.name, edify: orderFigure(l.suggested, l), asked: orderFigure(quantity, l), quantity,
+        by: TEAM_MEMBER.name, times: 4, money: (quantity - l.suggested) * l.unitPrice, since: at,
+      };
+    });
+    const draft: BasketDraft = {
+      savedAt: at,
+      savedBy: TEAM_MEMBER.name,
+      overrides: { ...saved?.overrides, ...Object.fromEntries(held.map((h) => [h.lineId, h.quantity])) },
+      removed: saved?.removed ?? [...basket.removed],
+      stopped: saved?.stopped ?? [],
+      reasons: { ...saved?.reasons, ...Object.fromEntries(held.map((h) => [h.lineId, { picked: ['Busy day or event'] }])) },
+      suggestions,
+      held: [...(saved?.held ?? []).filter((h) => !held.some((n) => n.lineId === h.lineId)), ...held],
+    };
+    writePretState(`basket-draft.${activeSiteId}`, draft);
+    setDemo((d) => ({ ...d, rebuild: d.rebuild + 1 }));
+  };
+
   if (!open) {
     return (
       <button type="button" style={TRIGGER} onClick={() => setOpen(true)} aria-label="Show demo controls (D)">
@@ -107,6 +138,9 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
       <Group label="Placing the order" hint="A team member's line over 3 times Edify's figure waits for the manager's approval as soon as it's entered. Nobody presses send.">
         <Pill active={demo.orderAs === 'manager'} onClick={() => set('orderAs', 'manager')}>{manager.name}, {manager.role.toLowerCase()}</Pill>
         <Pill active={demo.orderAs === 'team'} onClick={() => set('orderAs', 'team')}>{TEAM_MEMBER.name}, team member</Pill>
+        <button type="button" style={BTN} onClick={orderToReview}>
+          {`${TEAM_MEMBER.name.split(' ')[0]} adds an order to review`}
+        </button>
       </Group>
 
       <Group label="Someone else in the order">

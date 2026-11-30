@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type DraftHeldLine, type PlacedOrder,
 } from '@/components/Pret/basketStore';
-import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs } from '@/components/Pret/orderDesk';
+import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs, type DeskAction } from '@/components/Pret/orderDesk';
 import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { readPretState } from '@/components/Pret/pretStore';
@@ -120,7 +120,15 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
   const [step, setStep] = useState<Step>('basket');
   /** Orders where the shop cleared Edify's suggestions. Lines they added stay. */
   const [cleared, setCleared] = useState<Set<string>>(() => new Set());
-  const [overrides, setOverrides] = useState<Record<string, number>>(() => ({ ...seededOthers.quantities, ...resumedFrom?.overrides }));
+  const [overrides, setOverrides] = useState<Record<string, number>>(() => {
+    const start = { ...seededOthers.quantities, ...resumedFrom?.overrides };
+    const actions = readPretState<Record<string, DeskAction[]>>('order-desk.actions', {})[site.id] ?? [];
+    for (const h of resumedFrom?.held ?? []) {
+      const decided = actions.filter((a) => (a.kind === 'approved' || a.kind === 'edify') && a.at >= h.since).at(-1);
+      if (decided?.kind === 'edify') delete start[h.lineId];
+    }
+    return start;
+  });
   const [removed, setRemoved] = useState<Set<string>>(() => (resumedFrom ? new Set(resumedFrom.removed) : startRemoved));
   const [stopped, setStopped] = useState<Set<string>>(() => new Set(resumedFrom?.stopped ?? []));
   const [reasons, setReasons] = useState<Record<string, LineReasons>>(() => ({ ...seededOthers.lineReasons, ...resumedFrom?.reasons }));
