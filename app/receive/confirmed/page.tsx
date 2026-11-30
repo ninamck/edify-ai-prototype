@@ -36,7 +36,7 @@ function ConfirmedContent() {
       temperatures={temperatures}
       onViewCredits={() => router.push('/credit-notes')}
       receivedBy="Ed Barry"
-      onBackToDeliveries={() => router.push('/receive/upcoming')}
+      onBackToDeliveries={() => router.push('/receive')}
       onViewAccepted={() => router.push('/receive/accepted')}
       onViewMaster={masterId ? () => router.push(`/suppliers/master-products/${masterId}`) : undefined}
     />

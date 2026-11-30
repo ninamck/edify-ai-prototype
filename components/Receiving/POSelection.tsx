@@ -10,24 +10,30 @@ interface POSelectionProps {
   /** Whether a PO can be received from a photo of its paperwork. */
   canPhoto?: (poId: string) => boolean;
   onPhoto?: (poId: string) => void;
+  /** The shop's own orders, listed first. Other shops' are left out. */
+  pinned?: PO[];
 }
 
-export default function POSelection({ onReceive, canPhoto, onPhoto }: POSelectionProps) {
+const PINNED_PREFIX = 'po-pret-';
+
+export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] }: POSelectionProps) {
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const sites = useMemo(() => {
-    const all = MOCK_POS.map(p => p.site);
+    const all = [...pinned, ...MOCK_POS.filter(p => !p.id.startsWith(PINNED_PREFIX))].map(p => p.site);
     return Array.from(new Set(all));
-  }, []);
+  }, [pinned]);
 
   const awaitingPOs = useMemo(() => {
-    let list = MOCK_POS.filter(p => p.status === 'Sent' || p.status === 'Partially Received');
+    const rest = MOCK_POS.filter(p => !p.id.startsWith(PINNED_PREFIX));
+    const live = pinned.map(p => ({ ...p, status: MOCK_POS.find(m => m.id === p.id)?.status ?? p.status }));
+    let list = [...live, ...rest].filter(p => p.status === 'Sent' || p.status === 'Partially Received');
     if (siteFilter !== 'all') list = list.filter(p => p.site === siteFilter);
     if (search) list = list.filter(p => p.supplier.toLowerCase().includes(search.toLowerCase()) || p.poNumber.toLowerCase().includes(search.toLowerCase()));
     return list;
-  }, [search, siteFilter]);
+  }, [search, siteFilter, pinned]);
 
   const toggleSelected = (id: string) => {
     setSelected(prev => {
@@ -158,7 +164,7 @@ function AwaitingList({ pos, selected, onToggle, onReceiveSingle, canPhoto, onPh
               <span>·</span>
               <span>{poTotal(po)}</span>
               <span>·</span>
-              <span>Sent {po.dateSent}</span>
+              <span>{po.when ?? `Sent ${po.dateSent}`}</span>
             </div>
           </div>
 

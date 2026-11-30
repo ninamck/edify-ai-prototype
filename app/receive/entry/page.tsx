@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState, useCallback } from 'react';
+import { Suspense, useState, useCallback } from 'react';
 import ReceivingScreen from '@/components/Receiving/ReceivingScreen';
 import { MOCK_POS, PO, recordCompletedDeliveryFromReceiving, applyReceiptToPOs } from '@/components/Receiving/mockData';
 import { AddPOModal } from '@/components/Receiving/ReceivingModals';
@@ -14,6 +14,7 @@ import {
   genId,
 } from '@/components/Suppliers/store';
 import { raiseClaims } from '@/components/Receiving/claims';
+import { usePretReceivePos } from '@/components/Receiving/pret/pretPos';
 
 function EntryContent() {
   const router = useRouter();
@@ -22,15 +23,16 @@ function EntryContent() {
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() => poParam.split(',').filter(Boolean));
   const [showAddPO, setShowAddPO] = useState(false);
+  const pretPos = usePretReceivePos();
 
-  const selectedPOs: PO[] = useMemo(() => {
-    return selectedIds.map(id => MOCK_POS.find(po => po.id === id)).filter(Boolean) as PO[];
-  }, [selectedIds]);
+  // Not memoised: the shop's Pret orders join MOCK_POS once the clock is known.
+  const selectedPOs = selectedIds.map(id => MOCK_POS.find(po => po.id === id)).filter(Boolean) as PO[];
 
   const handleAddPO = useCallback((poId: string) => {
     setSelectedIds(prev => [...prev, poId]);
   }, []);
 
+  if (selectedPOs.length === 0 && !pretPos) return null;
   if (selectedPOs.length === 0) {
     return (
       <div style={{ textAlign: 'center', padding: '60px 24px', fontFamily: 'var(--font-primary)' }}>

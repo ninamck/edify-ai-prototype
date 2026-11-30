@@ -6,6 +6,7 @@ import { Camera } from 'lucide-react';
 import POSelection from '@/components/Receiving/POSelection';
 import DeliveryCapture from '@/components/Receiving/capture/DeliveryCapture';
 import { sampleForPo, type SampleId } from '@/components/Receiving/capture/samples';
+import { usePretReceivePos } from '@/components/Receiving/pret/pretPos';
 
 interface Capture {
   poId?: string;
@@ -16,6 +17,7 @@ interface Capture {
 export default function ReceiveHome({ initialCapture = null }: { initialCapture?: Capture | null }) {
   const router = useRouter();
   const [capture, setCapture] = useState<Capture | null>(initialCapture);
+  const pretPos = usePretReceivePos();
 
   const close = () => {
     setCapture(null);
@@ -72,6 +74,7 @@ export default function ReceiveHome({ initialCapture = null }: { initialCapture?
         }}
         canPhoto={(poId) => sampleForPo(poId) != null}
         onPhoto={(poId) => setCapture({ poId })}
+        pinned={pretPos ?? undefined}
       />
       {capture && (
         <DeliveryCapture

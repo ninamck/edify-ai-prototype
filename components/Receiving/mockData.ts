@@ -31,6 +31,8 @@ export interface PO {
   site: string;
   status: POStatus;
   dateSent: string;
+  /** Shown instead of "Sent {dateSent}", for orders where when it arrives matters more. */
+  when?: string;
   lines: POLine[];
   /**
    * Transaction currency the PO (and its line prices) is denominated in —
