@@ -177,7 +177,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48204, lines: 15, total: 655.8, went: `${hub.name}'s draft`, status: 'acknowledged',
+        po: 48204, lines: 15, total: 655.8, went: `Edify's figures and ${hub.name}'s changes`, status: 'acknowledged',
         additions: [{
           at: sinceCutOff(150), by: hub.name, lines: ['Baguette-Artisan, 2 cases'], status: 'acknowledged',
           why: "The Spokes' forecast went up 40 baguettes after cut-off",
@@ -198,7 +198,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48205, lines: 12, total: 402.1, went: "Edify's latest suggestion (nobody changed it)", status: 'acknowledged',
+        po: 48205, lines: 12, total: 402.1, went: NOBODY_CHANGED, status: 'acknowledged',
       }),
     },
     {
@@ -212,7 +212,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         ],
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48206, lines: 15, total: 801.9, went: "Luis Ortega's draft, with 1 line at Edify's figure", status: 'acknowledged',
+        po: 48206, lines: 15, total: 801.9, went: "Edify's figures and Luis Ortega's changes", status: 'acknowledged',
         reverted: [{ name: 'Crisps - Sea Salt & Cider Vinegar', edify: '2 cases', asked: '7 cases', by: 'Luis Ortega', times: 3.5, money: 106.8, approver: lhr.name }],
       }),
     },
@@ -223,7 +223,7 @@ export function baseShopOrders(now: Date): ShopOrders[] {
         inputsChanged: 'Stock of Bread - Fosters Bloomer is 40% lower than when Edify worked the order out',
       }),
       last: lastOrder(last.cutOffAt, last.date, now, {
-        po: 48207, lines: 13, total: 458.2, went: `${isl.name}'s draft`, status: 'failed',
+        po: 48207, lines: 13, total: 458.2, went: `Edify's figures and ${isl.name}'s changes`, status: 'failed',
       }),
     },
   ];
@@ -247,13 +247,11 @@ export function baseShopOrders(now: Date): ShopOrders[] {
   }));
 }
 
+const NOBODY_CHANGED = "Edify's figures, nobody changed a line";
+
 function closedWent(next: NextOrder): string {
-  if (next.status === 'held') {
-    const n = next.held.length;
-    return `${next.heldBy ?? 'The shop'}'s draft, with ${n} ${n === 1 ? 'line' : 'lines'} at Edify's figure`;
-  }
-  if (next.lastChange) return `${next.lastChange.by}'s draft`;
-  return "Edify's latest suggestion (nobody changed it)";
+  const by = next.heldBy ?? next.lastChange?.by;
+  return by ? `Edify's figures and ${by}'s changes` : NOBODY_CHANGED;
 }
 
 /** Layer on what happened in the walkthrough: drafts, sends, approvals, retries. */
@@ -269,6 +267,15 @@ function withLive(
         ...next, status: next.status === 'editing' ? 'editing' : 'draft',
         lastChange: { by: draft.savedBy, at: new Date(draft.savedAt) },
       };
+      const held = draft.held ?? [];
+      if (held.length > 0) {
+        next = {
+          ...next, status: 'held',
+          held: held.map(({ name, edify, asked, by, times, money }) => ({ name, edify, asked, by, times, money })),
+          heldBy: held[0].by,
+          heldAt: new Date(Math.max(...held.map((h) => new Date(h.since).getTime()))),
+        };
+      }
     }
     const sent = placed.find((p) => p.siteId === shop.siteId && new Date(p.placedAt).getTime() > lastCutOff.getTime() && !p.supplierName.includes('add-on'));
     if (sent?.status === 'Awaiting approval') {
@@ -332,7 +339,7 @@ function withDemoLast(shop: ShopOrders, kind: DemoLastOrder | undefined, now: Da
     last: {
       ...lastOrder(last.cutOffAt, last.deliveryDate, now, {
         po: Number(last.po.slice(4)), lines: last.lines, total: last.total,
-        went: reverted.length ? `${last.went.replace(/, with .*$/, '')}, with 1 line at Edify's figure` : last.went.replace(/, with .*$/, ''),
+        went: last.went,
         status: kind === 'reverted' ? 'acknowledged' : kind, reverted, additions: last.additions,
       }),
       checks: last.checks,

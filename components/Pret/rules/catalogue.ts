@@ -177,7 +177,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'order-autosubmit', area: 'ordering', kind: 'rule',
-    sentence: "When shops close at 15:00, Edify takes every order: the manager's draft if there is one, otherwise the latest suggestion. It sends them to BFL at 16:00.",
+    sentence: "When shops close at 15:00, Edify takes every order as it stands: lines someone changed keep that figure, every other line takes Edify's latest suggestion. It sends them to BFL at 16:00.",
     when: 'order-cutoff', then: [{ effect: 'edify', detail: 'Submit the order to BFL', level: 'acts-unless-stopped' }],
     where: ALL, from: '2026-09-07', setBy: LEAH, reqs: ['SUG-005', 'SUG-016'], firedLastWeek: 28,
   },

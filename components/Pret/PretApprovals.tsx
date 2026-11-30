@@ -23,7 +23,7 @@ function HeldOrder({ shop, now, canApprove, onAct }: { shop: ShopOrders; now: Da
         <div>
           <h2 id={`held-${shop.siteId}`} style={ui.h2}>{shop.siteName} · BFL order for {formatShortDate(next.deliveryDate)}</h2>
           <p style={{ ...ui.muted, marginTop: 4 }}>
-            Sent for approval by {next.heldBy} at {next.heldAt ? formatTime(next.heldAt) : ''} · {next.lines} lines · {formatMoney(next.total)}
+            Changed by {next.heldBy} at {next.heldAt ? formatTime(next.heldAt) : ''} · {next.lines} lines · {formatMoney(next.total)}
           </p>
         </div>
         <span style={ui.pill(urgent ? 'bad' : 'warn')}>

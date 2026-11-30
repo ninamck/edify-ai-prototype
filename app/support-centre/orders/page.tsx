@@ -221,7 +221,7 @@ function Tracker({ now }: { now: Date }) {
           {inWindow
             ? `Shops closed at ${formatTime(last.cutOffAt)}. Edify sends every order to BFL at ${formatTime(sendAt)}${sendIn ? `, in ${sendIn}` : ''}, so this is the window to check them. `
             : `Every shop's BFL order. Shops close ${formatCutOffLabel(next.cutOffAt, now)}${left ? `, in ${left}` : ''}, for ${formatShortDate(next.date)}, and Edify sends to BFL at ${formatTime(bflSendAt(next.cutOffAt))}. `}
-          When shops close, Edify takes the manager&apos;s draft if there is one, otherwise its latest suggestion
+          When shops close, Edify takes each order as it stands: lines someone changed keep that figure, every other line takes Edify&apos;s latest suggestion
           (<Link href="/support-centre/rules" style={{ color: 'inherit' }}>the rule</Link>). {needing.length} of {shops.length} shops need someone.
         </p>
       </header>

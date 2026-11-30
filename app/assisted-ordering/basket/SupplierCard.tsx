@@ -7,7 +7,7 @@ import { Badge, Button, Dialog } from './ui';
 import { closesIn, cutOffUrgency, formatCutOffLabel, formatMoney, formatShortDate, formatSupplierMoney, weekdayShort } from './format';
 import { freshPastCutOff } from './logic';
 import { ProductSearch } from './ProductSearch';
-import type { ActiveOrder, BasketState } from './useBasket';
+import { APPROVAL_MULTIPLE, type ActiveOrder, type BasketState } from './useBasket';
 import type { BasketLine, CatalogueProduct } from './types';
 import BasketLineRow from './BasketLineRow';
 import { SIDES, SIDE_LABEL, sideOf, type Side, type SideView } from './side';
@@ -63,10 +63,15 @@ export function CardHeader({ order, now, action }: { order: ActiveOrder; now: Da
           {order.builtByYou && <span>· Built by you</span>}
         </div>
         {urgency === 'passed' && fresh.length > 0 && (
-          <div className={s.cardNote}>Fresh lines closed with the order. Pick a later delivery date at checkout. Frozen lines can still go.</div>
+          <div className={s.cardNote}>This order has closed and Edify took it as it stood. Reload the page for the next order. Frozen lines can still go.</div>
+        )}
+        {order.needsApproval && urgency !== 'passed' && (
+          <div className={s.cardNote}>
+            {`Lines over ${APPROVAL_MULTIPLE} times Edify's figure wait for the shop manager's approval. If nobody approves before the order closes, they go at Edify's figure.`}
+          </div>
         )}
         {order.addOnFor && (
-          <div className={s.cardNoteQuiet}>These join the order that already went to {order.supplierName}.</div>
+          <div className={s.cardNoteQuiet}>These join the order that already went to {order.supplierName.replace(/ frozen add-on$/, '')}.</div>
         )}
       </div>
       <div className={s.cardSide}>
@@ -245,6 +250,16 @@ export default function SupplierCard({ order, basket, now, side = 'all' }: { ord
         <ul className={s.lines}>{shown.map(renderLine)}</ul>
       )}
       <SuggestionsControl order={order} basket={basket} />
+      {addOnFor && order.activeLines.length > 0 && (
+        <div className={s.cardFooter}>
+          <p className={s.help} style={{ margin: 0 }}>Frozen additions don&apos;t go by themselves. Send them when you&apos;re done.</p>
+          <div className={s.footerButtons}>
+            <Button variant="primary" size="sm" onClick={() => basket.sendAddOn(order.id)}>
+              Send {order.activeLines.length} frozen {order.activeLines.length === 1 ? 'line' : 'lines'} to {basket.fixtures.suppliers.find((sup) => sup.id === order.supplierId)?.name ?? 'the supplier'}
+            </Button>
+          </div>
+        </div>
+      )}
     </section>
   );
 

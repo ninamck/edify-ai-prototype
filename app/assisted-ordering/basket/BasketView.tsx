@@ -277,6 +277,8 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
   const covered = coveredDays(basket);
   const cards = visibleOrders.filter((o) => o.lines.length > 0 || basket.cleared.has(o.id));
   const stockWarning = freshnessWarning(basket.stockFresh);
+  const main = ordersWithLines.find((o) => !o.addOnFor && o.cutOffAt && cutOffUrgency(o.cutOffAt, now) !== 'passed');
+  const goesAt = main?.cutOffAt ? formatCutOffLabel(main.cutOffAt, now) : null;
 
   const continueShopping = () => {
     const input = searchRef.current?.querySelector('input');
@@ -297,7 +299,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                   <span>
                     <strong>{stockWarning.title}</strong>
                     {` ${stockWarning.body} ${basket.stockFresh.tills === 'stopped'
-                      ? 'Edify may suggest too little. Count the lines that matter before you send.'
+                      ? 'Edify may suggest too little. Count the lines that matter before the order closes.'
                       : 'Suggestions may run a little low until then.'}`}
                   </span>
                 </p>
@@ -333,16 +335,24 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
               <ManualSuppliers basket={basket} />
             </div>
             <OrderingDemoPanel basket={basket} />
-            <SendPanel orders={ordersWithLines} total={basketTotal} />
+            <SendPanel
+              orders={ordersWithLines}
+              total={basketTotal}
+              note={goesAt ? `Nobody needs to send it. Edify takes the order as it stands at ${goesAt}: lines someone changed keep that figure, every other line takes Edify's latest.` : undefined}
+            />
           </div>
         </div>
       </div>
 
       <div className={s.actionBar}>
         <div className={s.barInner}>
-          {basket.clashes.length > 0 && (
+          {basket.clashes.length > 0 ? (
             <span className={s.barNote} role="status">
-              Choose which figure goes on {basket.clashes.length} {basket.clashes.length === 1 ? 'line' : 'lines'} before checkout
+              Choose which figure goes on {basket.clashes.length} {basket.clashes.length === 1 ? 'line' : 'lines'} before the order closes
+            </span>
+          ) : basket.missingReasons.length > 0 && (
+            <span className={s.barNote} role="status">
+              {basket.missingReasons.length} {basket.missingReasons.length === 1 ? 'line needs' : 'lines need'} a reason before the order closes
             </span>
           )}
           <div className={s.barRight}>
@@ -350,11 +360,10 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
               {basket.savedDraft
                 ? `Saved ${formatTime(new Date(basket.savedDraft.savedAt))}${basket.savedDraft.savedBy === basket.personName ? '' : ` by ${basket.savedDraft.savedBy.split(' ')[0]}`}`
                 : 'Changes save automatically'}
+              {goesAt && ` · Goes to BFL as it stands at ${goesAt}`}
             </span>
-            <Button onClick={continueShopping}>Continue shopping</Button>
-            <Button variant="primary" className={s.barPrimary} onClick={() => basket.setStep('checkout')} disabled={ordersWithLines.length === 0 || basket.clashes.length > 0}>
-              Checkout · {formatMoney(basketTotal)}
-            </Button>
+            <Button onClick={continueShopping}>Add a product</Button>
+            <span className={s.barTotal}>Total <strong>{formatMoney(basketTotal)}</strong></span>
           </div>
         </div>
       </div>

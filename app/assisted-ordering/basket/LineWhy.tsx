@@ -393,7 +393,7 @@ export default function LineWhy({
     notes.push(<>Price up {line.priceUp}% since your last order, from {formatMoney(before, order.currency)} to {formatMoney(line.unitPrice, order.currency)}.</>);
   }
   if (usual && !line.forMinimum && quantity >= usual * 3) {
-    notes.push(<>That&apos;s {trimNumber(quantity / usual)} times your usual order of {orderFigure(Math.round(usual), line)}. Check it before you send.</>);
+    notes.push(<>That&apos;s {trimNumber(quantity / usual)} times your usual order of {orderFigure(Math.round(usual), line)}. Check it before the order closes.</>);
   }
   if (line.lastChangedBy) notes.push(<>Last changed by {line.lastChangedBy}.</>);
 

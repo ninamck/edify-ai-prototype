@@ -279,7 +279,7 @@ export function EditReasonPrompt({
     <div className={inline ? cx(s.reasons, s.reasonsInline) : undefined}>
       <p className={s.reasonsPrompt}>
         {REASON_PROMPTS[kind]}
-        {required && <span className={s.statusStrong}> Needed before you send.</span>}
+        {required && <span className={s.statusStrong}> Needed before the order closes.</span>}
       </p>
       <div className={s.chips} role="group" aria-label={REASON_PROMPTS[kind]}>
         {REASONS[kind].map((reason) => {

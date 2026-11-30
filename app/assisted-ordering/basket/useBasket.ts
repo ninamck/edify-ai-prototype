@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type PlacedOrder,
+  nextPoNumber, useArrivals, useBasketDraft, usePlacedOrders, useQuickCounts, type BasketDraft, type DraftHeldLine, type PlacedOrder,
 } from '@/components/Pret/basketStore';
 import { APPROVAL_MULTIPLE, baseShopOrders, cutOffs } from '@/components/Pret/orderDesk';
 import { readOrderingDemo, stampNow } from '@/components/Pret/orderingDemo';
@@ -12,7 +12,7 @@ import { useRecallBlocks } from '@/components/Pret/recall/recallStore';
 import { freshnessAt, readLiveDemo } from '@/components/Stock/live/liveStock';
 import { DEFAULT_BASKET_SITE, buildFixtures, cutOffFor, lineFromProduct, newOrderFor, type BasketSite, type Fixtures } from './fixtures';
 import { formatShortDate, formatTime, toBase } from './format';
-import { needsReason } from './logic';
+import { needsReason, orderFigure } from './logic';
 import type { BasketLine, BasketOrder, CatalogueProduct } from './types';
 
 export type Step = 'basket' | 'checkout' | 'sent';
@@ -406,42 +406,68 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     const timer = setTimeout(() => {
       const suggestions: Record<string, number> = {};
       for (const order of fixtures.orders) for (const line of order.lines) suggestions[line.id] = line.suggested;
+      const at = stampNow().toISOString();
+      const held = fixtures.orders.flatMap((o) => o.lines).flatMap((l): DraftHeldLine[] => {
+        const q = overrides[l.id];
+        if (q === undefined || l.addedByYou || l.suggested <= 0 || q <= APPROVAL_MULTIPLE * l.suggested || removed.has(l.id)) return [];
+        const before = draft?.held?.find((h) => h.lineId === l.id && h.quantity === q);
+        if (before) return [before];
+        if (APPROVER_ROLES.has(person.role)) return [];
+        return [{
+          lineId: l.id, name: l.name, edify: orderFigure(l.suggested, l), asked: orderFigure(q, l), quantity: q, by: person.name,
+          times: Math.round((q / l.suggested) * 10) / 10, money: (q - l.suggested) * l.unitPrice, since: at,
+        }];
+      });
       setDraft({
-        savedAt: stampNow().toISOString(),
+        savedAt: at,
         savedBy: person.name,
         overrides,
         removed: [...removed],
         stopped: [...stopped],
         reasons,
         suggestions,
+        held,
       });
     }, 500);
     return () => clearTimeout(timer);
   }, [overrides, removed, stopped, reasons]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const toPlaced = useCallback((o: ActiveOrder, placedAt: string, poNumber: string): PlacedOrder => ({
+    id: `${o.id}-${placedAt}`,
+    poNumber,
+    siteId: site.id,
+    siteName: site.name,
+    supplierName: o.supplierName,
+    placedAt,
+    placedBy: person.name,
+    deliveryDate: o.deliveryDate,
+    total: o.total,
+    status: o.needsApproval ? 'Awaiting approval' : 'Sent',
+    lines: o.activeLines.map((l) => ({
+      name: l.name,
+      orderUnit: l.orderUnit,
+      orderUnitPlural: l.orderUnitPlural,
+      quantity: quantities[l.id] ?? 0,
+      edify: l.addedByYou ? null : l.suggested,
+      unitPrice: l.unitPrice,
+      reason: reasonText(reasons[l.id]),
+    })),
+  }), [site.id, site.name, person.name, quantities, reasons]);
+
+  /** Frozen lines added after the order closed go to BFL on their own, when someone sends them. */
+  const sendAddOn = useCallback((orderId: string) => {
+    const order = ordersWithLines.find((o) => o.id === orderId && o.addOnFor);
+    if (!order) return;
+    const po = nextPoNumber(placed, 0);
+    setPlaced((prev) => [toPlaced({ ...order, needsApproval: false }, stampNow().toISOString(), po), ...prev]);
+    setBuiltOrders((prev) => prev.filter((o) => o.id !== orderId));
+    const n = order.activeLines.length;
+    showToast(`${n} frozen ${n === 1 ? 'line' : 'lines'} sent to BFL for ${formatShortDate(order.addOnFor!)} · ${po}`);
+  }, [ordersWithLines, placed, setPlaced, toPlaced, showToast]);
+
   const placeOrders = useCallback(() => {
     const placedAt = stampNow().toISOString();
-    const newOrders: PlacedOrder[] = ordersWithLines.map((o, index) => ({
-      id: `${o.id}-${placedAt}`,
-      poNumber: nextPoNumber(placed, index),
-      siteId: site.id,
-      siteName: site.name,
-      supplierName: o.supplierName,
-      placedAt,
-      placedBy: person.name,
-      deliveryDate: o.deliveryDate,
-      total: o.total,
-      status: o.needsApproval ? 'Awaiting approval' : 'Sent',
-      lines: o.activeLines.map((l) => ({
-        name: l.name,
-        orderUnit: l.orderUnit,
-        orderUnitPlural: l.orderUnitPlural,
-        quantity: quantities[l.id] ?? 0,
-        edify: l.addedByYou ? null : l.suggested,
-        unitPrice: l.unitPrice,
-        reason: reasonText(reasons[l.id]),
-      })),
-    }));
+    const newOrders: PlacedOrder[] = ordersWithLines.map((o, index) => toPlaced(o, placedAt, nextPoNumber(placed, index)));
     setPlaced((prev) => [...newOrders, ...prev]);
     setDraft(null);
     const summary: SentSummary = {
@@ -455,7 +481,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     };
     setSent(summary);
     setStep('sent');
-  }, [ordersWithLines, basketTotal, placed, site.id, site.name, person.name, quantities, reasons, setPlaced, setDraft]);
+  }, [ordersWithLines, basketTotal, placed, toPlaced, setPlaced, setDraft]);
 
   const startAgain = useCallback(() => {
     setStep('basket');
@@ -505,6 +531,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     setDeliveryDate,
     setNote,
     placeOrders,
+    sendAddOn,
     startAgain,
     missingReasons,
     recordCount,

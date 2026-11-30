@@ -104,7 +104,7 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
         ))}
       </Group>
 
-      <Group label="Placing the order" hint="A team member's line over 3 times Edify's figure goes to the manager for approval at checkout.">
+      <Group label="Placing the order" hint="A team member's line over 3 times Edify's figure waits for the manager's approval as soon as it's entered. Nobody presses send.">
         <Pill active={demo.orderAs === 'manager'} onClick={() => set('orderAs', 'manager')}>{manager.name}, {manager.role.toLowerCase()}</Pill>
         <Pill active={demo.orderAs === 'team'} onClick={() => set('orderAs', 'team')}>{TEAM_MEMBER.name}, team member</Pill>
       </Group>

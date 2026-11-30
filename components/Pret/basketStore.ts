@@ -13,6 +13,20 @@ export type BasketDraft = {
   reasons: Record<string, { picked: string[]; other?: string }>;
   /** Edify's suggestion per line when the draft was saved, to say what moved since. */
   suggestions: Record<string, number>;
+  /** Lines a team member put over 3 times Edify's figure. They wait for the manager from the moment they're entered. */
+  held?: DraftHeldLine[];
+};
+
+export type DraftHeldLine = {
+  lineId: string;
+  name: string;
+  edify: string;
+  asked: string;
+  quantity: number;
+  by: string;
+  times: number;
+  money: number;
+  since: string;
 };
 
 export type PlacedLine = {

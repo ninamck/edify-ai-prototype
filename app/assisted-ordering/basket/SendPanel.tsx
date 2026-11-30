@@ -14,9 +14,11 @@ export default function SendPanel({
   blocked,
   onSend,
   onBack,
+  note,
 }: {
   orders: ActiveOrder[];
   total: number;
+  note?: string;
   checkout?: boolean;
   blocked?: boolean;
   onSend?: () => void;
@@ -49,6 +51,7 @@ export default function SendPanel({
           <span className={s.panelTotalLabel}>Total</span>
           <span className={s.panelTotalValue}>{formatMoney(total)}</span>
         </div>
+        {note && <p className={s.panelMeta} style={{ marginTop: 10 }}>{note}</p>}
         {checkout && (
           <>
             <div className={s.panelActions}>
