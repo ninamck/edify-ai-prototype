@@ -147,7 +147,7 @@ function NextCard({ shop, now }: { shop: ShopOrders; now: Date }) {
           </ul>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
             <p style={{ ...ui.muted, color: 'var(--color-text-primary)', fontSize: 13 }}>
-              Not approved by {closes}, {plural(next.held.length, 'it goes', 'they go')} at Edify&apos;s figure.
+              {`Not approved by ${closes}, ${plural(next.held.length, 'it goes', 'they go')} at Edify's figure.`}
             </p>
             <span style={ui.muted}>
               {now >= approvalReminderAt(next) ? 'Edify reminded' : 'Edify reminds'} {approver} at {formatTime(approvalReminderAt(next))}
