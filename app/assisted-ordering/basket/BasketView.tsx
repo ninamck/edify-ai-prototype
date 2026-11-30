@@ -323,7 +323,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                         {`${formatShortDate(main.deliveryDate!)}'s order is open. Edify works it out again tomorrow morning with the latest sales and counts, and it closes ${goesAt}. Any line nobody changes takes Edify's latest figure then.`}
                       </p>
                       <p className={s.restBody}>
-                        {`Nothing to do tonight, unless you already know about something for ${formatShortDate(main.deliveryDate!)}, like a catering order.`}
+                        {`Nothing to do tonight, unless you already know about something for ${formatShortDate(main.deliveryDate!)}, like a catering order. Frozen lines can still go on ${formatShortDate(closedToday.deliveryDate)}'s delivery.`}
                       </p>
                       <div>
                         <Button onClick={() => setLookNow(true)}>Look at it now</Button>
