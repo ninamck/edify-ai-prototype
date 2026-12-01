@@ -27,6 +27,7 @@ import {
 } from './demoStore';
 import { resetPretWalkthrough, useWalkthroughMode } from '@/components/Pret/pretStore';
 import { CASH_AUDIENCE_LABEL, useCashAudience, type CashAudience } from '@/components/Pret/cashOperators';
+import { CASH_CLOCKS, useCashClock } from '@/components/Pret/cashClock';
 
 const USER_ORDER: ActingUserId[] = ['u-manager', 'u-sam', 'u-jordan', 'u-reese'];
 
@@ -250,6 +251,7 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         <>
           <PretWalkthroughSection />
           <CashAudienceSection />
+          <CashClockSection />
           <div>
             <div style={sectionLabelStyle}>Guest feedback</div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -535,6 +537,26 @@ function CashAudienceSection() {
       <div style={hintStyle}>
         Pub adds the Anglian Country Inns features, such as cash in and out, bank runs and the statement of trade. Dunkin is
         Kyle&apos;s set-up: one end of day screen and bank deposits with a slip photo. Reset keeps this setting.
+      </div>
+    </div>
+  );
+}
+
+function CashClockSection() {
+  const [clock, setClock] = useCashClock();
+  return (
+    <div>
+      <div style={sectionLabelStyle}>Cash clock</div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {CASH_CLOCKS.map(c => (
+          <button key={c.id} type="button" aria-pressed={clock === c.id} onClick={() => setClock(c.id)} style={pillOptionStyle(clock === c.id)}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <div style={hintStyle}>
+        Where the cash day starts: Opening and After close follow the shop&apos;s hours. Time keeps running from there. On any cash
+        screen, press D to change it.
       </div>
     </div>
   );

@@ -340,7 +340,7 @@ export default function EstateMorningBriefing() {
       width={1040}
       screen
       email={{ to: SUPPORT_CENTRE.name, subject: `${NUMBER[missing.length] ?? missing.length} deliveries missing, and Heathrow's lunch is at risk`, time: PREPARED }}
-      other={{ href: '/briefing', label: "See a shop's day plan" }}
+      other={{ href: '/briefing', label: "A shop's day plan" }}
       emailBody={sheet}
     >
       <SupportCentreHome now={now} rows={rows} openSent={openSent} starting={starting} />

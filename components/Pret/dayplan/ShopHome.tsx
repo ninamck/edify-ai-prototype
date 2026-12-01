@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Check, Clock, Pause } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronUp, Clock } from 'lucide-react';
 import EdifyMark from '@/components/EdifyMark/EdifyMark';
 import { arrivedBy, deliveriesAt, gbp, statusAt, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';
 import { useNarrow } from '@/components/Pret/briefing/BriefingKit';
-import { firstName, shopName, teamAt } from '@/components/Pret/tasks/teams';
+import { firstName, MANAGER_ROLES, shopName, teamAt, type TeamMember } from '@/components/Pret/tasks/teams';
 import AskEdify, { Chips, Dock, LAVENDER, NAVY, PALE, primaryBtn, recheckFor, srOnly, type AskContext, type AskStart, type OrderMove, type Short } from './AskEdify';
 import { CUTOFF, DAY, FORECAST_CHECK, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, RECALL, toMin, type ChangeGroup, type Plan, type PlanItem, type Reading, type Rush } from './planner';
 import { TomorrowCard, TomorrowCheck } from './Tomorrow';
@@ -36,7 +36,7 @@ function span(mins: number): string {
 
 type Toast = { title: string; detail?: string; undo?: () => void };
 
-export default function ShopHome({ plan, siteId, now, today, name, role, tomorrow, onUndo, onTick, onCheckForecast, onUncheckForecast, onLogFridge, onRemoveEvent }: {
+export default function ShopHome({ plan, siteId, now, today, name, role, tomorrow, onUndo, onTick, onAssign, onCheckForecast, onUncheckForecast, onLogFridge, onRemoveEvent }: {
   plan: Plan;
   siteId: string;
   now: number;
@@ -46,6 +46,8 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
   tomorrow: Tomorrow | null;
   onUndo: (changeId: string) => void;
   onTick: (id: string) => void;
+  /** Gives a task to someone, or back to the shop with null. Managers only. */
+  onAssign?: (id: string, who: string | null) => void;
   onCheckForecast: () => void;
   onUncheckForecast: () => void;
   /** Saves the readings as an event on the day and returns its id. */
@@ -76,7 +78,8 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
   const shiftEnd = plan.shift?.[1] ?? plan.close;
   const lead = plan.shift ? teamAt(siteId).find(m => m.shift && toMin(m.shift) <= shiftEnd && toMin(m.shift.slice(6)) > shiftEnd && firstName(m.name) !== me) : undefined;
   const leadName = lead ? firstName(lead.name) : null;
-  const recall = g.now.find(i => i.kind === 'recall');
+  const recalls = g.now.filter(i => i.kind === 'recall').sort((a, b) => (a.due ?? a.at) - (b.due ?? b.at));
+  const recall = recalls[0];
   const handover = !recall && !!leadName && now >= shiftEnd - 45 && now < shiftEnd;
   const salesGroup = [...plan.log].reverse().find(l => (l.id.startsWith('ev-ahead') || l.id.startsWith('ev-behind')) && l.changes.length);
 
@@ -128,7 +131,10 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
   const changes = plan.log.reduce((n, l) => n + l.changes.filter(c => !c.undone).length, 0);
   const words = headlineFor({ plan, now, siteId, me, g, lateN: late.length, salesGroup, handover, leadName, shiftEnd, left: shiftItems.length + (hero ? 1 : 0) + lateCards.length });
   const hidden = panelOpen && !wide ? { 'aria-hidden': true as const } : {};
-  const rowProps = { me, onTick, onAction };
+  const assign: Assign | undefined = onAssign && MANAGER_ROLES.includes(role as TeamMember['role'])
+    ? { people: teamAt(siteId).map(m => firstName(m.name)).filter(n => n !== me), onAssign }
+    : undefined;
+  const rowProps = { me, onTick, onAction, assign };
 
   const cards = (
     <>
@@ -143,17 +149,25 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
 
   let work: ReactNode;
   if (recall) {
-    const waiting = shiftItems.filter(i => i !== recall).slice(0, 4);
-    const group = plan.log.find(l => l.id.startsWith('ev-recall'));
-    const elsewhere = group?.changes.filter(c => !c.undone && !c.id.endsWith(':hand')) ?? [];
+    const lateWaiting = late.filter(i => i.kind !== 'recall');
+    const waiting = [hero, ...shiftItems].filter((i): i is PlanItem => !!i && i.kind !== 'recall' && i.state !== 'late').sort((a, b) => a.at - b.at);
+    const elsewhere = plan.log.filter(l => l.id.startsWith('ev-recall')).flatMap(l => l.changes.filter(c => !c.undone && !c.id.endsWith(':hand')));
     work = (
       <>
-        <RecallCard item={recall} wide={wide} />
+        {recalls.map(r => <RecallCard key={r.id} item={r} wide={wide} />)}
+        {lateWaiting.map(i => <LateCard key={i.id} item={i} now={now} onTick={onTick} />)}
         {waiting.length > 0 && (
-          <Card style={{ padding: '14px 16px 4px' }}>
-            <h2 style={{ ...h2, display: 'flex', alignItems: 'center', gap: 8 }}><Pause size={15} aria-hidden /> Your plan waits until this is done</h2>
-            <ol style={listReset}>{waiting.map((i, k) => <Row key={i.id} item={i} first={k === 0} recallMode {...rowProps} />)}</ol>
-          </Card>
+          <ThenCard
+            title={recalls.length > 1 ? 'After the recalls' : 'After the recall'}
+            items={waiting}
+            after={g.after}
+            shiftEnd={plan.shift ? shiftEnd : null}
+            plan={plan}
+            now={now}
+            wide={wide}
+            onUndo={onUndo}
+            {...rowProps}
+          />
         )}
         {elsewhere.length > 0 && <p style={{ margin: '2px 4px 0', fontSize: 14, lineHeight: 1.5 }}>{`Edify has also changed this: ${listOf(elsewhere.map(c => lower(c.text)))}.`}</p>}
       </>
@@ -194,7 +208,7 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
         {salesGroup && <ChangedCard group={salesGroup} onUndo={onUndo} />}
         {heroCard}
         {lateCards.map(i => <LateCard key={i.id} item={i} now={now} onTick={onTick} />)}
-        {shiftItems.length > 0 && <ThenCard items={shiftItems} after={g.after.length} shiftEnd={plan.shift ? shiftEnd : null} plan={plan} now={now} wide={wide} onUndo={onUndo} {...rowProps} />}
+        {shiftItems.length > 0 && <ThenCard items={shiftItems} after={g.after} shiftEnd={plan.shift ? shiftEnd : null} plan={plan} now={now} wide={wide} onUndo={onUndo} {...rowProps} />}
       </>
     );
   }
@@ -248,10 +262,11 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
     </>
   );
 
-  const showCards = !recall && !handover;
+  // A phone drops the side cards during a recall or handover to keep the screen on the job; a desktop has room for both.
+  const showCards = wide || (!recall && !handover);
   const column: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
   const check = plan.items.find(i => i.id === FORECAST_CHECK);
-  const tomorrowCard = tomorrow && !recall && (
+  const tomorrowCard = tomorrow && (wide || !recall) && (
     <TomorrowCard tomorrow={tomorrow} plan={plan} siteId={siteId} today={today} now={now} check={check} onOpen={() => onAction('forecast')} />
   );
   const checkPanel = checking && tomorrow && (
@@ -401,13 +416,14 @@ function headlineFor({ plan, now, siteId, me, g, lateN, salesGroup, handover, le
 function toldAtHandover(plan: Plan, shorts: Short[], late: PlanItem[]): string {
   const bits: string[] = [];
   for (const s of shorts) bits.push(`${s.from} came in ${s.items} items short`);
-  if (plan.log.some(l => l.id.startsWith('ev-recall'))) bits.push(`${RECALL.product} are recalled`);
+  const recalled = [...new Set(plan.items.filter(i => i.kind === 'recall').map(i => i.recall?.product ?? RECALL.product))];
+  if (recalled.length) bits.push(`${listOf(recalled)} ${recalled.length === 1 ? 'is' : 'are'} recalled`);
   for (const i of late) bits.push(`${lower(i.title)} is late`);
   return bits.length ? `${listOf(bits)}.` : '';
 }
 
 /** What a row's pill says: who it's from or for, or what Edify changed. */
-function pillFor(item: PlanItem, me: string, recallMode?: boolean): { text: string; changed: boolean } | null {
+function pillFor(item: PlanItem, me: string): { text: string; changed: boolean } | null {
   const mark = item.marks[item.marks.length - 1];
   if (mark) {
     const id = mark.changeId;
@@ -415,10 +431,11 @@ function pillFor(item: PlanItem, me: string, recallMode?: boolean): { text: stri
     if (id.endsWith(':order')) return { text: 'Changed', changed: true };
     if (id.endsWith(':add') || id.endsWith(':recheck')) return { text: 'Added', changed: true };
     if (id.endsWith(':run')) return { text: 'Changed', changed: true };
-    return { text: recallMode ? `Now ${hm(item.at)} · Moved` : 'Moved', changed: true };
+    return { text: 'Moved', changed: true };
   }
   const others = item.who.filter(w => w !== me);
   if (others.length) return { text: others.join(' and '), changed: false };
+  if (item.needsManager) return { text: 'Needs a manager', changed: false };
   if (item.from && /^[A-Z][a-z]+$/.test(item.from) && !['Scheduled', 'Rule', 'Edify', 'Ordering'].includes(item.from)) return { text: `From ${item.from}`, changed: false };
   return null;
 }
@@ -451,9 +468,41 @@ function Pill({ text, changed }: { text: string; changed: boolean }) {
 }
 
 type OnAction = (a: NonNullable<PlanItem['action']>) => void;
+/** Lets a manager give a task to someone. Tasks nobody's given stay with the shop. */
+export type Assign = { people: string[]; onAssign: (id: string, who: string | null) => void };
 
-function Row({ item, first, me, onTick, onAction, recallMode, inset }: { item: PlanItem; first: boolean; me: string; onTick: (id: string) => void; onAction?: OnAction; recallMode?: boolean; inset?: boolean }) {
-  const pill = pillFor(item, me, recallMode);
+function AssignSelect({ item, assign }: { item: PlanItem; assign: Assign }) {
+  const given = !!item.assignedTo;
+  return (
+    <select
+      aria-label={`Who does ${item.title}`}
+      value={item.assignedTo ?? ''}
+      onChange={e => assign.onAssign(item.id, e.target.value || null)}
+      style={{
+        flex: 'none',
+        maxWidth: 130,
+        padding: '3px 8px',
+        borderRadius: 100,
+        border: given ? `1.5px solid ${NAVY}` : '1.5px solid #B9C3E6',
+        background: given ? NAVY : '#fff',
+        color: given ? '#fff' : NAVY,
+        fontSize: 12.5,
+        fontWeight: 600,
+        fontFamily: 'var(--font-primary)',
+        cursor: 'pointer',
+      }}
+    >
+      <option value="">{given ? 'Back to the shop' : 'Assign'}</option>
+      {assign.people.map(p => <option key={p} value={p}>{p}</option>)}
+    </select>
+  );
+}
+
+const assignable = (item: PlanItem) => item.state !== 'done' && (item.kind === 'task' || item.kind === 'added');
+
+function Row({ item, first, me, onTick, onAction, inset, assign }: { item: PlanItem; first: boolean; me: string; onTick: (id: string) => void; onAction?: OnAction; inset?: boolean; assign?: Assign }) {
+  const canAssign = !!assign && assignable(item);
+  const pill = canAssign && item.assignedTo ? null : pillFor(item, me);
   const body = (
     <>
       <span style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: item.state === 'late' ? bad : NAVY }}>{hm(item.at)}</span>
@@ -465,22 +514,39 @@ function Row({ item, first, me, onTick, onAction, recallMode, inset }: { item: P
       </span>
     </>
   );
-  const style: CSSProperties = { display: 'grid', gridTemplateColumns: '46px minmax(0, 1fr)', gap: 8, alignItems: 'baseline', padding: inset ? '9px 12px' : '10px 0', color: NAVY, textDecoration: 'none' };
+  const style: CSSProperties = { display: 'grid', gridTemplateColumns: '46px minmax(0, 1fr)', gap: 8, alignItems: 'baseline', padding: inset ? '9px 12px' : '10px 0', color: NAVY, textDecoration: 'none', flex: 1, minWidth: 0 };
   return (
-    <li style={{ borderTop: first || inset ? 'none' : line, background: inset ? '#fff' : undefined, borderRadius: inset ? 10 : undefined, marginTop: inset && !first ? 6 : 0 }}>
+    <li style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: first || inset ? 'none' : line, background: inset ? '#fff' : undefined, borderRadius: inset ? 10 : undefined, marginTop: inset && !first ? 6 : 0, paddingRight: inset && canAssign ? 10 : 0 }}>
       {item.action && onAction
         ? <button type="button" onClick={() => onAction(item.action!)} style={{ ...style, width: '100%', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-primary)' }}>{body}</button>
         : item.href && !item.tickable ? <Link href={item.href} style={style}>{body}</Link> : <div style={style}>{body}</div>}
+      {canAssign && <AssignSelect item={item} assign={assign!} />}
     </li>
   );
 }
 
-function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo, onAction }: {
-  items: PlanItem[]; after: number; shiftEnd: number | null; plan: Plan; now: number; wide: boolean; me: string;
-  onTick: (id: string) => void; onUndo: (id: string) => void; onAction: OnAction;
+const jobs = (n: number) => `${n} ${n === 1 ? 'job' : 'jobs'}`;
+
+/** "14 jobs stay with the shop, 3 need a manager. You've given 1 to Grace." */
+function handoverLine(after: PlanItem[]): string {
+  const shop = after.filter(i => !i.assignedTo);
+  const managed = shop.filter(i => i.needsManager).length;
+  const given = [...new Set(after.map(i => i.assignedTo).filter((w): w is string => !!w))]
+    .map(w => `${after.filter(i => i.assignedTo === w).length} to ${w}`);
+  const parts = [
+    shop.length ? `${jobs(shop.length)} ${shop.length === 1 ? 'stays' : 'stay'} with the shop${managed ? `, ${managed} ${managed === 1 ? 'needs' : 'need'} a manager` : ''}.` : '',
+    given.length ? `You've given ${listOf(given)}.` : '',
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+
+function ThenCard({ title = 'Then', items, after, shiftEnd, plan, now, wide, me, onTick, onUndo, onAction, assign }: {
+  title?: string; items: PlanItem[]; after: PlanItem[]; shiftEnd: number | null; plan: Plan; now: number; wide: boolean; me: string;
+  onTick: (id: string) => void; onUndo: (id: string) => void; onAction: OnAction; assign?: Assign;
 }) {
-  const rowProps = { me, onTick, onAction };
+  const rowProps = { me, onTick, onAction, assign };
   const [all, setAll] = useState(false);
+  const [showAfter, setShowAfter] = useState(false);
   const rush: Rush | undefined = plan.rushes.find(r => r.to > now && (shiftEnd === null || r.from < shiftEnd));
   const before = rush ? items.filter(i => i.at < rush.from) : items;
   const inside = rush ? items.filter(i => i.at >= rush.from && i.at < rush.to) : [];
@@ -490,13 +556,14 @@ function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo,
   const hidden = before.length - shownBefore.length + (all ? 0 : later.length);
   const moves = rush ? plan.log.find(l => l.id === 'plan')?.changes.filter(c => c.text.endsWith(`before the ${rush.label.toLowerCase()}`)) ?? [] : [];
   const standing = moves.filter(c => !c.undone);
-  const meta = shiftEnd !== null && after ? `${after} more after ${hm(shiftEnd)}` : `${items.length} more today`;
+  const afterShift = shiftEnd !== null && after.length > 0;
+  const endsAt = shiftEnd !== null ? hm(shiftEnd) : '';
 
   return (
     <Card style={{ padding: '14px 16px 8px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 style={h2}>Then</h2>
-        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{meta}</span>
+        <h2 style={h2}>{title}</h2>
+        {!afterShift && <span style={{ fontSize: 13.5, fontWeight: 700 }}>{`${items.length} more today`}</span>}
       </div>
       <ol style={listReset}>
         {shownBefore.map((i, k) => <Row key={i.id} item={i} first={k === 0} {...rowProps} />)}
@@ -519,13 +586,37 @@ function ThenCard({ items, after, shiftEnd, plan, now, wide, me, onTick, onUndo,
       {(hidden > 0 || all) && (
         <button type="button" aria-expanded={all} onClick={() => setAll(a => !a)} style={textBtn}>{all ? 'Show fewer' : `Show ${hidden} more`}</button>
       )}
+      {afterShift && (
+        <div style={{ borderTop: line, marginTop: 4 }}>
+          <button
+            type="button"
+            aria-expanded={showAfter}
+            onClick={() => setShowAfter(s => !s)}
+            style={{ ...textBtn, width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', fontWeight: 500, lineHeight: 1.4 }}
+          >
+            <span>
+              <strong style={{ fontWeight: 700 }}>{`After you leave at ${endsAt}: `}</strong>
+              {handoverLine(after)}
+            </span>
+            {showAfter ? <ChevronUp size={16} aria-hidden style={{ flex: 'none' }} /> : <ChevronDown size={16} aria-hidden style={{ flex: 'none' }} />}
+          </button>
+          {showAfter && (
+            <>
+              <p style={{ margin: '0 0 2px', fontSize: 13, lineHeight: 1.45 }}>
+                {assign ? 'Whoever is on can do these. Give one to someone if you want it to be theirs.' : 'Whoever is on can do these.'}
+              </p>
+              <ol style={{ ...listReset, marginBottom: 6 }}>{after.map((i, k) => <Row key={i.id} item={i} first={k === 0} {...rowProps} />)}</ol>
+            </>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
 
-function HandingCard({ items, lead, me, onTick, onAction }: { items: PlanItem[]; lead: string; me: string; onTick: (id: string) => void; onAction: OnAction }) {
+function HandingCard({ items, lead, me, onTick, onAction, assign }: { items: PlanItem[]; lead: string; me: string; onTick: (id: string) => void; onAction: OnAction; assign?: Assign }) {
   const [all, setAll] = useState(false);
-  const rowProps = { me, onTick, onAction };
+  const rowProps = { me, onTick, onAction, assign };
   const shown = all ? items : items.slice(0, 4);
   return (
     <Card style={{ padding: '14px 16px 8px' }}>
@@ -692,18 +783,19 @@ function HeroCard({ item, now, isNow, me, wide, onTick, onUndo, onAction }: { it
 
 function RecallCard({ item, wide }: { item: PlanItem; wide: boolean }) {
   const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 44, padding: '0 24px', marginTop: 14, background: '#fff', color: NAVY, fontSize: 15, textDecoration: 'none' };
+  const brief = item.recall ?? { product: RECALL.product, batch: RECALL.batch, steps: RECALL.steps };
   return (
-    <section aria-label={`Recall: ${RECALL.product}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
+    <section aria-label={`Recall: ${brief.product}, batch ${brief.batch}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 600 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#FF5C7A', color: NAVY, borderRadius: 100, padding: '3px 10px', fontWeight: 700 }}>
           <AlertTriangle size={13} aria-hidden /> Recall
         </span>
         <span style={{ color: '#D3DBF7' }}>{`From Leah · ${hm(item.sentAt ?? item.at)}`}</span>
       </div>
-      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Stop using ${RECALL.product}, batch ${RECALL.batch}`}</h2>
-      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${(item.detail ?? RECALL.why).split('. ')[0]}. ${count(RECALL.steps.length, 'step')}, about 10 minutes.`}</p>
+      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Stop using ${brief.product}, batch ${brief.batch}`}</h2>
+      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${(item.detail ?? RECALL.why).split('. ')[0]}. ${count(brief.steps.length, 'step')}, about 10 minutes.`}</p>
       <ol style={{ margin: '10px 0 0', padding: 0, listStyle: 'none' }}>
-        {RECALL.steps.map((s, k) => (
+        {brief.steps.map((s, k) => (
           <li key={s} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 14 }}>
             <span aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1.5px solid #fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{k + 1}</span>
             {s}

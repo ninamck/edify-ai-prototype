@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { BriefingFrame, Masthead, Part, SignOff } from '@/components/Pret/briefing/BriefingKit';
+import { BriefingFrame, DemoGroup, Masthead, Part, Segmented, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
 import { usePretState } from '@/components/Pret/pretStore';
@@ -11,7 +11,7 @@ import { usePendingSync } from '@/components/Pret/tasks/TaskSteps';
 import { cancelTask, useSentTasks } from '@/components/Pret/tasks/taskStore';
 import { firstName, memberNamed, shopName, shopOf, teamAt } from '@/components/Pret/tasks/teams';
 import { useShopTodo } from '@/components/Pret/tasks/todo';
-import { clearRecalls, raiseDemoRecall, recallFor, useRecalls, type Recall } from '@/components/Pret/recall/recallStore';
+import { briefOf, clearRecalls, raiseDemoRecall, recallsFor, useRecalls, type Recall } from '@/components/Pret/recall/recallStore';
 import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
 import { useTomorrowValues } from './Tomorrow';
@@ -38,24 +38,27 @@ function seed(siteId: string): DemoState {
   return { clock: Math.min(start + 220, toMin(shopOf(siteId)?.close ?? '18:00') - 60), events: [], undone: [], ticked: {}, day: dayKey(new Date()) };
 }
 
-/** A live recall from the Support Centre shows as the plan's recall event, at the demo clock if it was sent "later" than that. */
-function withRecall(demo: DemoState, recall: Recall | undefined, siteId: string): DemoState {
-  if (!recall) return demo;
-  const shop = recall.shops.find(s => s.siteId === siteId);
+/** Each live recall from the Support Centre shows as one of the plan's recall events, at the demo clock if it was sent "later" than that. */
+function withRecalls(demo: DemoState, recalls: Recall[], siteId: string): DemoState {
+  if (!recalls.length) return demo;
   const minutes = (iso: string) => new Date(iso).getHours() * 60 + new Date(iso).getMinutes();
-  const sentAt = minutes(recall.raisedAt);
-  const ev: DemoEvent = {
-    id: `ev-recall-${recall.id}`,
-    kind: 'recall',
-    at: Math.min(sentAt, demo.clock),
-    sentAt,
-    dueAt: minutes(recall.dueAt),
-    title: `Recall: ${recall.product}, batch ${recall.batch}`,
-    detail: recall.why,
-    href: `/stock/recall/${recall.id}`,
-    doneText: shop?.doneAt ? `${hm(new Date(shop.doneAt).getHours() * 60 + new Date(shop.doneAt).getMinutes())}, ${shop.found ? `${shop.found} ${shop.found === 1 ? shop.unit.replace(/s$/, '') : shop.unit} set aside` : 'none found'}` : undefined,
-  };
-  return { ...demo, events: [...demo.events.filter(e => e.kind !== 'recall'), ev] };
+  const events = recalls.map((recall): DemoEvent => {
+    const shop = recall.shops.find(s => s.siteId === siteId);
+    const sentAt = minutes(recall.raisedAt);
+    return {
+      id: `ev-recall-${recall.id}`,
+      kind: 'recall',
+      at: Math.min(sentAt, demo.clock),
+      sentAt,
+      dueAt: minutes(recall.dueAt),
+      title: `Recall: ${recall.product}, batch ${recall.batch}`,
+      detail: recall.why,
+      href: `/stock/recall/${recall.id}`,
+      recall: briefOf(recall),
+      doneText: shop?.doneAt ? `${hm(minutes(shop.doneAt))}, ${shop.found ? `${shop.found} ${shop.found === 1 ? shop.unit.replace(/s$/, '') : shop.unit} set aside` : 'none found'}` : undefined,
+    };
+  });
+  return { ...demo, events: [...demo.events.filter(e => e.kind !== 'recall'), ...events] };
 }
 
 // ── The page ────────────────────────────────────────────────────────
@@ -70,8 +73,8 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const [saved, setDemo] = usePretState<DemoState>(`day-plan-${siteId}`, seed(siteId));
   const [sent] = useSentTasks();
   const [recalls] = useRecalls();
-  const storeRecall = recallFor(recalls, siteId);
-  const demo = useMemo(() => withRecall(saved, storeRecall, siteId), [saved, storeRecall, siteId]);
+  const storeRecalls = useMemo(() => recallsFor(recalls, siteId), [recalls, siteId]);
+  const demo = useMemo(() => withRecalls(saved, storeRecalls, siteId), [saved, storeRecalls, siteId]);
 
   const approval = useApprovalAsk(siteId, person.name);
   const tomorrow = useMemo(() => tomorrowAt(siteId), [siteId]);
@@ -99,7 +102,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
     if (kind === 'recall') {
       demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
       setDemo(d => ({ ...d, events: d.events.filter(e => e.kind !== 'recall') }));
-      if (storeRecall) clearRecalls();
+      if (storeRecalls.length) clearRecalls();
       else raiseDemoRecall(new Date(), siteId);
       return;
     }
@@ -143,8 +146,10 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       width={1040}
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
-      other={{ href: '/support-centre/briefing', label: "See the Support Centre's briefing" }}
-      controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} onReset={reset} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />}
+      other={{ href: '/support-centre/briefing', label: "Support Centre's briefing" }}
+      controlsTop={<VersionSwitch firstVersion={!!demo.firstVersion} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />}
+      controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} />}
+      reset={{ label: 'Reset', onClick: reset }}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}
       screen
     >
@@ -156,6 +161,12 @@ export default function DayPlan({ siteId }: { siteId: string }) {
         name={person.name}
         onUndo={toggleUndo}
         onTick={tick}
+        onAssign={(id, who) => setDemo(d => {
+          const assigned = { ...d.assigned };
+          if (who) assigned[id] = who;
+          else delete assigned[id];
+          return { ...d, assigned };
+        })}
         tomorrow={tomorrow}
         role={person.role}
         onCheckForecast={() => tick(FORECAST_CHECK)}
@@ -169,8 +180,8 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
 // ── Demo controls ───────────────────────────────────────────────────
 
-function DemoBar({ demo, siteId, onClock, onEvent, onReset, onVersion }: {
-  demo: DemoState; siteId: string; onClock: (m: number) => void; onEvent: (k: DemoEvent['kind']) => void; onReset: () => void; onVersion: (firstVersion: boolean) => void;
+function DemoBar({ demo, siteId, onClock, onEvent }: {
+  demo: DemoState; siteId: string; onClock: (m: number) => void; onEvent: (k: DemoEvent['kind']) => void;
 }) {
   const shop = shopOf(siteId);
   const open = toMin(shop?.open ?? '06:00');
@@ -180,7 +191,7 @@ function DemoBar({ demo, siteId, onClock, onEvent, onReset, onVersion }: {
   const times = [...new Set([start, ...TIMES.map(toMin).filter(m => m >= open && m < close)])].sort((a, b) => a - b);
   const live = (k: DemoEvent['kind']) => demo.events.some(e => e.kind === k && e.at <= demo.clock);
   const pill = (active: boolean): CSSProperties => ({
-    padding: '6px 9px',
+    padding: '5px 8px',
     borderRadius: 100,
     border: active ? '1px solid var(--color-accent-active)' : hairline,
     background: active ? 'var(--color-accent-active)' : '#fff',
@@ -191,31 +202,30 @@ function DemoBar({ demo, siteId, onClock, onEvent, onReset, onVersion }: {
     fontVariantNumeric: 'tabular-nums',
     cursor: 'pointer',
   });
-  const label: CSSProperties = { fontSize: 12, fontWeight: 600, color: muted, minWidth: 112 };
-
   return (
-    <section aria-label="Demo controls" style={{ border: '1.5px dashed var(--color-border-subtle)', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-primary)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={label}>Demo clock</span>
+    <>
+      <DemoGroup label="Clock">
         {times.map(m => (
           <button key={m} type="button" aria-pressed={demo.clock === m} onClick={() => onClock(m)} style={pill(demo.clock === m)}>{hm(m)}</button>
         ))}
         <button type="button" aria-label="Move the clock on 15 minutes" onClick={() => onClock(Math.min(demo.clock + 15, close - 1))} style={pill(false)}>+15</button>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={label}>Something happens</span>
+      </DemoGroup>
+      <DemoGroup label="Something happens">
         <button type="button" aria-pressed={live('ahead')} onClick={() => onEvent('ahead')} style={pill(live('ahead'))}>Sales {PACE.ahead}% ahead</button>
         <button type="button" aria-pressed={live('behind')} onClick={() => onEvent('behind')} style={pill(live('behind'))}>Sales {-PACE.behind}% behind</button>
         <button type="button" aria-pressed={live('recall')} onClick={() => onEvent('recall')} style={pill(live('recall'))}>Leah sends a recall</button>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={label}>Version</span>
-        <button type="button" aria-pressed={!demo.firstVersion} onClick={() => onVersion(false)} style={pill(!demo.firstVersion)}>Edify re-plans</button>
-        <button type="button" aria-pressed={!!demo.firstVersion} onClick={() => onVersion(true)} style={pill(!!demo.firstVersion)}>First version: fixed plan</button>
-        <button type="button" onClick={onReset} style={{ marginLeft: 'auto', border: 'none', background: 'none', padding: '6px 4px', fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>Reset the day</button>
-      </div>
-    </section>
+      </DemoGroup>
+    </>
   );
+}
+
+const VERSIONS = [
+  { id: 'replans', label: 'Edify re-plans' },
+  { id: 'fixed', label: 'First version: fixed plan' },
+] as const;
+
+function VersionSwitch({ firstVersion, onVersion }: { firstVersion: boolean; onVersion: (firstVersion: boolean) => void }) {
+  return <Segmented label="Version" options={[...VERSIONS]} value={firstVersion ? 'fixed' : 'replans'} onChange={v => onVersion(v === 'fixed')} />;
 }
 
 // ── Reading the plan ────────────────────────────────────────────────
@@ -223,7 +233,8 @@ function DemoBar({ demo, siteId, onClock, onEvent, onReset, onVersion }: {
 function words(plan: Plan, now: number, siteId: string, myName: string) {
   const g = groupsOf(plan, now);
   const open = [...g.now, ...g.next, ...g.later];
-  const recall = open.find(i => i.kind === 'recall');
+  const recalls = open.filter(i => i.kind === 'recall').sort((a, b) => (a.due ?? a.at) - (b.due ?? b.at));
+  const recall = recalls[0];
   const lateDrops = open.filter(i => i.kind === 'delivery' && i.state === 'late');
   const lateTasks = open.filter(i => i.kind !== 'delivery' && i.kind !== 'recall' && i.state === 'late');
   const rushNow = plan.rushes.find(r => now >= r.from && now < r.to);
@@ -235,6 +246,7 @@ function words(plan: Plan, now: number, siteId: string, myName: string) {
   let headline: string;
   if (now < plan.open - 60) headline = `${shopName(siteId)} opens at ${hm(plan.open)}.`;
   else if (shiftOver) headline = lead ? `Your shift is over. ${firstName(lead.name)} has the shop.` : 'Your shift is over.';
+  else if (recalls.length > 1) headline = `${count(recalls.length, 'recall')} have come in. Do them first.`;
   else if (recall) headline = 'A recall has come in. Do it first.';
   else if (lateTasks.length > 1) headline = `${count(lateTasks.length, 'thing')} from earlier are late.`;
   else if (rushNow) headline = `You're in the ${lower(rushNow.label)} until ${hm(rushNow.to)}.`;
@@ -242,7 +254,8 @@ function words(plan: Plan, now: number, siteId: string, myName: string) {
   else headline = open.length ? `${count(open.length, 'thing')} left on your shift.` : 'Nothing left on your shift.';
 
   const lede: string[] = [];
-  if (recall && !shiftOver) lede.push(`Leah sent it at ${hm(recall.at)} and needs it done by ${hm(recall.due ?? recall.at + 30)}.`);
+  if (recalls.length > 1 && !shiftOver) lede.push(`Leah needs the first done by ${hm(recall.due ?? recall.at + 30)}.`);
+  else if (recall && !shiftOver) lede.push(`Leah sent it at ${hm(recall.at)} and needs it done by ${hm(recall.due ?? recall.at + 30)}.`);
   if (lateDrops.length) lede.push(`${listOf(lateDrops.map(d => d.title.replace(/ hasn't arrived$/, '')))} ${lateDrops.length === 1 ? "hasn't" : "haven't"} arrived, and Edify has chased ${lateDrops.length === 1 ? 'them' : 'both'}.`);
   if (lateTasks.length === 1) lede.push(`${lateTasks[0].title} is late.`);
   if (lateTasks.length > 1 && !recall) lede.push(`Start with ${lower(lateTasks[0].title)}.`);

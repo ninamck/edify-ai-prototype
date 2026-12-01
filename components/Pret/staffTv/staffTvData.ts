@@ -1,7 +1,7 @@
 import { buildHourlySalesByRecipe } from '@/components/Production/salesActuals';
 import { DEMO_TODAY } from '@/components/Production/fixtures';
 import { rushesAt, hm, toMin } from '@/components/Pret/dayplan/planner';
-import { shopOf, teamAt } from '@/components/Pret/tasks/teams';
+import { ROTA_COLLEAGUES, shopOf, teamAt, weekIndex } from '@/components/Pret/tasks/teams';
 import { SUPPORT_CENTRE } from '@/components/Pret/people';
 
 /**
@@ -29,18 +29,11 @@ export type Station = 'Kitchen' | 'Barista' | 'Front' | 'Lead';
 
 type Person = { name: string; role: string; station: Station };
 
-/**
- * Demo rota for Victoria Hub, Friday to Thursday like Pret's weeks. Tom, Grace
- * and Femi come from the shared team list, so today's shifts match the day
- * plan. null means a day off.
- */
-const DEMO_COLLEAGUES: (Person & { week: (string | null)[] })[] = [
-  { name: 'Ola Bankole', role: 'Team member', station: 'Kitchen', week: ['05:30-14:00', '05:30-14:00', null, null, '05:30-14:00', '05:30-14:00', '05:30-14:00'] },
-  { name: 'Maya Costa', role: 'Team member', station: 'Barista', week: ['06:30-12:30', null, '06:30-15:00', '06:30-15:00', '06:30-15:00', null, '06:30-12:30'] },
-  { name: 'Luca Romano', role: 'Team member', station: 'Front', week: ['10:00-18:30', '10:00-18:30', '10:00-18:30', null, null, '10:00-18:30', '10:00-18:30'] },
-  { name: 'Hana Sato', role: 'Team member', station: 'Kitchen', week: [null, '07:00-15:30', '07:00-15:30', '07:00-15:30', '07:00-15:30', '07:00-15:30', null] },
-  { name: 'Kwame Asante', role: 'Team member', station: 'Barista', week: ['13:00-19:30', '13:00-19:30', null, '13:00-19:30', '13:00-19:30', null, '13:00-19:30'] },
-];
+/** Demo rota for Victoria Hub: Tom, Grace and Femi from the shared team list, then the shop's rota colleagues. */
+const COLLEAGUE_STATION: Record<string, Station> = { 'Ola Bankole': 'Kitchen', 'Maya Costa': 'Barista', 'Luca Romano': 'Front', 'Hana Sato': 'Kitchen', 'Kwame Asante': 'Barista' };
+const DEMO_COLLEAGUES: (Person & { week: (string | null)[] })[] = ROTA_COLLEAGUES
+  .filter(c => c.siteId === STAFF_SHOP)
+  .map(c => ({ name: c.name, role: c.role, station: COLLEAGUE_STATION[c.name] ?? 'Front', week: c.week }));
 
 /** Days off for the shared team; on other days they work their usual shift. */
 const SHARED_DAYS_OFF: Record<string, number[]> = { 'Tom Bailey': [2, 3], 'Grace Lin': [3, 4], 'Femi Adebayo': [1, 5] };
@@ -64,8 +57,7 @@ function parse(range: string | null, rushes: { from: number; to: number }[]): Ro
   return { start, end, breakAt };
 }
 
-/** Index of today in Pret's Friday-start week: Friday is 0. */
-export const todayIndex = (date = new Date()) => (date.getDay() + 2) % 7;
+const todayIndex = weekIndex;
 
 let rotaCache: RotaRow[] | undefined;
 

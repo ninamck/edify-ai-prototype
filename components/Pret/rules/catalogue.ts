@@ -304,13 +304,13 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   // Cash
   {
     id: 'cash-sign-off', area: 'cash', kind: 'rule',
-    sentence: 'Every cash action is signed off by the manager on duty with their PIN.',
-    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Manager on duty, with PIN' }],
+    sentence: 'Every cash action is signed off by the manager on duty.',
+    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Manager on duty' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-004', 'SEC-002'], firedLastWeek: 84,
   },
   {
     id: 'cash-second-person', area: 'cash', kind: 'rule',
-    sentence: 'A handover safe count needs both managers, outgoing and incoming, each with their PIN.',
+    sentence: 'A handover safe count needs both managers, outgoing and incoming, each signing it off.',
     when: 'cash-count-saved', if: 'It is a handover safe count', then: [{ effect: 'second-person', detail: 'The incoming manager' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-001', 'CAS-004'], firedLastWeek: 21,
   },

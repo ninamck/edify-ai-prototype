@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from './briefingData';
 
@@ -44,7 +44,9 @@ export function BriefingFrame({
   width,
   email,
   other,
+  controlsTop,
   controls,
+  reset,
   emailBody,
   phoneTime,
   screen,
@@ -53,8 +55,11 @@ export function BriefingFrame({
   width: number;
   email: { to: string; subject: string; time: string };
   other: { href: string; label: string };
-  /** Shown under the view switch, for demo controls. */
+  /** Demo controls on the first row, beside the view switch. */
+  controlsTop?: ReactNode;
+  /** Demo controls on the row below. Hidden in the email view. */
   controls?: ReactNode;
+  reset?: { label: string; onClick: () => void };
   /** What the email holds, when it isn't the same as the screen. */
   emailBody?: ReactNode;
   phoneTime?: string;
@@ -63,54 +68,132 @@ export function BriefingFrame({
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
+  const [barOpen, setBarOpen] = useState(true);
   const smallScreen = useMediaQuery('(max-width: 640px)');
   const narrow = view === 'phone' || smallScreen;
 
-  return (
-    <div style={{ minHeight: '100%', background: 'var(--color-bg-hover)', fontFamily: 'var(--font-primary)', padding: '20px 16px 64px' }}>
-      <div style={{ maxWidth: width, margin: '0 auto 20px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div role="radiogroup" aria-label="How it arrives" style={{ display: 'flex', background: '#E9E6E2', borderRadius: 100, padding: 3 }}>
-          {VIEWS.map(v => {
-            const active = v.id === view;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setView(v.id)}
-                style={{
-                  padding: '7px 14px',
-                  borderRadius: 100,
-                  border: 'none',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  fontFamily: 'var(--font-primary)',
-                  cursor: 'pointer',
-                  background: active ? 'var(--color-accent-active)' : 'transparent',
-                  color: active ? '#fff' : muted,
-                }}
-              >
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-        <Link href={other.href} style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none' }}>
-          {other.label}
-        </Link>
-      </div>
-      {controls && view !== 'email' && <div style={{ maxWidth: width, margin: '0 auto 20px' }}>{controls}</div>}
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+      if (e.key.toLowerCase() === 'd') setBarOpen(o => !o);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-      <Narrow.Provider value={narrow}>
-        {view === 'app' && (screen ? (
-          smallScreen
-            ? <div style={{ height: 'calc(100dvh - 120px)', minHeight: 600, margin: '0 -16px', overflow: 'hidden', position: 'relative' }}>{children}</div>
-            : <div style={{ maxWidth: width, margin: '0 auto' }}>{children}</div>
-        ) : <Sheet width={width}>{children}</Sheet>)}
-        {view === 'phone' && <Phone time={phoneTime ?? email.time} fill={screen}>{screen ? children : <Sheet width={390} bare>{children}</Sheet>}</Phone>}
-        {view === 'email' && <EmailClient {...email}><Sheet width={600}>{emailBody ?? children}</Sheet></EmailClient>}
-      </Narrow.Provider>
+  return (
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-hover)', fontFamily: 'var(--font-primary)' }}>
+      {/* Padding sits inside the scroller so the day plan's sticky chat bar meets the bottom edge. */}
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div style={{ padding: '20px 16px 24px' }}>
+          <Narrow.Provider value={narrow}>
+            {view === 'app' && (screen ? (
+              smallScreen
+                ? <div style={{ height: 'calc(100dvh - 120px)', minHeight: 600, margin: '0 -16px', overflow: 'hidden', position: 'relative' }}>{children}</div>
+                : <div style={{ maxWidth: width, margin: '0 auto' }}>{children}</div>
+            ) : <Sheet width={width}>{children}</Sheet>)}
+            {view === 'phone' && <Phone time={phoneTime ?? email.time} fill={screen}>{screen ? children : <Sheet width={390} bare>{children}</Sheet>}</Phone>}
+            {view === 'email' && <EmailClient {...email}><Sheet width={600}>{emailBody ?? children}</Sheet></EmailClient>}
+          </Narrow.Provider>
+          {!barOpen && (
+            <div style={{ maxWidth: width, margin: '24px auto 0', textAlign: 'right' }}>
+              <button
+                type="button"
+                onClick={() => setBarOpen(true)}
+                style={{ border: 'none', background: 'none', padding: 4, fontSize: 11.5, color: muted, cursor: 'pointer', fontFamily: 'var(--font-primary)' }}
+              >
+                Press D for demo controls
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {barOpen && (
+        <section aria-label="Demo controls" style={{ flex: 'none', background: '#fff', borderTop: '1.5px dashed var(--color-border)', padding: '10px 16px 12px' }}>
+          <div style={{ maxWidth: width, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>
+              <Segmented label="How it arrives" options={VIEWS} value={view} onChange={setView} />
+              {view !== 'email' && controlsTop}
+              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Link href={other.href} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none', marginRight: 8 }}>
+                  {other.label}
+                </Link>
+                {reset && view !== 'email' && (
+                  <button type="button" onClick={reset.onClick} style={demoBtn}>
+                    <RotateCcw size={13} aria-hidden /> {reset.label}
+                  </button>
+                )}
+                <button type="button" onClick={() => setBarOpen(false)} aria-label="Hide demo controls (D)" style={{ ...demoBtn, padding: 6 }}>
+                  <X size={14} aria-hidden />
+                </button>
+              </div>
+            </div>
+            {controls && view !== 'email' && <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>{controls}</div>}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+const demoBtn: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '5px 10px',
+  borderRadius: 8,
+  border: '1px solid var(--color-border)',
+  background: '#fff',
+  color: ink,
+  fontSize: 12.5,
+  fontWeight: 600,
+  fontFamily: 'var(--font-primary)',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+};
+
+/** A labelled set of buttons inside the demo controls. */
+export function DemoGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: muted, marginRight: 4 }}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Pick one of a few options, as a pill track. */
+export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} style={{ display: 'flex', background: '#E9E6E2', borderRadius: 100, padding: 3 }}>
+      {options.map(o => {
+        const active = o.id === value;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.id)}
+            style={{
+              padding: '5px 12px',
+              borderRadius: 100,
+              border: 'none',
+              fontSize: 12.5,
+              fontWeight: 600,
+              fontFamily: 'var(--font-primary)',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              background: active ? 'var(--color-accent-active)' : 'transparent',
+              color: active ? '#fff' : muted,
+            }}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -75,6 +75,9 @@ export function forecastSoFar(siteId: string, minute: number): number {
 
 export type Reading = { name: string; temp: number };
 
+/** What the shop is told about one recall. `madeInto` is only known for products the Hub cooks with. */
+export type RecallBrief = { product: string; batch: string; steps: string[]; madeInto?: string };
+
 export type DemoEvent = {
   id: string;
   kind: 'ahead' | 'behind' | 'recall' | 'fridge';
@@ -89,6 +92,7 @@ export type DemoEvent = {
   detail?: string;
   href?: string;
   doneText?: string;
+  recall?: RecallBrief;
   /** Leah's real send and due times, in minutes, which can be ahead of the demo clock. */
   sentAt?: number;
   dueAt?: number;
@@ -102,7 +106,11 @@ export const FRIDGE_LIMIT = 5;
  * `firstVersion` is the fixed plan shop one starts with: Edify lays the day
  * out but doesn't re-plan when something happens.
  */
-export type DemoState = { clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number>; day?: string; firstVersion?: boolean };
+export type DemoState = {
+  clock: number; events: DemoEvent[]; undone: string[]; ticked: Record<string, number>; day?: string; firstVersion?: boolean;
+  /** Tasks the manager gave to someone, by task id. Anything not here stays with the shop. */
+  assigned?: Record<string, string>;
+};
 
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -126,6 +134,10 @@ export type PlanItem = {
   flexible?: boolean;
   urgent?: boolean;
   who: string[];
+  /** The manager gave it to this person. */
+  assignedTo?: string;
+  /** Anyone can do the steps, but a manager signs it off. */
+  needsManager?: boolean;
   state: 'done' | 'late' | 'open';
   doneText?: string;
   bad?: boolean;
@@ -137,6 +149,7 @@ export type PlanItem = {
   action?: 'forecast';
   progress?: string;
   delivery?: DeliveryStatus;
+  recall?: RecallBrief;
   marks: Mark[];
 };
 
@@ -191,13 +204,6 @@ function onAt(siteId: string, minute: number): TeamMember[] {
   });
 }
 
-/** The person who runs the shop at a time: a manager if one's on, then a shift lead. */
-function inChargeAt(siteId: string, minute: number): TeamMember | undefined {
-  const on = onAt(siteId, minute);
-  const last = teamAt(siteId).filter(m => m.shift).sort((a, b) => b.shift!.slice(6).localeCompare(a.shift!.slice(6)))[0];
-  return on.find(m => m.role === 'Shop manager' || m.role === 'Hub kitchen leader') ?? on.find(m => m.role === 'Shift lead') ?? on[0] ?? last;
-}
-
 /** Someone on shift who isn't the reader, team members first. */
 function helperAt(siteId: string, minute: number, me: string): TeamMember | undefined {
   const on = onAt(siteId, minute).filter(m => m.name !== me);
@@ -233,6 +239,7 @@ function fromTodo(t: TodoItem, now: number, today: Date, siteId: string): PlanIt
     fixed: t.kind === 'Cash' || /opening|closing|fridge|temperature/i.test(t.title),
     flexible: /^(Edify|Count plan)$/.test(source(t.from)),
     who,
+    needsManager: t.needsManager,
     state: done ? 'done' : t.due && at < now ? 'late' : 'open',
     doneText: done ? [t.doneAt ? clock(t.doneAt) : 'Done', t.doneBy ? firstName(t.doneBy) : null].filter(Boolean).join(', ') : undefined,
     href: t.href,
@@ -505,7 +512,8 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     }
 
     if (ev.kind === 'recall') {
-      begin(ev.id, t, 'Leah sent a recall');
+      const brief = ev.recall ?? { product: RECALL.product, batch: RECALL.batch, steps: RECALL.steps, madeInto: RECALL.madeInto };
+      begin(ev.id, t, `Leah sent a recall of ${brief.product}`);
       const record = todo.find(x => x.id === ev.recordId);
       const base = record ? fromTodo(record, now, today, siteId) : null;
       const done = base?.state === 'done' || ev.doneText !== undefined;
@@ -514,6 +522,7 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
         kind: 'recall',
         title: ev.title ?? RECALL.title,
         detail: ev.detail ?? RECALL.why,
+        recall: brief,
         from: 'Leah, Support Centre',
         at: t,
         due: ev.dueAt ?? t + 30,
@@ -545,13 +554,14 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
           mine.at += 30;
         }
       }
-      if (shop?.hub && replan) change(`${ev.id}:bench`, `Took ${RECALL.madeInto} off the bench plan until the recall is lifted`);
-      const run = shop?.hub || !replan ? undefined : nextHubRun(t);
+      const madeInto = brief.madeInto;
+      if (madeInto && shop?.hub && replan) change(`${ev.id}:bench`, `Took ${madeInto} off the bench plan until the recall is lifted`);
+      const run = !madeInto || shop?.hub || !replan ? undefined : nextHubRun(t);
       if (run) {
         const rid = `${ev.id}:run`;
-        if (change(rid, `${hubName(run)} took ${RECALL.madeInto} off the ${hm(run.at)} run`)) {
-          run.detail = `${run.detail} No ${RECALL.madeInto} on this run.`;
-          run.marks.push({ text: `${RECALL.madeInto} taken off because of the recall`, changeId: rid });
+        if (change(rid, `${hubName(run)} took ${madeInto} off the ${hm(run.at)} run`)) {
+          run.detail = `${run.detail} No ${madeInto} on this run.`;
+          run.marks.push({ text: `${madeInto} taken off because of the recall`, changeId: rid });
         }
       }
     }
@@ -571,13 +581,12 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     }
   }
 
-  // Unassigned work after the reader's shift goes to whoever runs the shop then.
-  if (shift) {
-    for (const i of items) {
-      if (i.state !== 'done' && !i.who.length && i.at >= shift[1] && i.at < DAY && i.kind !== 'delivery') {
-        const lead = inChargeAt(siteId, i.at);
-        if (lead && lead.name !== me?.name) i.who = [firstName(lead.name)];
-      }
+  // Tasks belong to the shop. The manager can give one to someone, and it's theirs from then on.
+  for (const i of items) {
+    const to = demo.assigned?.[i.id];
+    if (to && i.state !== 'done') {
+      i.who = [to];
+      i.assignedTo = to;
     }
   }
 

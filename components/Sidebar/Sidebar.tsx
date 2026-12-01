@@ -27,6 +27,7 @@ import {
   Building2,
   Banknote,
   MessageSquare,
+  Newspaper,
 } from 'lucide-react';
 
 import NavGroup from './NavGroup';
@@ -299,6 +300,14 @@ export default function Sidebar() {
           {/* Deliveries is now just receiving — placed orders moved into
               the Orders area as its "Placed" tab. */}
           <NavItem label="Deliveries" icon={List} compact={compact} active={is('/receive')} onClick={() => router.push('/receive')} />
+          {/* All sites gets the Support Centre's morning briefing; a shop gets its day plan. */}
+          <NavItem
+            label="Briefing"
+            icon={Newspaper}
+            compact={compact}
+            active={is('/briefing') || is('/support-centre/briefing')}
+            onClick={() => router.push(isAllSites ? '/support-centre/briefing' : '/briefing')}
+          />
         </NavGroup>
 
         {/* Group 3 — Performance (Manager+)
@@ -402,7 +411,7 @@ export default function Sidebar() {
               label="Support Centre"
               icon={Building2}
               compact={compact}
-              active={is('/support-centre')}
+              active={is('/support-centre') && !is('/support-centre/briefing')}
               onClick={() => router.push('/support-centre/counts')}
             />
           </NavGroup>

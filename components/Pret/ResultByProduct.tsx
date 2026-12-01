@@ -6,7 +6,7 @@ import { daySummary } from '@/components/Production/salesReport';
 import { useForecastAdjustments } from './forecastAdjustments';
 
 /**
- * Per-product result for one past day: what Edify forecast, what the shop
+ * Per-product result for one past day: what Pret forecast, what the shop
  * changed it to, what was made, what sold, and whether the change helped.
  * When sold equals made the product sold out, so "sold" understates demand.
  */
@@ -93,7 +93,7 @@ export default function ResultByProduct({ siteId, date }: { siteId: SiteId; date
           <thead>
             <tr>
               <th style={th}>Product</th>
-              <th style={thNum}>Edify forecast</th>
+              <th style={thNum}>Pret forecast</th>
               <th style={thNum}>Your change</th>
               <th style={thNum}>Made</th>
               <th style={thNum}>Sold</th>
@@ -111,8 +111,8 @@ export default function ResultByProduct({ siteId, date }: { siteId: SiteId; date
                 <td style={tdNum}>{r.sold}</td>
                 <td style={td}>{r.soldOutAt ? `At ${r.soldOutAt}` : '–'}</td>
                 <td style={td}>
-                  {r.helped === 'helped' && <span style={good}>Yes, closer than Edify</span>}
-                  {r.helped === 'edify' && <span style={bad}>No, Edify was closer</span>}
+                  {r.helped === 'helped' && <span style={good}>Yes, closer than Pret&apos;s forecast</span>}
+                  {r.helped === 'edify' && <span style={bad}>No, Pret&apos;s forecast was closer</span>}
                   {r.helped === 'same' && <span>Made no difference</span>}
                   {r.helped == null && <span style={{ color: 'var(--color-text-muted)' }}>No change</span>}
                 </td>
