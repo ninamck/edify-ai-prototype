@@ -11,6 +11,7 @@ import {
   clearRecalls,
   isLive,
   liftRecall,
+  liveRecallOf,
   raiseRecall,
   recallCandidates,
   shopState,
@@ -28,30 +29,51 @@ const dayOf = (iso: string, now: Date) => {
   return d.toDateString() === now.toDateString() ? "this morning's delivery" : `${d.toLocaleDateString('en-GB', { weekday: 'long' })}'s delivery`;
 };
 
-/** Leah's recall desk: raise a BFL recall to the shops that got the batch, then watch them finish. */
-export default function RecallDesk() {
+/** Live recalls, top of the Support Centre Tasks page, so Leah sees which shops still owe a count. */
+export function LiveRecalls() {
   const now = useNow();
   const [recalls] = useRecalls();
-  if (!now) return null;
   const live = recalls.filter(isLive);
-  const past = recalls.filter((r) => !isLive(r));
+  if (!now || live.length === 0) return null;
 
   return (
     <div className="rdk" style={BODY}>
       <style>{CSS}</style>
-      <header>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Recalls</h1>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--color-text-secondary)' }}>
-          When BFL recalls a batch, send it to the shops that received it. Each shop counts what it has, the stock comes off, and the recall credit goes to BFL.
+      {live.length > 1 && (
+        <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+          {live.length} recalls live, {live.reduce((n, r) => n + r.shops.filter((s) => !s.doneAt).length, 0)} shop checks still to come in.
         </p>
-      </header>
-
+      )}
       {live.map((r) => <LiveRecall key={r.id} recall={r} now={now} />)}
-      {live.length === 0 && <RaiseRecall now={now} />}
+    </div>
+  );
+}
 
+/** The recall form inside Send a task: pick the BFL product and batch, Edify ticks the shops that got it. */
+export function RecallForm({ onDone }: { onDone: () => void }) {
+  const now = useNow();
+  const [recalls] = useRecalls();
+  if (!now) return null;
+  return (
+    <div className="rdk" style={BODY}>
+      <style>{CSS}</style>
+      <RaiseRecall now={now} recalls={recalls} onCancel={onDone} onSent={onDone} />
+    </div>
+  );
+}
+
+/** Recalls BFL has given the all-clear on, with what was found and credited. */
+export function LiftedRecalls() {
+  const [recalls] = useRecalls();
+  const past = recalls.filter((r) => !isLive(r));
+  if (recalls.length === 0) return null;
+
+  return (
+    <div className="rdk" style={BODY}>
+      <style>{CSS}</style>
       {past.length > 0 && (
         <section aria-labelledby="rdk-past" style={CARD}>
-          <h2 id="rdk-past" style={H2}>Lifted</h2>
+          <h2 id="rdk-past" style={H2}>Lifted recalls</h2>
           <ul style={LIST}>
             {past.map((r) => {
               const found = r.shops.reduce((n, s) => n + (s.found ?? 0), 0);
@@ -70,27 +92,33 @@ export default function RecallDesk() {
         </section>
       )}
 
-      {recalls.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" onClick={clearRecalls} style={LINK_BTN}>Demo: clear all recalls</button>
-        </div>
-      )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="button" onClick={clearRecalls} style={LINK_BTN}>Demo: clear all recalls</button>
+      </div>
     </div>
   );
 }
 
-function RaiseRecall({ now }: { now: Date }) {
+function RaiseRecall({ now, recalls, onCancel, onSent }: { now: Date; recalls: Recall[]; onCancel: () => void; onSent: () => void }) {
   const products = useMemo(() => bflProducts(now), [now]);
+  const demoLive = !!liveRecallOf(recalls, RECALL.productId, RECALL.batch);
   const [productId, setProductId] = useState(RECALL.productId);
-  const [batch, setBatch] = useState(RECALL.batch);
-  const [why, setWhy] = useState(RECALL.why);
+  const [batch, setBatch] = useState(demoLive ? '' : RECALL.batch);
+  const [why, setWhy] = useState(demoLive ? '' : RECALL.why);
   const [block, setBlock] = useState(true);
   const candidates = useMemo(() => recallCandidates(productId, now), [productId, now]);
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const chosen = picked ?? new Set(candidates.filter((c) => c.delivery).map((c) => c.siteId));
   const [tried, setTried] = useState(false);
   const product = products.find((p) => p.productId === productId)?.name ?? '';
-  const problem = !batch.trim() ? 'Add the batch code from BFL’s notice.' : chosen.size === 0 ? 'Pick at least one shop.' : null;
+  const already = batch.trim() ? liveRecallOf(recalls, productId, batch) : undefined;
+  const problem = !batch.trim()
+    ? 'Add the batch code from BFL’s notice.'
+    : already
+      ? `${already.product} batch ${already.batch} is already recalled, sent at ${at(already.raisedAt)}.`
+      : chosen.size === 0
+        ? 'Pick at least one shop.'
+        : null;
 
   const toggle = (id: string) => {
     const next = new Set(chosen);
@@ -100,9 +128,7 @@ function RaiseRecall({ now }: { now: Date }) {
   };
 
   return (
-    <section aria-labelledby="rdk-raise" style={CARD}>
-      <h2 id="rdk-raise" style={H2}>Raise a recall</h2>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="rdk-grid">
         <label style={FIELD}>
           <span style={LABEL}>BFL product</span>
@@ -157,14 +183,17 @@ function RaiseRecall({ now }: { now: Date }) {
           style={BTN_PRIMARY}
           onClick={() => {
             setTried(true);
-            if (!problem) raiseRecall({ productId, batch, why, siteIds: [...chosen], blockOrdering: block, now: new Date() });
+            if (problem) return;
+            raiseRecall({ productId, batch, why, siteIds: [...chosen], blockOrdering: block, now: new Date() });
+            onSent();
           }}
         >
           Send recall to {chosen.size} {chosen.size === 1 ? 'shop' : 'shops'}
         </button>
+        <button type="button" style={BTN} onClick={onCancel}>Cancel</button>
         <span style={SUB}>It goes to the top of each shop&apos;s day plan, due in {RECALL_DUE_MINUTES} minutes.</span>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -267,7 +296,7 @@ const CSS = `
 @media (max-width: 700px) { .rdk-grid { grid-template-columns: 1fr; } .rdk-facts { grid-template-columns: 1fr 1fr; } }
 `;
 
-const BODY: CSSProperties = { width: '100%', maxWidth: 920, margin: '0 auto', padding: '24px 16px 64px', display: 'flex', flexDirection: 'column', gap: 14, boxSizing: 'border-box', fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' };
+const BODY: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' };
 const CARD: CSSProperties = { background: '#ffffff', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border-subtle)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 };
 const H2: CSSProperties = { margin: 0, fontSize: 16, fontWeight: 700 };
 const LIST: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };

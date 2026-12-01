@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { ACTIVE_SITES } from '@/components/ActiveSite/ActiveSiteContext';
-import { RECALL } from '@/components/Pret/dayplan/planner';
+import { RECALL, type RecallBrief } from '@/components/Pret/dayplan/planner';
 import { SUPPORT_CENTRE, personFor } from '@/components/Pret/people';
 import { readPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
 import type { ClaimPhoto } from '@/components/Receiving/claims';
@@ -70,9 +70,30 @@ export function useRecalls() {
 
 export const isLive = (r: Recall) => !r.liftedAt;
 
-/** The live recall a shop has to act on, if any. */
-export function recallFor(recalls: Recall[], siteId: string): Recall | undefined {
-  return recalls.find((r) => isLive(r) && r.shops.some((s) => s.siteId === siteId));
+/** Every live recall a shop has to act on, the one due first at the top. */
+export function recallsFor(recalls: Recall[], siteId: string): Recall[] {
+  return recalls
+    .filter((r) => isLive(r) && r.shops.some((s) => s.siteId === siteId))
+    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+}
+
+/** A live recall of the same batch, so Leah doesn't send it twice. */
+export function liveRecallOf(recalls: Recall[], productId: string, batch: string): Recall | undefined {
+  const code = batch.trim().toLowerCase();
+  return recalls.find((r) => isLive(r) && r.productId === productId && r.batch.toLowerCase() === code);
+}
+
+/** What the shop reads and does. The demo's own recall keeps its written steps and what the Hub makes with it. */
+export function briefOf(recall: Recall): RecallBrief {
+  if (recall.productId === RECALL.productId && recall.batch === RECALL.batch) {
+    return { product: recall.product, batch: recall.batch, steps: RECALL.steps, madeInto: RECALL.madeInto };
+  }
+  const one = recall.shops[0]?.unit.replace(/s$/, '') ?? 'item';
+  return {
+    product: recall.product,
+    batch: recall.batch,
+    steps: [`Take every ${one} from batch ${recall.batch} out of use`, 'Count them and photograph a batch label', 'Label them DO NOT USE and put them in the returns cage'],
+  };
 }
 
 /** Products nobody may order while a recall stands. */

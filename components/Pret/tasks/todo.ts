@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useCashClock } from '@/components/Pret/cashClock';
 import { useChecklistStore, mergeInstances, mergeTemplates } from '@/app/checklists/templatesStore';
 import { useCorrectiveActions } from '@/app/checklists/correctiveActionsStore';
 import { PRET_SHOP_NAMES } from '@/app/checklists/pretFixtures';
@@ -46,6 +47,7 @@ function statusFor(done: boolean, due: Date | null, now: number): TodoItem['stat
 }
 
 export function useCashTasksAt(siteId: string): CashTask[] {
+  const [clock] = useCashClock();
   const [counts] = useCashCounts();
   const [closes] = useCashCloses();
   const [collections] = useCashCollections();
@@ -54,7 +56,9 @@ export function useCashTasksAt(siteId: string): CashTask[] {
   const [changeOrders] = useChangeOrders();
   return useMemo(
     () => cashTasksFor(siteId, { counts, closes, collections, requests, changeOrders, rules: rulesFor(siteId, ruleChanges) }),
-    [siteId, counts, closes, collections, requests, changeOrders, ruleChanges],
+    // The clock moves cashTasksFor's idea of now, so a change re-reads the tasks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [siteId, counts, closes, collections, requests, changeOrders, ruleChanges, clock],
   );
 }
 

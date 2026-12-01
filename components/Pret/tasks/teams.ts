@@ -44,6 +44,18 @@ export const TEAM: TeamMember[] = [
   { name: 'Ben Ward', role: 'Team member', siteId: 'fitzroy-gatwick', shift: '04:00-12:00' },
 ];
 
+/** Index of a day in Pret's Friday-start week: Friday is 0. */
+export const weekIndex = (date = new Date()) => (date.getDay() + 2) % 7;
+
+/** Colleagues on the staff room rota who aren't Edify users. Shifts run Friday to Thursday; null is a day off. */
+export const ROTA_COLLEAGUES: { name: string; role: 'Team member'; siteId: string; week: (string | null)[] }[] = [
+  { name: 'Ola Bankole', role: 'Team member', siteId: 'fitzroy-espresso', week: ['05:30-14:00', '05:30-14:00', null, null, '05:30-14:00', '05:30-14:00', '05:30-14:00'] },
+  { name: 'Maya Costa', role: 'Team member', siteId: 'fitzroy-espresso', week: ['06:30-12:30', null, '06:30-15:00', '06:30-15:00', '06:30-15:00', null, '06:30-12:30'] },
+  { name: 'Luca Romano', role: 'Team member', siteId: 'fitzroy-espresso', week: ['10:00-18:30', '10:00-18:30', '10:00-18:30', null, null, '10:00-18:30', '10:00-18:30'] },
+  { name: 'Hana Sato', role: 'Team member', siteId: 'fitzroy-espresso', week: [null, '07:00-15:30', '07:00-15:30', '07:00-15:30', '07:00-15:30', '07:00-15:30', null] },
+  { name: 'Kwame Asante', role: 'Team member', siteId: 'fitzroy-espresso', week: ['13:00-19:30', '13:00-19:30', null, '13:00-19:30', '13:00-19:30', null, '13:00-19:30'] },
+];
+
 /** Whether a rule or schedule's "where it applies" reaches a shop, Gatwick included. */
 export function reaches(w: Where, siteId: string): boolean {
   const shop = TASK_SHOPS.find(s => s.siteId === siteId);

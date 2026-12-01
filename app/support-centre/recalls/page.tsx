@@ -1,7 +1,5 @@
-'use client';
-
-import RecallDesk from '@/components/Pret/recall/RecallDesk';
+import { redirect } from 'next/navigation';
 
 export default function RecallsPage() {
-  return <RecallDesk />;
+  redirect('/support-centre/tasks');
 }

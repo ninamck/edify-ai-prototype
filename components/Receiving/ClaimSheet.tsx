@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Check, ChevronDown, ImageIcon, Minus, Plus, X } from 'lucide-react';
+import { Camera, ImageIcon, Minus, Plus, X } from 'lucide-react';
 import { REASONS_AFTER_ACCEPTING, REASONS_AT_THE_DOOR, claimReady, claimValue, reasonById, type Claim, type ClaimPhoto, type ClaimReason, type ClaimReasonId } from './claims';
 
 type Line = { id: string; name: string; unit: string; price: number };
@@ -31,17 +31,16 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
   const got = afterAccepting ? 'accepted' : 'arrived';
   const most = Math.max(0, arrived - claimedElsewhere);
   const [draft, setDraft] = useState<Claim>(() => claim ?? { id: `claim-${Date.now()}`, lineId: line.id, reason: 'damaged', qty: Math.min(1, most), price: line.price });
-  const [picking, setPicking] = useState(!claim);
   const [tried, setTried] = useState(false);
   const reason = reasonById(draft.reason);
   const problem = claimReady(draft);
   const set = (patch: Partial<Claim>) => setDraft(d => ({ ...d, ...patch }));
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !picking) onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [onClose, picking]);
+  }, [onClose]);
 
   const save = () => {
     setTried(true);
@@ -62,8 +61,8 @@ export default function ClaimSheet({ line, supplier, arrived, claimedElsewhere, 
         </div>
 
         <div data-sheet-body style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '4px 22px 20px', overflowY: 'auto' }}>
-          <Field label="What's wrong?">
-            <ReasonPicker reasons={reasons} value={draft.reason} open={picking} onOpen={setPicking} onPick={id => { set({ reason: id, detail: undefined, photo: id === draft.reason ? draft.photo : undefined }); setPicking(false); }} />
+          <Field label="What's wrong?" labelId="claim-reason">
+            <ReasonChips reasons={reasons} value={draft.reason} onPick={id => { if (id !== draft.reason) set({ reason: id, detail: undefined, photo: undefined }); }} />
           </Field>
 
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -158,64 +157,34 @@ export function PhotoPicker({ photo, of, onChange }: { photo?: ClaimPhoto; of: s
   );
 }
 
-function ReasonPicker({ reasons, value, open, onOpen, onPick }: { reasons: ClaimReason[]; value: ClaimReasonId; open: boolean; onOpen: (open: boolean) => void; onPick: (id: ClaimReasonId) => void }) {
+function ReasonChips({ reasons, value, onPick }: { reasons: ClaimReason[]; value: ClaimReasonId; onPick: (id: ClaimReasonId) => void }) {
   const current = reasons.find(r => r.id === value) ?? reasonById(value);
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
-    const list = listRef.current;
-    const body = list?.closest<HTMLElement>('[data-sheet-body]');
-    if (list && body) {
-      const over = list.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 8;
-      if (over > 0) body.scrollTop += over;
-    }
-  }, [open]);
   return (
-    <div style={{ position: 'relative' }}>
-      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => onOpen(!open)} style={{ ...input, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', cursor: 'pointer', borderColor: open ? 'var(--color-accent-active, #001C35)' : undefined }}>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 700, color: 'var(--color-text-primary)' }}>{current.label}</span>
-          <span style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{current.hint}</span>
-        </span>
-        <ChevronDown size={18} aria-hidden style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : undefined }} />
-      </button>
-      {open && (
-        <div
-          ref={listRef}
-          role="listbox"
-          aria-label="What's wrong"
-          onKeyDown={e => {
-            if (e.key === 'Escape') { e.stopPropagation(); onOpen(false); }
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
-              const at = items.indexOf(document.activeElement as HTMLButtonElement);
-              items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-            }
-          }}
-          style={{ marginTop: 6, padding: '4px 0', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)' }}
-        >
-          {reasons.map(r => {
-            const on = r.id === value;
-            return (
-              <button key={r.id} type="button" role="option" aria-selected={on} onClick={() => onPick(r.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 48, padding: '6px 14px', border: 'none', background: on ? 'rgba(0,28,53,0.05)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700, color: 'var(--color-text-primary)' }}>{r.label}</span>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{r.hint}</span>
-                </span>
-                {r.photo === 'required' && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, padding: '2px 8px', borderRadius: 100, background: 'rgba(0,28,53,0.06)', fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}>
-                    <Camera size={13} aria-hidden /> Photo
-                  </span>
-                )}
-                {on && <Check size={16} aria-hidden style={{ flexShrink: 0 }} />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <>
+      <div role="group" aria-labelledby="claim-reason" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {reasons.map(r => {
+          const on = r.id === value;
+          return (
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(r.id)}
+              style={{
+                display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 14px', borderRadius: 100,
+                border: `1.5px solid ${on ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))'}`,
+                background: on ? 'var(--color-accent-active, #001C35)' : '#fff',
+                color: on ? '#fff' : 'var(--color-text-primary)',
+                fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer',
+              }}
+            >
+              {r.label}
+            </button>
+          );
+        })}
+      </div>
+      <span style={{ marginTop: -2, fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{current.hint}</span>
+    </>
   );
 }
 
@@ -236,11 +205,11 @@ function Count({ value, max, onChange, label }: { value: number; max: number; on
   );
 }
 
-function Field({ label, note, below, htmlFor, style, children }: { label: string; note?: string; below?: string; htmlFor?: string; style?: CSSProperties; children: React.ReactNode }) {
+function Field({ label, labelId, note, below, htmlFor, style, children }: { label: string; labelId?: string; note?: string; below?: string; htmlFor?: string; style?: CSSProperties; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...style }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <label htmlFor={htmlFor} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' }}>{label}</label>
+        <label id={labelId} htmlFor={htmlFor} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' }}>{label}</label>
         {note && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)' }}>{note}</span>}
       </div>
       {children}

@@ -9,12 +9,13 @@ import { useCorrectiveActions } from '@/app/checklists/correctiveActionsStore';
 import type { ChecklistInstance } from '@/app/checklists/types';
 import { whenDate } from '@/components/Pret/countStore';
 import {
-  cancelTask, changeTaskDue, dueLabelOf, materialiseSchedules, nudgeTask, progressOf, scheduleLabel, useSentTasks, useTaskSchedules,
+  cancelTask, changeTaskDue, materialiseSchedules, nudgeTask, progressOf, scheduleLabel, useSentTasks, useTaskSchedules,
   type SentTask,
 } from '@/components/Pret/tasks/taskStore';
 import { firstName, shopName, TASK_SHOPS } from '@/components/Pret/tasks/teams';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
 import { EstateBriefing } from '@/components/Pret/tasks/TaskBriefing';
+import { LiftedRecalls, LiveRecalls } from '@/components/Pret/recall/RecallDesk';
 
 type RecordState = { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean };
 
@@ -48,7 +49,6 @@ function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; reco
   const notDone = rows.filter((_, k) => !states[k].done).map(r => r.d.siteId);
   const cancelled = task.status === 'cancelled';
   const lastNudge = task.nudges[task.nudges.length - 1];
-  const kind = task.part === 'whole' ? 'Whole checklist' : task.part === 'section' ? `Section: ${task.partLabel}` : task.part === 'step' ? 'One step from a checklist' : `${task.stepCount} ${task.stepCount === 1 ? 'step' : 'steps'}`;
 
   return (
     <li id={`task-${task.id}`} style={{ padding: '14px 0' }}>
@@ -56,10 +56,6 @@ function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; reco
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>
             {task.title} {cancelled && <span style={ui.pill('neutral')}>Cancelled</span>}
-          </p>
-          <p style={{ ...ui.muted, marginTop: 3 }}>
-            {kind} · due {dueLabelOf(whenDate(task.dueAt))} · sent {time(task.sentAt)} by {firstName(task.sentBy)}
-            {task.needsManager ? ' · needs a manager' : ''}
           </p>
           {task.why && <p style={{ ...ui.muted, marginTop: 3, color: 'var(--color-text-primary)' }}>{task.why}</p>}
         </div>
@@ -179,12 +175,11 @@ export default function SupportCentreTasksPage() {
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div>
           <h1 style={ui.h1}>Tasks</h1>
-          <p style={ui.lede}>
-            What you&rsquo;ve sent to shops and how each one is getting on. Repeating checklists live in the <Link href="/support-centre/rules?area=tasks">Playbook</Link>.
-          </p>
         </div>
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>Send a task</button>
       </header>
+
+      <LiveRecalls />
 
       <EstateBriefing />
 
@@ -230,6 +225,8 @@ export default function SupportCentreTasksPage() {
           </tbody>
         </table>
       </section>
+
+      <LiftedRecalls />
 
       {sending && <SendChecklistDialog senderSite="all-sites" onClose={() => setSending(false)} />}
     </div>

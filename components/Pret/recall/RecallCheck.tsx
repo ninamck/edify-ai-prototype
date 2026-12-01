@@ -4,12 +4,11 @@ import { useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Minus, Plus } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
-import { RECALL } from '@/components/Pret/dayplan/planner';
 import { personFor } from '@/components/Pret/people';
 import { PhotoPicker } from '@/components/Receiving/ClaimSheet';
 import type { ClaimPhoto } from '@/components/Receiving/claims';
 import { hm, useLiveEdits, useNow } from '@/components/Stock/live/liveStock';
-import { shopState, stockOf, submitRecallCheck, useRecalls, type Recall, type RecallShop } from './recallStore';
+import { briefOf, shopState, stockOf, submitRecallCheck, useRecalls, type Recall, type RecallShop } from './recallStore';
 
 const units = (n: number, unit: string) => `${n} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
 const gbp = (n: number) => `£${n.toFixed(2)}`;
@@ -70,7 +69,7 @@ function Check({ recall, shop, now }: { recall: Recall; shop: RecallShop; now: D
         </h1>
         <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5 }}>{recall.why}</p>
         <ol style={{ margin: '12px 0 0', padding: 0, listStyle: 'none' }}>
-          {RECALL.steps.map((s, k) => (
+          {briefOf(recall).steps.map((s, k) => (
             <li key={s} style={STEP}>
               <span aria-hidden style={NUM}>{k + 1}</span>
               {s}
