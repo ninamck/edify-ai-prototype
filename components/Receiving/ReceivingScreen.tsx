@@ -83,13 +83,6 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const [scanCapture, setScanCapture] = useState(false);
   const [scanImageUrl, setScanImageUrl] = useState<string | null>(null);
   const [grnFile, setGrnFile] = useState<{ name: string; image: string | null } | null>(null);
-  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
-  const priceOf = (l: POLine) => priceMap[l.id] ?? l.price;
-  // Claims are valued at what the shop is charged, so a corrected price carries into them.
-  const setPrice = (lineId: string, price: number) => {
-    setPriceMap(prev => ({ ...prev, [lineId]: price }));
-    setClaims(prev => prev.map(c => (c.lineId === lineId ? { ...c, price } : c)));
-  };
   const [claims, setClaims] = useState<Claim[]>([]);
   const [claimFor, setClaimFor] = useState<{ line: POLine; claim?: Claim } | null>(null);
   const [temps, setTemps] = useState<Partial<Record<TempGroup['id'], TempCheck>>>({});
@@ -211,7 +204,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     if (resolutionMap[l.id] !== 'Request credit note' || arrived >= l.expectedQty) return [];
     // Below the ASN, the credit is for what the supplier said it sent and didn't.
     const sent = l.asn !== undefined && arrived < l.asn ? l.asn : l.expectedQty;
-    return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: sent - arrived, price: priceOf(l) }];
+    return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: sent - arrived, price: l.price }];
   });
   const claimsOn = (lineId: string) => claims.filter(c => c.lineId === lineId);
 
@@ -222,7 +215,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     if (!tooWarm(group, t) || !t?.photo) return [];
     return lines.flatMap(l => {
       const qty = (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id);
-      return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: priceOf(l), detail: t.reading, photo: t.photo }] : [];
+      return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: l.price, detail: t.reading, photo: t.photo }] : [];
     });
   });
   const stockClaims = [...claims, ...tempClaims];
@@ -239,7 +232,6 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         poLineId: l.id,
         receivedQty: (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(stockClaims, l.id),
         resolution: resolutionMap[l.id] ?? (stockClaims.some(c => c.lineId === l.id) ? 'Request credit note' : undefined),
-        price: priceMap[l.id] !== undefined && priceMap[l.id] !== l.price ? priceMap[l.id] : undefined,
       })),
       alternatives,
       extras,
@@ -269,7 +261,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                 <ClaimChip
                   key={c.id}
                   claim={c}
-                  onEdit={() => setClaimFor({ line: { ...row.line, price: priceOf(row.line) }, claim: c })}
+                  onEdit={() => setClaimFor({ line: row.line, claim: c })}
                   onRemove={() => setClaims(prev => prev.filter(x => x.id !== c.id))}
                 />
               ))}
@@ -367,21 +359,16 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     {
       key: 'price',
       header: 'Unit Price',
-      width: '120px',
+      width: '90px',
       render: (row) => {
         if (row.kind === 'po') {
           const currency = poForLine(row.line.id).currency ?? BASE_CURRENCY;
-          return (
-            <PriceInput
-              value={priceOf(row.line)}
-              ordered={row.line.price}
-              currency={currency}
-              label={`Unit price for ${row.line.name}`}
-              // Foreign-currency PO lines keep the base equivalent underneath (Supy-style dual display).
-              note={currency !== BASE_CURRENCY ? formatDual(priceOf(row.line), currency) : undefined}
-              onChange={v => setPrice(row.line.id, v)}
-            />
-          );
+          // Foreign-currency PO lines show the supplier amount with the
+          // base equivalent underneath (Supy-style dual display).
+          if (currency !== BASE_CURRENCY) {
+            return <span style={{ whiteSpace: 'nowrap' }}>{formatDual(row.line.price, currency)}</span>;
+          }
+          return <span>£{row.line.price.toFixed(2)}</span>;
         }
         if (row.kind === 'extra') return <span>{formatPrice(row.extra.price)}</span>;
         return <span>{formatPrice(row.alt.packCost)}</span>;
@@ -424,7 +411,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         const room = arrived - takenOutOfStock(stockClaims, row.line.id);
         if (room <= 0) return null;
         return (
-          <button onClick={() => setClaimFor({ line: { ...row.line, price: priceOf(row.line) } })} style={substituteBtnStyle} aria-label={`Request credit on ${row.line.name}`}>
+          <button onClick={() => setClaimFor({ line: row.line })} style={substituteBtnStyle} aria-label={`Request credit on ${row.line.name}`}>
             Request credit
           </button>
         );
@@ -937,42 +924,6 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           onClose={() => setAltModal(null)}
         />
       )}
-    </div>
-  );
-}
-
-/** Typed freely, committed on blur, so "3." doesn't snap back mid-edit. Shows the PO price when it changes. */
-function PriceInput({ value, ordered, currency, label, note, onChange }: { value: number; ordered: number; currency: string; label: string; note?: string; onChange: (v: number) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const symbol = currency === BASE_CURRENCY ? '£' : `${currency} `;
-  const changed = Math.abs(value - ordered) > 0.0001;
-  const commit = () => {
-    const n = Number(text);
-    if (text !== null && text.trim() !== '' && Number.isFinite(n) && n >= 0) onChange(Math.round(n * 100) / 100);
-    setText(null);
-  };
-  return (
-    <div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', height: '36px', padding: '0 8px', boxSizing: 'border-box', borderRadius: '8px', border: `1px solid ${changed ? 'var(--color-warning-border, #E9B949)' : 'var(--color-border)'}`, background: changed ? 'var(--color-warning-light, #FFF7E6)' : '#fff' }}>
-        <span aria-hidden style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{symbol}</span>
-        <input
-          aria-label={label}
-          inputMode="decimal"
-          value={text ?? value.toFixed(2)}
-          onChange={e => setText(e.target.value.replace(/[^\d.]/g, ''))}
-          onFocus={e => e.target.select()}
-          onBlur={commit}
-          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(null); (e.target as HTMLInputElement).blur(); } }}
-          style={{ width: '52px', border: 'none', outline: 'none', background: 'transparent', fontSize: '13.5px', fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
-        />
-      </div>
-      {changed && (
-        <div style={{ marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'baseline', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
-          PO {symbol}{ordered.toFixed(2)}
-          <button type="button" onClick={() => onChange(ordered)} style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', fontWeight: 700, color: 'var(--color-accent-deep)', textDecoration: 'underline', cursor: 'pointer' }}>Undo</button>
-        </div>
-      )}
-      {note && <div style={{ marginTop: '3px', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{note}</div>}
     </div>
   );
 }
