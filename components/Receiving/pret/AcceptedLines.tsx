@@ -75,16 +75,17 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
     );
   };
 
-  const cols = open ? 10 : 9;
+  const cols = open ? 11 : 10;
 
   return (
     <div>
       <div className="pal-table" style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: open ? 1000 : 860, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table style={{ width: '100%', minWidth: open ? 1070 : 930, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
           <colgroup>
             <col />
             <col style={{ width: 176 }} />
             <col style={{ width: 80 }} />
+            <col style={{ width: 70 }} />
             <col style={{ width: 76 }} />
             <col style={{ width: 56 }} />
             <col style={{ width: 70 }} />
@@ -98,6 +99,7 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
               <th scope="col" style={TH}>Product</th>
               <th scope="col" style={TH_C}>Delivered</th>
               <th scope="col" style={TH_C}>Expected</th>
+              <th scope="col" style={TH_C}><abbr title="What BFL's advance shipping notice says it sent" style={{ textDecoration: 'none' }}>ASN</abbr></th>
               <th scope="col" style={TH_C}>Received</th>
               <th scope="col" style={TH_C}>UoM</th>
               <th scope="col" style={TH_C}>Price <span style={{ fontWeight: 400 }}>£</span></th>
@@ -129,6 +131,9 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
                     <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{delivery.acceptedBy}</div>
                   </td>
                   <td style={{ ...TD, textAlign: 'center' }}><span style={EXPECTED}>{l.ordered}</span></td>
+                  <td style={{ ...TD, textAlign: 'center' }}>
+                    <span style={l.asn < l.ordered ? ASN_SHORT : EXPECTED} title={l.asn < l.ordered ? `BFL sent ${l.asn}, ${l.ordered - l.asn} short` : `BFL sent all ${l.asn}`}>{l.asn}</span>
+                  </td>
                   <td style={{ ...TD, ...NUM, textAlign: 'center' }}>{l.received}</td>
                   <td style={{ ...TD, textAlign: 'center', color: 'var(--color-text-muted)' }}>{l.orderUnit}</td>
                   <td style={{ ...TD, ...NUM, textAlign: 'center' }}>{money(l.unitPrice)}</td>
@@ -155,7 +160,7 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.name}</span>
                   </div>
                   <div style={M_SUB}>
-                    {l.code} · <span style={{ whiteSpace: 'nowrap' }}>Received {l.received} of {l.ordered} {l.orderUnit}</span>
+                    {l.code} · <span style={{ whiteSpace: 'nowrap' }}>Ordered {l.ordered} · BFL sent {l.asn} · received {l.received} {l.orderUnit}</span>
                   </div>
                   <div style={M_SUB}>{deliveredAt(delivery.acceptedAt)} · {delivery.acceptedBy}</div>
                   {notes(l)}
@@ -200,6 +205,7 @@ const NUM: CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 const CODE: CSSProperties = { paddingLeft: 24, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, color: 'var(--color-text-muted)' };
 const NOTE_LINE: CSSProperties = { marginTop: 2, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 const EXPECTED: CSSProperties = { display: 'inline-flex', minWidth: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 999, background: 'var(--color-bg-hover)', padding: '4px 10px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' };
+const ASN_SHORT: CSSProperties = { ...EXPECTED, background: 'var(--color-warning-light)', color: 'var(--color-warning)', boxShadow: 'inset 0 0 0 1px var(--color-warning-border)' };
 const GROUP: CSSProperties = { margin: 0, padding: '10px 16px', textAlign: 'left', fontSize: 13, fontWeight: 700, background: 'var(--color-bg-hover)', borderBottom: '1px solid var(--color-border-subtle)' };
 const M_SUB: CSSProperties = { marginTop: 2, fontSize: 14, color: 'var(--color-text-muted)' };
 const BTN: CSSProperties = {

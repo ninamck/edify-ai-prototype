@@ -62,11 +62,15 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
 
   const [receivedMap, setReceivedMap] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
-    allLines.forEach(l => { map[l.id] = l.expectedQty; });
+    allLines.forEach(l => { map[l.id] = l.asn ?? l.expectedQty; });
     return map;
   });
 
-  const [resolutionMap, setResolutionMap] = useState<Record<string, VarianceResolution>>({});
+  // A line the supplier's ASN already says it sent short is settled as short until someone says otherwise.
+  const [resolutionMap, setResolutionMap] = useState<Record<string, VarianceResolution>>(() =>
+    Object.fromEntries(allLines.filter(l => l.asn !== undefined && l.asn < l.expectedQty).map(l => [l.id, 'Accept short' as const])),
+  );
+  const hasAsn = allLines.some(l => l.asn !== undefined);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [attachedFile, setAttachedFile] = useState<string | null>(null);
   const [alternatives, setAlternatives] = useState<StagedAlternative[]>([]);
@@ -205,7 +209,9 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const countClaims: Claim[] = varianceLines.flatMap(l => {
     const arrived = receivedMap[l.id] ?? l.expectedQty;
     if (resolutionMap[l.id] !== 'Request credit note' || arrived >= l.expectedQty) return [];
-    return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: l.expectedQty - arrived, price: priceOf(l) }];
+    // Below the ASN, the credit is for what the supplier said it sent and didn't.
+    const sent = l.asn !== undefined && arrived < l.asn ? l.asn : l.expectedQty;
+    return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: sent - arrived, price: priceOf(l) }];
   });
   const claimsOn = (lineId: string) => claims.filter(c => c.lineId === lineId);
 
@@ -299,6 +305,23 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         return <span style={expectedPillStyle}>{row.line.expectedQty}</span>;
       },
     },
+    ...(hasAsn ? [{
+      key: 'asn',
+      header: 'ASN',
+      width: '90px',
+      render: (row: DisplayRow) => {
+        if (row.kind !== 'po' || row.line.asn === undefined) return <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>—</span>;
+        const short = row.line.expectedQty - row.line.asn;
+        return (
+          <span
+            style={short > 0 ? asnShortPillStyle : expectedPillStyle}
+            title={short > 0 ? `${poForLine(row.line.id).supplier}'s shipping notice: ${row.line.asn} sent, ${short} short` : `${poForLine(row.line.id).supplier}'s shipping notice: all ${row.line.asn} sent`}
+          >
+            {row.line.asn}
+          </span>
+        );
+      },
+    }] : []),
     {
       key: 'received',
       header: 'Received',
@@ -639,6 +662,11 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                     <option value="" disabled>Select resolution…</option>
                     {RESOLUTION_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                   </select>
+                  {line.asn !== undefined && line.asn < line.expectedQty && (
+                    <div style={{ width: '100%', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+                      {`${poForLine(line.id).supplier}'s shipping notice already says ${line.expectedQty - line.asn} short${resolutionMap[line.id] === 'Accept short' ? ', so it starts as Accept short' : ''}.`}
+                    </div>
+                  )}
                   {resolutionMap[line.id] === 'Coming in another delivery' && (
                     <div style={{ width: '100%', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
                       The remaining {line.expectedQty - (receivedMap[line.id] ?? line.expectedQty)} stays
@@ -1062,6 +1090,13 @@ const expectedPillStyle: React.CSSProperties = {
   fontSize: '14px',
   fontWeight: 700,
   color: 'var(--color-text-primary)',
+};
+
+const asnShortPillStyle: React.CSSProperties = {
+  ...expectedPillStyle,
+  background: 'var(--color-warning-light)',
+  color: 'var(--color-warning)',
+  boxShadow: 'inset 0 0 0 1px var(--color-warning-border)',
 };
 
 const removeBtnStyle: React.CSSProperties = {

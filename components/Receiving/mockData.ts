@@ -15,6 +15,8 @@ export interface POLine {
   unit: string;
   price: number;
   expectedQty: number;
+  /** What the supplier's advance shipping notice (ASN) says it sent, when it sends one. */
+  asn?: number;
   /** Optional link to the catalogue master product this line rolls up into.
    *  Used to blend the delivered cost into the master's weighted-average cost
    *  and to prefill the master when receiving an alternative SKU. */

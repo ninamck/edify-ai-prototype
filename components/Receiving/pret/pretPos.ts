@@ -7,6 +7,7 @@ import { arrivedBy, deliveriesAt, statusAt } from '@/components/Pret/briefing/br
 import { useShopOrders } from '@/components/Pret/orderDesk';
 import { useDemoNow } from '@/components/Pret/orderingDemo';
 import { MOCK_POS, type PO, type POLine } from '../mockData';
+import { asnShortfalls } from './bflDeliveries';
 
 /**
  * Pret orders a shop is still waiting on: the BFL order on its way (the
@@ -71,6 +72,7 @@ export function usePretReceivePos(): PO[] | null {
     const last = shop?.last;
     if (last && (last.status === 'acknowledged' || last.status === 'waiting')) {
       const lines = last.items;
+      const shortfalls = asnShortfalls(lines);
       if (lines.length > 0) {
         out.push({
           id: `${PRET_PO_PREFIX}${activeSiteId}-${last.po}`,
@@ -87,6 +89,7 @@ export function usePretReceivePos(): PO[] | null {
             unit: l.orderUnit,
             price: l.unitPrice,
             expectedQty: l.quantity,
+            asn: shortfalls.get(l.productId) ?? l.quantity,
           })),
         });
       }

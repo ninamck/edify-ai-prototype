@@ -30,9 +30,31 @@ export type DeliveryLine = {
   /** Per order unit. */
   unitPrice: number;
   ordered: number;
+  /** Order units BFL's advance shipping notice says it sent. */
+  asn: number;
   /** Order units accepted at the door. */
   received: number;
 };
+
+const KEEP_WHOLE = /milk|mayo|bread|bloomer|coca|water|crisps/i;
+
+/**
+ * Lines BFL's ASN sends short, the way a depot runs out: one line a case
+ * down and one not sent at all, or two not sent when every line is a single
+ * case. Always the same lines for the same order, and
+ * never the products other demos lean on (milk, the recall, Bloomer).
+ */
+export function asnShortfalls(lines: { productId: string; name: string; quantity: number }[]): Map<string, number> {
+  const pool = lines.filter((l) => !KEEP_WHOLE.test(l.name) && l.quantity > 0);
+  const multiCase = pool.filter((l) => l.quantity >= 2);
+  const caseDown = multiCase[1] ?? multiCase[0];
+  const rest = pool.filter((l) => l !== caseDown);
+  const missing = caseDown ? [rest[5]] : [rest[5], rest[11]];
+  const out = new Map<string, number>();
+  if (caseDown) out.set(caseDown.productId, caseDown.quantity - 1);
+  for (const l of missing) if (l) out.set(l.productId, 0);
+  return out;
+}
 
 export type DoorClaim = { lineId: string; reason: ClaimReasonId; qty: number; by: string; at: string };
 
@@ -93,8 +115,14 @@ function deliveryFor(site: BasketSite, day: Date): BflDelivery {
       stockUnit: l.stockUnit,
       unitPrice: l.unitPrice,
       ordered: l.suggested,
+      asn: l.suggested,
       received: l.suggested,
     }));
+  const shortfalls = asnShortfalls(lines.map((l) => ({ productId: l.productId, name: l.name, quantity: l.ordered })));
+  for (const l of lines) {
+    const sent = shortfalls.get(l.productId);
+    if (sent !== undefined) l.asn = l.received = sent;
+  }
 
   // Two milks short at the door, claimed there and then.
   const doorClaims: DoorClaim[] = [];
