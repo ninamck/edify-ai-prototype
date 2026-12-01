@@ -24,6 +24,8 @@ export type ForecastAdjustment = {
   at: string;
   /** Made after the Hub's cut-off, so it reached the Hub as a late change. */
   afterCutoff?: boolean;
+  /** Set for every shop at once from the All shops view. */
+  estate?: boolean;
 };
 
 /**
@@ -77,6 +79,8 @@ export type DayForecastChange = {
   role: string;
   /** ISO timestamp. */
   at: string;
+  /** Set for every shop at once from the All shops view. */
+  estate?: boolean;
 };
 
 const NO_DAY_CHANGES: DayForecastChange[] = [];
@@ -92,6 +96,9 @@ export function useDayForecastChanges() {
       save: (change: DayForecastChange) =>
         setList(prev => [...prev.filter(a => !same(a, change.siteId, change.date)), change]),
       remove: (siteId: string, date: string) => setList(prev => prev.filter(a => !same(a, siteId, date))),
+      saveMany: (changes: DayForecastChange[]) =>
+        setList(prev => [...prev.filter(a => !changes.some(c => same(a, c.siteId, c.date))), ...changes]),
+      removeEstate: (date: string) => setList(prev => prev.filter(a => !(a.estate && a.date === date))),
     };
   }, [list, setList]);
 }
@@ -152,6 +159,13 @@ export function useForecastAdjustments() {
         ]),
       remove: (siteId: string, skuId: string, date: string) =>
         setList(prev => prev.filter(a => !(a.siteId === siteId && a.skuId === skuId && a.date === date))),
+      saveMany: (adjs: ForecastAdjustment[]) =>
+        setList(prev => [
+          ...prev.filter(a => !adjs.some(n => n.siteId === a.siteId && n.skuId === a.skuId && n.date === a.date)),
+          ...adjs,
+        ]),
+      removeEstate: (skuId: string, date: string) =>
+        setList(prev => prev.filter(a => !(a.estate && a.skuId === skuId && a.date === date))),
     };
   }, [list, setList]);
 }

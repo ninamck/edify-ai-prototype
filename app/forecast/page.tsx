@@ -46,6 +46,7 @@ import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { personFor } from '@/components/Pret/people';
 import ResultByProduct from '@/components/Pret/ResultByProduct';
 import WeeksView from '@/components/Pret/WeeksView';
+import EstateForecast from '@/components/Forecast/EstateForecast';
 
 const HORIZON_DAYS = 5;
 const BACKTEST_WINDOW_DAYS = 7;
@@ -137,7 +138,7 @@ export default function ForecastPage() {
   // a multiplier on Edify's baseline that cascades into HorizonGrid so
   // product rows move with it. Product changes (above) still win on top.
   const dayChanges = useDayForecastChanges();
-  const { activeSiteId } = useActiveSite();
+  const { activeSiteId, isAllSites } = useActiveSite();
   const totalMultipliers = useMemo<TotalMultipliers>(() => {
     const out: TotalMultipliers = {};
     for (const c of dayChanges.forSite(siteId)) out[c.date] = c.value / Math.max(c.edify, 1);
@@ -246,8 +247,25 @@ export default function ForecastPage() {
         )}
       </div>
 
-      {scope === 'weeks' && <WeeksView siteId={siteId} />}
-      {scope !== 'weeks' && (
+      {isAllSites && scope === 'forecast' && (
+        <EstateForecast date={activeDate} dateLabel={activeDateLabel} dates={horizonDates} />
+      )}
+      {isAllSites && scope !== 'forecast' && (
+        <p
+          style={{
+            margin: 0,
+            padding: '18px 24px',
+            background: '#ffffff',
+            border: '1px solid var(--color-border-subtle)',
+            borderRadius: 14,
+            fontSize: 15,
+          }}
+        >
+          {scope === 'result' ? 'Result' : '13 weeks'} shows one shop at a time. Pick a shop from the shop switcher to see it.
+        </p>
+      )}
+      {!isAllSites && scope === 'weeks' && <WeeksView siteId={siteId} />}
+      {!isAllSites && scope !== 'weeks' && (
       <>
 
       {/* Hero card */}

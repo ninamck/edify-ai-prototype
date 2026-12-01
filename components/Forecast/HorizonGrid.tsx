@@ -498,7 +498,7 @@ function SoldOutBadge({ siteId, skuId }: { siteId: SiteId; skuId: string }) {
   if (!soldOut) return null;
   return (
     <span
-      title={`Sold out at ${soldOut.at} yesterday: made ${soldOut.made}, sold ${soldOut.sold}. Edify added ${soldOut.uplift} for real demand.`}
+      title={`Sold out at ${soldOut.at} yesterday: made ${soldOut.made}, sold ${soldOut.sold}. Pret's forecast added ${soldOut.uplift} for real demand.`}
       style={{
         flexShrink: 0,
         padding: '2px 7px',

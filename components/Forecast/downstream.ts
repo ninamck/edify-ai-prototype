@@ -6,14 +6,16 @@
  * pure functions so the page can show the cascade as soon as a stepper
  * is touched — no commits, no plan mutation.
  *
- * Three flavours of impact, in priority order:
+ * Two flavours of impact, in priority order:
  *   1. Ingredient consumption — qty delta × per-unit usage, summed
  *      across the recipe and its sub-recipes (one level deep).
- *   2. Hub-spoke allocation — when the active site is a Hub, the delta
- *      changes what the hub has to bake for each linked receiver.
- *   3. Bench schedule (informational) — recipe category alone is enough
+ *   2. Bench schedule (informational) — recipe category alone is enough
  *      to say "this affects the bench plan" without re-running the
  *      allocator; the narrative is what matters, not the bench id.
+ *
+ * A change covers the selected shop only. Every shop has its own
+ * forecast and the Hub's plan adds them up, so a change at the Hub's
+ * shop never moves a Spoke's number.
  *
  * Returned data is intentionally a typed list of strongly-shaped
  * impacts so the UI can render them as chips / lines without doing any
@@ -25,7 +27,6 @@ import {
   getRecipe,
   getSite,
   ingredientUsageFor,
-  linkedReceiversFor,
   productionItemsAt,
   type IngredientId,
   type RecipeId,
@@ -46,12 +47,6 @@ export type IngredientImpact = {
   via: { recipeId: RecipeId; recipeName: string }[];
 };
 
-export type SpokeImpact = {
-  spokeId: SiteId;
-  spokeName: string;
-  deltaUnits: number;
-};
-
 export type BenchImpact = {
   /** Category bucket — bench scheduling lives one level above SKU. */
   category: string;
@@ -63,7 +58,6 @@ export type DownstreamImpact = {
   skuId: SkuId;
   deltaUnits: number;
   ingredients: IngredientImpact[];
-  spokes: SpokeImpact[];
   bench?: BenchImpact;
   /** True when there's nothing material to show — the narrative collapses. */
   isEmpty: boolean;
@@ -79,12 +73,6 @@ export type DownstreamImpact = {
  * deep, matching the existing AmountsView constraint cascade). Each
  * ingredient's per-unit consumption is multiplied by `deltaUnits` and
  * tagged with the contributing recipe(s) so the UI can show provenance.
- *
- * For hub-spoke we read `salesFactor` off every linked receiver — each
- * spoke "owes" us a fraction of the day's bake, so a +10 hub forecast
- * means roughly +`salesFactor*10` extra units to dispatch to that spoke.
- * Spokes whose factor would round their delta to 0 are dropped to keep
- * the chip row terse.
  */
 export function computeDownstreamImpact(
   siteId: SiteId,
@@ -96,7 +84,6 @@ export function computeDownstreamImpact(
       skuId,
       deltaUnits,
       ingredients: [],
-      spokes: [],
       bench: undefined,
       isEmpty: true,
     };
@@ -152,26 +139,6 @@ export function computeDownstreamImpact(
     ingredients.sort((a, b) => Math.abs(b.deltaQty) - Math.abs(a.deltaQty));
   }
 
-  // Hub-spoke: only meaningful when the active site is the Hub. Spokes
-  // looking at their own forecast don't change anyone else's bake — the
-  // hub's number is the upstream lever.
-  const spokes: SpokeImpact[] = [];
-  const site = getSite(siteId);
-  if (site?.type === 'HUB') {
-    const receivers = linkedReceiversFor(siteId);
-    for (const r of receivers) {
-      const factor = r.salesFactor ?? 0.4;
-      const spokeDelta = Math.round(deltaUnits * factor);
-      if (spokeDelta === 0) continue;
-      spokes.push({
-        spokeId: r.id,
-        spokeName: r.name,
-        deltaUnits: spokeDelta,
-      });
-    }
-    spokes.sort((a, b) => Math.abs(b.deltaUnits) - Math.abs(a.deltaUnits));
-  }
-
   const bench: BenchImpact | undefined = recipe
     ? {
         category: recipe.category,
@@ -190,9 +157,8 @@ export function computeDownstreamImpact(
     skuId,
     deltaUnits,
     ingredients,
-    spokes,
     bench,
-    isEmpty: ingredients.length === 0 && spokes.length === 0,
+    isEmpty: ingredients.length === 0,
   };
 }
 

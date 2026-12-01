@@ -4,8 +4,8 @@
  * AdjustmentRow — appears inline beneath the selected cell of the
  * HorizonGrid. It is the surface that makes forecasting feel like the
  * spine of the product: nudge the number here and the cascade across
- * ingredients, hub-spoke allocations, and the bench schedule narrates
- * itself underneath.
+ * ingredients and the bench schedule narrates itself underneath. The
+ * change is for the selected shop only.
  *
  * Three parts, left → right:
  *   1. Stepper       — −/+ buttons + raw value, with a "reset to Quinn"
@@ -16,10 +16,10 @@
  *                      on tomorrow's order · +2 ciabatta…").
  *   3. Chips         — a flat row of impact chips for the cases where
  *                      the narrative compresses too far. Ingredients
- *                      first, then per-spoke allocations.
+ *                      first, then the bench.
  *
  * A change only counts once the manager picks a reason and saves it.
- * Saving keeps Edify's figure beside theirs and sends the change to the
+ * Saving keeps Pret's figure beside theirs and sends the change to the
  * Spoke's order for the Hub and to the Hub's plan.
  */
 
@@ -34,6 +34,7 @@ import {
   reasonsFor,
   useForecastAdjustments,
 } from '@/components/Pret/forecastAdjustments';
+import { planFor, ruleName } from '@/components/Pret/forecastToPlan';
 import { computeDownstreamImpact } from './downstream';
 import type { ForecastRow } from './accuracy';
 
@@ -99,16 +100,15 @@ export default function AdjustmentRow({
   );
 
   const dow = dayOfWeek(date);
+  const plan = planFor(siteId, row.recipe, currentValue);
+  const showPlan = hasDelta || plan.steps.length > 0;
 
-  // The narrative sentence — composed from the impact result. Falls
-  // back to the "no effect yet" copy when the manager hasn't moved
-  // off baseline, which is the state the row mounts in.
+  // The narrative sentence, composed from the impact result. Nothing
+  // shows until the manager moves off baseline.
   const narrative = (() => {
-    if (!hasDelta) {
-      return `Baseline forecast is ${baseValue} ${row.recipe.name.toLowerCase()} for ${dow}. Use −/+ to test alternatives — the cascade will show here.`;
-    }
+    if (!hasDelta) return null;
     if (impact.isEmpty) {
-      return `${signed(delta)} on ${dow}'s ${row.recipe.name.toLowerCase()} — no ingredient or hub-spoke cascade modelled for this recipe yet.`;
+      return `${signed(delta)} on ${dow}'s ${row.recipe.name.toLowerCase()} — no ingredient change modelled for this recipe yet.`;
     }
     const parts: string[] = [];
     if (impact.ingredients.length > 0) {
@@ -120,14 +120,6 @@ export default function AdjustmentRow({
           ? `, +${impact.ingredients.length - 2} more`
           : '';
       parts.push(`${top}${more} on ${dow}'s order`);
-    }
-    if (impact.spokes.length > 0) {
-      const top = impact.spokes.slice(0, 2)
-        .map(s => `${signedUnits(s.deltaUnits)} to ${s.spokeName}`)
-        .join(', ');
-      const more =
-        impact.spokes.length > 2 ? `, +${impact.spokes.length - 2} more spokes` : '';
-      parts.push(`${top}${more}`);
     }
     return `${signed(delta)} ${row.recipe.name.toLowerCase()} → ${parts.join(' · ')}.`;
   })();
@@ -164,7 +156,7 @@ export default function AdjustmentRow({
             title="Reset this day's forecast to the baseline."
           >
             <RotateCcw size={12} />
-            Back to Edify&apos;s {baseValue}
+            Back to Pret&apos;s {baseValue}
           </button>
         )}
         <button
@@ -176,6 +168,8 @@ export default function AdjustmentRow({
           <HelpCircle size={13} />
           Why this number?
         </button>
+        {narrative && (
+        <>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-text-muted)' }}>
           <ArrowRight size={13} />
           <span>Cascade preview</span>
@@ -192,9 +186,23 @@ export default function AdjustmentRow({
         >
           {narrative}
         </p>
+        </>
+        )}
       </div>
 
-      {/* Chip row — ingredients + spokes */}
+      {showPlan && (
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-primary)' }}>
+          Plan after Edify&apos;s production rules: <strong>{plan.planned}</strong>
+          {plan.steps.length > 0 && (
+            <span style={{ color: 'var(--color-text-secondary)' }}>
+              {' '}
+              ({plan.steps.map(st => ruleName(st.rule).toLowerCase()).join(', ')})
+            </span>
+          )}
+        </p>
+      )}
+
+      {/* Chip row — ingredients + bench */}
       {hasDelta && !impact.isEmpty && (
         <div
           style={{
@@ -215,14 +223,6 @@ export default function AdjustmentRow({
               }
             />
           ))}
-          {impact.spokes.map(s => (
-            <Chip
-              key={s.spokeId}
-              tone="spoke"
-              label={`${signedUnits(s.deltaUnits)} → ${s.spokeName}`}
-              title={`Allocation derived from sales factor`}
-            />
-          ))}
           {impact.bench && (
             <Chip
               tone="bench"
@@ -237,7 +237,7 @@ export default function AdjustmentRow({
         <p style={savedLine} role="status">
           <Check size={13} aria-hidden />
           <span>
-            Edify {saved.edify} · {saved.by} changed it to {saved.value} ·{' '}
+            Pret {saved.edify} · {saved.by} changed it to {saved.value} ·{' '}
             <strong>{saved.reason}</strong> · {formatAdjustedAt(saved.at)}. Sent to the order for the Hub and the
             Hub&apos;s plan.
           </span>
@@ -247,7 +247,7 @@ export default function AdjustmentRow({
       {hasDelta && !savedHere && (
         <fieldset style={reasonBox}>
           <legend style={reasonLegend}>
-            Why are you {currentValue > baseValue ? 'raising' : 'lowering'} Edify&apos;s {baseValue} to {currentValue}?
+            Why are you {currentValue > baseValue ? 'raising' : 'lowering'} Pret&apos;s {baseValue} to {currentValue}?
           </legend>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {reasons.map(r => (
@@ -270,7 +270,7 @@ export default function AdjustmentRow({
           <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
             {reason === NONE_OF_THESE
               ? 'Support Centre reviews these each week to see which reasons the list is missing.'
-              : `Edify keeps its ${baseValue} beside yours, so the Result tab can show whether the change helped.`}
+              : `Pret's ${baseValue} stays beside yours, so the Result tab can show whether the change helped.`}
           </p>
         </fieldset>
       )}
@@ -333,7 +333,7 @@ function Chip({
   label,
   title,
 }: {
-  tone: 'add' | 'remove' | 'spoke' | 'bench';
+  tone: 'add' | 'remove' | 'bench';
   label: string;
   title?: string;
 }) {
@@ -347,11 +347,6 @@ function Chip({
       bg: 'var(--color-error-light)',
       border: 'var(--color-error-border)',
       color: 'var(--color-error)',
-    },
-    spoke: {
-      bg: 'var(--color-info-light)',
-      border: 'transparent',
-      color: 'var(--color-info)',
     },
     bench: {
       bg: 'var(--color-bg-hover)',
@@ -483,9 +478,4 @@ const whyBtn: React.CSSProperties = {
 function signed(n: number): string {
   if (n === 0) return '0';
   return n > 0 ? `+${n}` : `${n}`;
-}
-
-function signedUnits(n: number): string {
-  if (n === 0) return '0 units';
-  return n > 0 ? `+${n} units` : `${n} units`;
 }

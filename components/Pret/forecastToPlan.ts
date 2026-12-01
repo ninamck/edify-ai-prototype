@@ -4,8 +4,9 @@ import { LOWER_REASONS, RAISE_REASONS, type DayForecastChange, type ForecastAdju
 
 /**
  * Support Centre's "forecast to plan" view: for each product, shop and past
- * day, Edify's forecast, the manager's number after their changes, the
- * number after Pret's production rules, and what sold.
+ * day, Pret's forecast (Pret sends it to Edify), the manager's number after
+ * their changes, the number after Edify applies the production rules, and
+ * what sold.
  *
  * The production rules are placeholders until Pret confirms its real ones.
  */
@@ -48,7 +49,7 @@ export type ShopLine = {
   name: string;
   category: ProductionRecipe['category'];
   edify: number;
-  /** The manager's number: their product change, else their whole-day change, else Edify's. */
+  /** The manager's number: their product change, else their whole-day change, else Pret's forecast. */
   manager: number;
   managerReason: string | null;
   planned: number;
@@ -118,6 +119,12 @@ function applyRules(site: Site, recipe: ProductionRecipe, value: number): { plan
     v = trays;
   }
   return { planned: v, steps };
+}
+
+/** What a shop's number becomes once the production rules have run. */
+export function planFor(siteId: string, recipe: ProductionRecipe, value: number): { planned: number; steps: RuleStep[] } {
+  const site = PRET_SITES.find(s => s.id === siteId);
+  return site ? applyRules(site, recipe, value) : { planned: value, steps: [] };
 }
 
 export function buildShopLines(

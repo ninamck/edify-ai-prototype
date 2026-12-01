@@ -21,8 +21,6 @@ type Filter = 'all' | 'undone' | 'managers' | 'rules-only';
 const n = (v: number) => v.toLocaleString('en-GB');
 const signed = (v: number) => (v > 0 ? `+${n(v)}` : v < 0 ? `−${n(Math.abs(v))}` : '–');
 const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-const moved = (v: number) => (v >= 0 ? `added ${n(v)}` : `took off ${n(Math.abs(v))}`);
-
 function dayLabel(iso: string, i: number) {
   const d = new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   return i === 0 ? `Yesterday, ${d}` : d;
@@ -41,10 +39,10 @@ function matches(p: ProductFlow, f: Filter) {
 }
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All products' },
-  { id: 'undone', label: "A rule undid a manager's change" },
-  { id: 'managers', label: 'Changed by managers' },
-  { id: 'rules-only', label: 'Changed by rules only' },
+  { id: 'all', label: 'All' },
+  { id: 'undone', label: 'Rule undid a manager' },
+  { id: 'managers', label: 'Managers changed' },
+  { id: 'rules-only', label: 'Rules only' },
 ];
 
 export default function ForecastToPlanPage() {
@@ -74,20 +72,21 @@ export default function ForecastToPlanPage() {
   const matching = products.filter(p => matches(p, filter));
   const visible = showAll ? matching : matching.slice(0, 20);
   const allShops = shop === 'all';
-  const shopCount = new Set(lines.map(l => l.siteId)).size;
   const managerMove = totals.manager - totals.edify;
   const rulesMove = totals.planned - totals.manager;
   const toggle = (skuId: string) => setOpen(open === skuId ? null : skuId);
+  const pickFilter = (f: Filter) => {
+    setFilter(f);
+    setShowAll(false);
+  };
   const scale = scaleFor(matching);
 
   return (
-    <div style={ui.page}>
+    <div style={{ ...ui.page, gap: 20 }}>
       <header style={{ display: 'flex', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
           <h1 style={ui.h1}>Forecast to plan</h1>
-          <p style={{ ...ui.lede, fontSize: 14 }}>
-            How each product got from Edify&apos;s forecast to the plan, and what sold.
-          </p>
+          <p style={{ ...ui.lede, fontSize: 14 }}>What managers and production rules changed, and what sold.</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <label style={ui.field}>
@@ -110,38 +109,49 @@ export default function ForecastToPlanPage() {
         </div>
       </header>
 
-      <section style={ui.card} aria-label="The day in numbers">
-        <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(5, minmax(0, 1fr))', gap: 16 }}>
-          <Figure label="Edify forecast" value={n(totals.edify)} />
-          <Figure label="Managers changed it by" value={signed(managerMove)} />
-          <Figure label="Rules changed it by" value={signed(rulesMove)} />
-          <Figure label="Plan" value={n(totals.planned)} strong />
-          <Figure label="Sold" value={n(totals.sold)} note={`${n(totals.planned - totals.sold)} left over`} />
-        </dl>
-        <p style={leadText}>
-          {allShops ? `Across ${shopCount} shops, managers` : 'Managers'} {moved(managerMove)} items with{' '}
-          {plural(totals.managerChanges, 'change', 'changes')}, and production rules {moved(rulesMove)}.
-          {counts.undone > 0 && <> On <strong>{plural(counts.undone, 'product', 'products')}</strong>, a rule took back a manager&apos;s change.</>}
-        </p>
-      </section>
+      <dl
+        aria-label="The day in numbers"
+        style={{
+          ...ui.card, padding: 0, margin: 0, overflow: 'hidden', display: 'grid', gap: 1, background: 'var(--color-border-subtle)',
+          gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(5, minmax(0, 1fr))',
+        }}
+      >
+        <Figure label="Pret forecast" value={n(totals.edify)} />
+        <Figure label="Managers" value={signed(managerMove)} note={plural(totals.managerChanges, 'change', 'changes')} />
+        <Figure label="Production rules" value={signed(rulesMove)} />
+        <Figure label="Plan" value={n(totals.planned)} strong />
+        <Figure label="Sold" value={n(totals.sold)} note={`${n(totals.planned - totals.sold)} left over`} />
+      </dl>
+
+      {counts.undone > 0 && (
+        <div style={{
+          display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+          background: 'var(--color-warning-light)', border: '1px solid var(--color-warning-border)', borderRadius: 10, padding: '12px 16px',
+        }}>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-primary)' }}>
+            <strong>A production rule undid a manager&apos;s change on {plural(counts.undone, 'product', 'products')}.</strong>
+          </p>
+          {filter !== 'undone' && (
+            <button type="button" onClick={() => pickFilter('undone')} style={{ ...ui.primaryBtn, minHeight: 40 }}>
+              Show {counts.undone === 1 ? 'it' : `the ${counts.undone}`}
+            </button>
+          )}
+        </div>
+      )}
 
       <section style={ui.card} aria-labelledby="ftp-products">
-        <h2 id="ftp-products" style={ui.h2}>Products, biggest change first</h2>
-        <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {FILTERS.map(f => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => {
-                setFilter(f.id);
-                setShowAll(false);
-              }}
-              style={chip(filter === f.id)}
-            >
-              {f.label} ({counts[f.id]})
-            </button>
-          ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <h2 id="ftp-products" style={ui.h2}>Products</h2>
+            <p style={{ ...ui.muted, fontSize: 13, marginTop: 2 }}>Biggest change first</p>
+          </div>
+          <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {FILTERS.map(f => (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => pickFilter(f.id)} style={chip(filter === f.id)}>
+                {f.label} ({counts[f.id]})
+              </button>
+            ))}
+          </div>
         </div>
 
         {matching.length === 0 ? (
@@ -156,7 +166,7 @@ export default function ForecastToPlanPage() {
                     <Chevron open={open === p.skuId} />
                   </span>
                   <span style={phoneFacts}>
-                    Edify {n(p.edify)} · <Swatch color={MANAGERS} />Managers {signed(p.manager - p.edify)} · <Swatch color={RULES} />Rules {signed(p.planned - p.manager)}
+                    Pret {n(p.edify)} · <Swatch color={MANAGERS} />Managers {signed(p.manager - p.edify)} · <Swatch color={RULES} />Rules {signed(p.planned - p.manager)}
                   </span>
                   <span style={{ display: 'block', padding: '4px 0' }}><ChangeBars p={p} scale={scale} /></span>
                   <span style={phoneFacts}>
@@ -173,10 +183,12 @@ export default function ForecastToPlanPage() {
             <thead>
               <tr>
                 <th scope="col" style={{ ...ui.th, fontSize: 12.5 }}>Product</th>
-                <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Edify forecast</th>
+                <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Pret forecast</th>
                 <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}><Swatch color={MANAGERS} />Managers</th>
                 <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}><Swatch color={RULES} />Rules</th>
-                <th scope="col" style={{ ...ui.th, fontSize: 12.5, width: '22%' }}>Change from Edify, up to ±{scale}%</th>
+                <th scope="col" style={{ ...ui.th, fontSize: 12.5, width: '22%' }}>
+                  Change from Pret <span style={{ fontWeight: 400 }}>(bars to ±{scale}%)</span>
+                </th>
                 <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Plan</th>
                 <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Sold</th>
               </tr>
@@ -223,26 +235,27 @@ export default function ForecastToPlanPage() {
         )}
       </section>
 
-      <section style={ui.card} aria-labelledby="ftp-rules">
-        <h2 id="ftp-rules" style={ui.h2}>The production rules</h2>
-        <ul style={{ ...ui.list, gap: 6 }}>
+      <details style={ui.card}>
+        <summary style={{ cursor: 'pointer', minHeight: 24 }}>
+          <h2 style={{ ...ui.h2, display: 'inline' }}>Production rules ({PRODUCTION_RULES.length})</h2>
+        </summary>
+        <ul style={{ ...ui.list, gap: 8 }}>
           {PRODUCTION_RULES.map(r => (
             <li key={r.id} style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--color-text-primary)' }}>
               <strong>{r.name}.</strong> {r.sentence}
             </li>
           ))}
         </ul>
-        <p style={{ ...ui.muted, fontSize: 13 }}>Placeholder rules and values until Pret confirms its own.</p>
-      </section>
+      </details>
     </div>
   );
 }
 
 function Figure({ label, value, note, strong = false }: { label: string; value: string; note?: string; strong?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <dt style={{ fontSize: 13.5, color: 'var(--color-text-secondary)' }}>{label}</dt>
-      <dd style={{ margin: 0, fontSize: strong ? 30 : 26, fontWeight: 700, color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '14px 18px', background: strong ? 'var(--color-bg-hover)' : '#ffffff' }}>
+      <dt style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: strong ? 700 : 400 }}>{label}</dt>
+      <dd style={{ margin: 0, fontSize: strong ? 28 : 22, lineHeight: 1.2, fontWeight: 700, color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>
         {value}
       </dd>
       {note && <dd style={{ margin: 0, fontSize: 13.5, color: 'var(--color-text-secondary)' }}>{note}</dd>}
@@ -271,7 +284,7 @@ function Swatch({ color }: { color: string }) {
   return <span aria-hidden style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: color, marginRight: 5, verticalAlign: 0 }} />;
 }
 
-/** Managers' change on top, the rules' change below, both from Edify's forecast in the middle. */
+/** Managers' change on top, the rules' change below, both from Pret's forecast in the middle. */
 function ChangeBars({ p, scale }: { p: ProductFlow; scale: number }) {
   const bar = (delta: number, color: string) => {
     const pct = p.edify > 0 ? (delta / p.edify) * 100 : 0;
@@ -319,7 +332,7 @@ function Flags({ p, allShops }: { p: ProductFlow; allShops: boolean }) {
     <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
       {p.undoneShops > 0 && (
         <span style={{ ...ui.pill('warn'), fontSize: 12.5 }}>
-          {allShops ? `A rule undid a manager's change in ${plural(p.undoneShops, 'shop', 'shops')}` : "A rule undid the manager's change"}
+          {allShops ? `Rule undid a manager · ${plural(p.undoneShops, 'shop', 'shops')}` : 'Rule undid the manager'}
         </span>
       )}
       {soldOut && (
@@ -345,7 +358,7 @@ function managerLine(p: ProductFlow, allShops: boolean): string {
 
 function Detail({ p, allShops, phone }: { p: ProductFlow; allShops: boolean; phone: boolean }) {
   const steps: { label: string; value: string; sub?: string; total?: boolean }[] = [
-    { label: 'Edify forecast', value: n(p.edify), total: true },
+    { label: 'Pret forecast', value: n(p.edify), total: true },
     { label: 'Managers', value: signed(p.manager - p.edify), sub: managerLine(p, allShops) },
     ...(p.rules.length === 0
       ? [{ label: 'Production rules', value: signed(0), sub: 'No changes' }]
@@ -409,7 +422,7 @@ function Detail({ p, allShops, phone }: { p: ProductFlow; allShops: boolean; pho
             <thead>
               <tr>
                 <th scope="col" style={{ ...ui.th, fontSize: 12.5 }}>Shop</th>
-                <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Edify</th>
+                <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Pret</th>
                 <th scope="col" style={{ ...ui.th, fontSize: 12.5 }}>Manager</th>
                 <th scope="col" style={{ ...ui.th, fontSize: 12.5 }}>Rules</th>
                 <th scope="col" style={{ ...ui.thNum, fontSize: 12.5 }}>Plan</th>
@@ -445,7 +458,7 @@ function Detail({ p, allShops, phone }: { p: ProductFlow; allShops: boolean; pho
           </table>
           {unchanged > 0 && (
             <p style={{ margin: '8px 0 0', fontSize: 13.5, color: 'var(--color-text-secondary)' }}>
-              {plural(unchanged, 'other shop', 'other shops')} kept Edify&apos;s forecast.
+              {plural(unchanged, 'other shop', 'other shops')} kept Pret&apos;s forecast.
             </p>
           )}
         </div>
@@ -454,7 +467,6 @@ function Detail({ p, allShops, phone }: { p: ProductFlow; allShops: boolean; pho
   );
 }
 
-const leadText: CSSProperties = { margin: 0, fontSize: 15, lineHeight: 1.5, color: 'var(--color-text-primary)' };
 const cell: CSSProperties = { ...ui.td, padding: '11px 10px', verticalAlign: 'top' };
 const cellNum: CSSProperties = { ...cell, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const shopCell: CSSProperties = { ...ui.td, padding: '8px 8px', fontSize: 13.5, lineHeight: 1.4 };

@@ -54,11 +54,11 @@ type Props = {
   date: string;
   /** Relative label from the day picker ("Today", "Tomorrow", "Mon 27 Apr"). */
   dateLabel: string;
-  /** Operator-applied total-level multiplier (1.0 = Edify's baseline). */
+  /** Operator-applied total-level multiplier (1.0 = Pret's forecast). */
   multiplier: number;
   /** The manager's saved whole-day change for this shop and day, if any. */
   change?: DayForecastChange;
-  /** Save a whole-day change with its reason. `null` goes back to Edify's. */
+  /** Save a whole-day change with its reason. `null` goes back to Pret's. */
   onSaveChange: (change: { edify: number; value: number; reason: string } | null) => void;
   /** The recent-trend chart, shown inside "Why this number?". */
   trend?: React.ReactNode;
@@ -196,12 +196,12 @@ export default function ForwardForecastCard({
             <strong style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>
               {changePct >= 0 ? 'Up' : 'Down'} {Math.abs(changePct)}%
             </strong>{' '}
-            on Edify&apos;s {formatCurrency(baseline.revenue)} · {change.reason} · {change.by}
+            on Pret&apos;s {formatCurrency(baseline.revenue)} · {change.reason} · {change.by}
           </span>
           <button
             type="button"
             onClick={() => onSaveChange(null)}
-            aria-label={`Undo, go back to Edify's ${formatCurrency(baseline.revenue)}`}
+            aria-label={`Undo, go back to Pret's ${formatCurrency(baseline.revenue)}`}
             style={linkButton}
           >
             Undo
@@ -260,7 +260,7 @@ export default function ForwardForecastCard({
           style={{ display: 'flex', flexDirection: 'column', gap: 28, marginTop: 24 }}
         >
           {signals.length > 0 && (
-            <DetailSection title="What it's based on">
+            <DetailSection title="What Pret's forecast is based on">
               <SignalList signals={signals} />
             </DetailSection>
           )}
@@ -312,7 +312,7 @@ function RevenueEditor({
   current: number;
   baseline: number;
   initialReason: string | null;
-  /** `reason` is null when the figure is back at Edify's. */
+  /** `reason` is null when the figure is back at Pret's. */
   onSave: (value: number, reason: string | null) => void;
   onCancel: () => void;
 }) {
@@ -384,7 +384,7 @@ function RevenueEditor({
             }}
           />
         </div>
-        <div role="group" aria-label="Change from Edify's forecast" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div role="group" aria-label="Change from Pret's forecast" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {NUDGES.map(pct => {
             const active = draftPct === pct;
             return (
@@ -410,7 +410,7 @@ function RevenueEditor({
         </div>
       </div>
       <p id={`${inputId}-hint`} style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)' }}>
-        Edify&apos;s forecast is {formatCurrency(baseline)}
+        Pret&apos;s forecast is {formatCurrency(baseline)}
         {draftPct != null && draftPct !== 0 && (
           <>
             , so this is {draftPct > 0 ? 'up' : 'down'} {Math.abs(draftPct)}%
@@ -639,14 +639,14 @@ const SIGNAL_PHRASE: Record<DemandSignal, string> = {
   promo: 'a promotion',
 };
 
-/** "Mostly based on sales on recent Thursdays (88%), then the weather (5%)." */
+/** "Pret's forecast is mostly based on sales on recent Thursdays (88%), then the weather (5%)." */
 function whySentence(signals: AggregatedSignal[], weekday: string): string | null {
   const [first, second] = signals;
   if (!first) return null;
   const phrase = (s: AggregatedSignal) =>
     s.signal === 'sales-history' ? `sales on recent ${weekday}s` : SIGNAL_PHRASE[s.signal];
   const pct = (s: AggregatedSignal) => `${Math.round(s.share * 100)}%`;
-  const lead = `Mostly based on ${phrase(first)} (${pct(first)})`;
+  const lead = `Pret's forecast is mostly based on ${phrase(first)} (${pct(first)})`;
   return second ? `${lead}, then ${phrase(second)} (${pct(second)}).` : `${lead}.`;
 }
 

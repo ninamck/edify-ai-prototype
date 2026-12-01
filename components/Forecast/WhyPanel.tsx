@@ -37,7 +37,6 @@ import { X } from 'lucide-react';
 import {
   DEMO_TODAY,
   dayOffset,
-  dayOfWeek,
   forecastFor,
   type DemandSignal,
   type SiteId,
@@ -48,7 +47,7 @@ import {
   comparableDay,
   fullDayName,
   lastThreeSameWeekdays,
-  sameWeekdayAverage,
+  shortDate,
   soldOutYesterday,
 } from '@/components/Pret/forecastFacts';
 import { useShopEvents } from '@/components/Pret/shopEvents';
@@ -112,7 +111,7 @@ function DrawerBody({
   const forecast = useMemo(() => forecastFor(siteId, row.skuId, date), [siteId, row.skuId, date]);
 
   const sparklineDates = useMemo(
-    () => Array.from({ length: SPARKLINE_DAYS }, (_, i) => dayOffset(-(SPARKLINE_DAYS - 1 - i), DEMO_TODAY)),
+    () => Array.from({ length: SPARKLINE_DAYS }, (_, i) => dayOffset(-(SPARKLINE_DAYS - i), DEMO_TODAY)),
     [],
   );
   const sparkline = useMemo(
@@ -164,32 +163,23 @@ function DrawerBody({
           fontFamily: 'var(--font-primary)',
         }}
       >
-        {/* Header */}
         <header
           style={{
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 12,
-            padding: '16px 18px',
+            padding: '18px 20px 14px',
             borderBottom: '1px solid var(--color-border-subtle)',
           }}
         >
           <div style={{ minWidth: 0, flex: 1 }}>
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: 'var(--color-text-muted)',
-              }}
-            >
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}>
               Why this number?
-            </span>
+            </p>
             <h2
               style={{
-                margin: '4px 0 2px',
+                margin: '2px 0 0',
                 fontSize: 18,
                 fontWeight: 700,
                 color: 'var(--color-text-primary)',
@@ -201,9 +191,7 @@ function DrawerBody({
             >
               {row.recipe.name}
             </h2>
-            <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-              {dayOfWeek(date)} · {date} · {row.category}
-            </span>
+            <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--color-text-secondary)' }}>{longDate(date)}</p>
           </div>
           <button
             type="button"
@@ -213,8 +201,8 @@ function DrawerBody({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 32,
-              height: 32,
+              width: 36,
+              height: 36,
               border: '1px solid var(--color-border)',
               borderRadius: 8,
               background: '#ffffff',
@@ -222,166 +210,111 @@ function DrawerBody({
               cursor: 'pointer',
             }}
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
 
-        <div
-          style={{
-            padding: '16px 18px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 18,
-            overflowY: 'auto',
-            flex: 1,
-          }}
-        >
+        <div style={{ padding: '0 20px 24px', overflowY: 'auto', flex: 1 }}>
           {!forecast ? (
-            <p style={{ fontSize: 13, color: 'var(--color-text-muted)', margin: 0 }}>
-              No forecast on file for {dayOfWeek(date)} {date}.
+            <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '18px 0 0' }}>
+              No forecast on file for {longDate(date)}.
             </p>
           ) : (
             <>
-              {/* Projected qty headline */}
-              <section
-                style={{
-                  background: 'var(--color-bg-hover)',
-                  border: '1px solid var(--color-border-subtle)',
-                  borderRadius: 8,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  gap: 10,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 30,
-                    fontWeight: 800,
-                    color: 'var(--color-text-primary)',
-                    fontVariantNumeric: 'tabular-nums',
-                    lineHeight: 1,
-                  }}
-                >
-                  {forecast.projectedUnits.toLocaleString()}
-                </span>
-                <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                  units projected · status{' '}
+              <section style={{ padding: '18px 0' }}>
+                <p style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span
                     style={{
-                      fontWeight: 600,
-                      color: forecast.status === 'confirmed' ? 'var(--color-success)' : 'var(--color-warning)',
+                      fontSize: 36,
+                      fontWeight: 700,
+                      color: 'var(--color-text-primary)',
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1,
                     }}
                   >
-                    {forecast.status}
+                    {forecast.projectedUnits.toLocaleString('en-GB')}
                   </span>
-                </span>
+                  <span style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Pret&apos;s forecast</span>
+                </p>
+                {normalisedSignals.length > 0 && (
+                  <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.5, color: 'var(--color-text-primary)' }}>
+                    {whyLine(normalisedSignals)}
+                  </p>
+                )}
               </section>
 
               <FactsSection siteId={siteId} skuId={row.skuId} date={date} />
 
-              {/* Signal stack */}
-              <section>
-                <SectionHeader title="Signals driving this forecast" />
-                {normalisedSignals.length === 0 ? (
-                  <p style={{ fontSize: 13, color: 'var(--color-text-muted)', margin: '6px 0 0' }}>
-                    No signal weights recorded for this entry.
-                  </p>
-                ) : (
-                  <ul
-                    style={{
-                      listStyle: 'none',
-                      margin: 0,
-                      padding: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                    }}
-                  >
+              {normalisedSignals.length > 0 && (
+                <Section title="What Pret's forecast is based on">
+                  <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {normalisedSignals.map(s => (
                       <li key={s.signal}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'baseline',
-                            gap: 8,
-                            marginBottom: 4,
-                          }}
-                        >
-                          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span style={{ width: 120, flexShrink: 0, fontSize: 14, color: 'var(--color-text-primary)' }}>
                             {SIGNAL_LABELS[s.signal] ?? s.signal}
                           </span>
-                          <span style={{ fontSize: 12, color: 'var(--color-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                          <span
+                            aria-hidden
+                            style={{ flex: 1, height: 6, background: 'var(--color-bg-hover)', borderRadius: 3, overflow: 'hidden' }}
+                          >
+                            <span
+                              style={{
+                                display: 'block',
+                                width: `${Math.max(2, s.pct)}%`,
+                                height: '100%',
+                                background: 'var(--color-accent-active)',
+                              }}
+                            />
+                          </span>
+                          <span style={{ width: 40, textAlign: 'right', fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                             {Math.round(s.pct)}%
                           </span>
                         </div>
-                        <div
-                          style={{
-                            height: 8,
-                            background: 'var(--color-bg-hover)',
-                            borderRadius: 4,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: `${Math.max(2, s.pct)}%`,
-                              height: '100%',
-                              background: 'var(--color-accent-active)',
-                              transition: 'width 0.22s ease-out',
-                            }}
-                          />
-                        </div>
-                        {s.note && (
-                          <span
-                            style={{
-                              display: 'block',
-                              fontSize: 12,
-                              color: 'var(--color-text-secondary)',
-                              marginTop: 4,
-                              lineHeight: 1.4,
-                            }}
-                          >
+                        {s.note && s.pct >= 10 && s.signal !== 'sales-history' && (
+                          <p style={{ margin: '4px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--color-text-secondary)' }}>
                             {s.note}
-                          </span>
+                          </p>
                         )}
                       </li>
                     ))}
                   </ul>
-                )}
-              </section>
-
-              {/* By-phase breakdown */}
-              {forecast.byPhase && (
-                <section>
-                  <SectionHeader title="When in the day" />
-                  <PhaseBars byPhase={forecast.byPhase} total={forecast.projectedUnits} />
-                </section>
+                </Section>
               )}
 
-              {/* Sparkline */}
-              <section>
-                <SectionHeader title={`Last ${SPARKLINE_DAYS} days · forecast vs actual`} />
+              {forecast.byPhase && (
+                <Section title="When it sells">
+                  <PhaseBars byPhase={forecast.byPhase} total={forecast.projectedUnits} />
+                </Section>
+              )}
+
+              <Section title={`Last ${SPARKLINE_DAYS} days`}>
+                <SparklineSummary points={sparkline} />
                 <Sparkline points={sparkline} />
-                <p
-                  style={{
-                    margin: '8px 0 0',
-                    fontSize: 12,
-                    color: 'var(--color-text-muted)',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Solid line is the prior forecast for each day. Dotted line is what
-                  actually sold (synthesised from the till feed). The closer they sit, the
-                  less work the model needs from a manager override.
-                </p>
-              </section>
+              </Section>
             </>
           )}
         </div>
       </motion.aside>
     </>
   );
+}
+
+/** "Mostly sales history (88%), then the weather (5%)." */
+function whyLine(signals: Array<{ signal: DemandSignal; pct: number }>): string {
+  const [first, second] = signals;
+  const name = (s: { signal: DemandSignal }) => (SIGNAL_LABELS[s.signal] ?? s.signal).toLowerCase();
+  const lead = `Mostly ${name(first)} (${Math.round(first.pct)}%)`;
+  return second && second.pct >= 1 ? `${lead}, then ${name(second)} (${Math.round(second.pct)}%).` : `${lead}.`;
+}
+
+function longDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
 }
 
 /**
@@ -397,81 +330,77 @@ function FactsSection({ siteId, skuId, date }: { siteId: SiteId; skuId: string; 
   const change = useForecastAdjustments().find(siteId, skuId, date);
   const dow = fullDayName(date);
   return (
-    <section>
-      <SectionHeader title="What Edify looked at" />
-      <dl style={factList}>
-        <div style={factRow}>
-          <dt style={factLabel}>Sold on the last 3 {dow}s</dt>
-          <dd style={factValue}>
-            {sales.map(x => x.sold).join(', ')}
-            <span style={factHint}> · about {sameWeekdayAverage(sales)} on a {dow}</span>
-          </dd>
-        </div>
-        <div style={factRow}>
-          <dt style={factLabel}>{comparable.label}</dt>
-          <dd style={factValue}>{comparable.sold} sold</dd>
-        </div>
-        {soldOut && (
-          <div style={{ ...factRow, ...factAlert }}>
-            <dt style={factLabel}>Sold out yesterday</dt>
-            <dd style={factValue}>
-              Sold out at {soldOut.at}, made {soldOut.made} and sold {soldOut.sold}. Edify has added {soldOut.uplift} for the
-              demand it couldn&apos;t see.
-            </dd>
-          </div>
-        )}
-        {events.map(ev => (
-          <div key={ev.id} style={{ ...factRow, ...factAlert }}>
-            <dt style={factLabel}>{ev.kind === 'closure' ? 'Closure' : 'Event'}</dt>
-            <dd style={factValue}>
-              {ev.name}: {ev.effectPct > 0 ? '+' : ''}{ev.effectPct}% expected. Added by {ev.addedBy}.
-            </dd>
-          </div>
-        ))}
+    <Section title="Past sales">
+      {(soldOut || events.length > 0) && (
+        <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {soldOut && (
+            <li style={alert}>
+              <strong style={{ fontWeight: 700 }}>Sold out yesterday at {soldOut.at}.</strong> Made {soldOut.made}, sold{' '}
+              {soldOut.sold}. Pret&apos;s forecast added {soldOut.uplift} for the demand it couldn&apos;t see.
+            </li>
+          )}
+          {events.map(ev => (
+            <li key={ev.id} style={alert}>
+              <strong style={{ fontWeight: 700 }}>
+                {ev.kind === 'closure' ? 'Closure' : 'Event'}: {ev.name}.
+              </strong>{' '}
+              {ev.effectPct > 0 ? '+' : ''}
+              {ev.effectPct}% expected. Added by {ev.addedBy}.
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl style={{ margin: 0 }}>
+        <Fact label={`Last 3 ${dow}s`} value={sales.map(x => x.sold).join(', ')} />
+        <Fact label={comparable.label} value={`${comparable.sold}`} />
         {change && (
-          <div style={factRow}>
-            <dt style={factLabel}>Your change</dt>
-            <dd style={factValue}>
-              Edify {change.edify}, {change.by} set {change.value}: {change.reason}. {formatAdjustedAt(change.at)}.
-            </dd>
-          </div>
+          <Fact
+            label="Changed"
+            value={`${change.edify} to ${change.value}`}
+            hint={`${change.reason} · ${change.by} · ${formatAdjustedAt(change.at)}`}
+          />
         )}
       </dl>
-      <a href="/forecast/events" style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 600, color: 'var(--color-accent-active)' }}>
+      <a
+        href="/forecast/events"
+        style={{ display: 'inline-block', marginTop: 10, fontSize: 14, fontWeight: 600, color: 'var(--color-accent-active)' }}
+      >
         Add an event or closure
       </a>
-    </section>
+    </Section>
   );
 }
 
-const factList: React.CSSProperties = { margin: 0, display: 'flex', flexDirection: 'column', gap: 8 };
-const factRow: React.CSSProperties = {
-  padding: '8px 10px',
-  border: '1px solid var(--color-border-subtle)',
-  borderRadius: 8,
-};
-const factAlert: React.CSSProperties = {
-  background: 'var(--color-warning-light)',
-  borderColor: 'var(--color-warning-border)',
-};
-const factLabel: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-secondary)' };
-const factValue: React.CSSProperties = { margin: '2px 0 0', fontSize: 13, color: 'var(--color-text-primary)', lineHeight: 1.45 };
-const factHint: React.CSSProperties = { color: 'var(--color-text-secondary)' };
-
-function SectionHeader({ title }: { title: string }) {
+function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <h3
-      style={{
-        margin: '0 0 8px',
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        color: 'var(--color-text-muted)',
-      }}
-    >
-      {title}
-    </h3>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0' }}>
+      <dt style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>{label}</dt>
+      <dd style={{ margin: 0, textAlign: 'right', fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+        {hint && (
+          <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--color-text-secondary)' }}>{hint}</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+const alert: React.CSSProperties = {
+  padding: '10px 12px',
+  fontSize: 14,
+  lineHeight: 1.45,
+  background: 'var(--color-warning-light)',
+  border: '1px solid var(--color-warning-border)',
+  borderRadius: 8,
+  color: 'var(--color-text-primary)',
+};
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section style={{ padding: '18px 0', borderTop: '1px solid var(--color-border-subtle)' }}>
+      <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' }}>{title}</h3>
+      {children}
+    </section>
   );
 }
 
@@ -482,59 +411,67 @@ function PhaseBars({
   byPhase: { morning: number; midday: number; afternoon: number };
   total: number;
 }) {
-  const phases: Array<{ key: keyof typeof byPhase; label: string }> = [
-    { key: 'morning', label: `Morning ${DAYPARTS.morning.hours}` },
-    { key: 'midday', label: `Midday ${DAYPARTS.midday.hours}` },
-    { key: 'afternoon', label: `Afternoon ${DAYPARTS.afternoon.hours}` },
+  const phases: Array<{ key: keyof typeof byPhase; label: string; hours: string }> = [
+    { key: 'morning', label: 'Morning', hours: DAYPARTS.morning.hours },
+    { key: 'midday', label: 'Midday', hours: DAYPARTS.midday.hours },
+    { key: 'afternoon', label: 'Afternoon', hours: DAYPARTS.afternoon.hours },
   ];
   const denom = total > 0 ? total : 1;
+  const peak = phases.reduce((a, b) => (byPhase[b.key] > byPhase[a.key] ? b : a));
   return (
-    <div style={{ display: 'flex', gap: 8 }}>
-      {phases.map(p => {
-        const v = byPhase[p.key];
-        const pct = (v / denom) * 100;
-        return (
-          <div
-            key={p.key}
+    <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+      {phases.map(p => (
+        <div key={p.key}>
+          <dt style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
+            {p.label}
+            <span style={{ display: 'block', fontSize: 13 }}>{p.hours}</span>
+          </dt>
+          <dd
             style={{
-              flex: 1,
-              background: 'var(--color-bg-hover)',
-              border: '1px solid var(--color-border-subtle)',
-              borderRadius: 8,
-              padding: '8px 10px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
+              margin: '4px 0 0',
+              fontSize: 18,
+              fontWeight: p.key === peak.key ? 700 : 500,
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>
-              {p.label}
+            {byPhase[p.key]}{' '}
+            <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--color-text-secondary)' }}>
+              {Math.round((byPhase[p.key] / denom) * 100)}%
             </span>
-            <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-              {v}
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--color-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-              {Math.round(pct)}%
-            </span>
-          </div>
-        );
-      })}
-    </div>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** "Pret forecast 845, the shop sold 861." */
+function SparklineSummary({ points }: { points: Array<{ forecast: number; actual: number }> }) {
+  const forecast = points.reduce((a, p) => a + p.forecast, 0);
+  const sold = points.reduce((a, p) => a + p.actual, 0);
+  const gap = Math.round(((sold - forecast) / Math.max(forecast, 1)) * 100);
+  return (
+    <p style={{ margin: '0 0 8px', fontSize: 14, lineHeight: 1.5 }}>
+      Pret forecast {forecast.toLocaleString('en-GB')}, the shop sold {sold.toLocaleString('en-GB')}
+      <span style={{ color: 'var(--color-text-secondary)' }}>
+        {gap === 0 ? ', spot on.' : `, ${Math.abs(gap)}% ${gap > 0 ? 'more' : 'less'} than forecast.`}
+      </span>
+    </p>
   );
 }
 
 /**
  * Inline SVG sparkline — two lines, both 0-based.
  *  - solid: forecast
- *  - dotted: actual
+ *  - dotted: sold
  * Y axis scales to whichever line is taller in the window so the
  * visual variance reads honestly even when one side is large.
  */
 function Sparkline({ points }: { points: Array<{ date: string; forecast: number; actual: number }> }) {
   const width = 360;
-  const height = 96;
+  const height = 80;
   const padX = 8;
-  const padY = 10;
+  const padY = 8;
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
 
@@ -550,10 +487,12 @@ function Sparkline({ points }: { points: Array<{ date: string; forecast: number;
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.actual).toFixed(1)}`)
     .join(' ');
 
+  const first = points[0]?.date;
+  const last = points[points.length - 1]?.date;
+
   return (
     <div>
-      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label="Forecast vs actual sparkline">
-        {/* Baseline guide */}
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label="Forecast against sold, last 7 days">
         <line
           x1={padX}
           x2={width - padX}
@@ -562,11 +501,8 @@ function Sparkline({ points }: { points: Array<{ date: string; forecast: number;
           stroke="var(--color-border-subtle)"
           strokeWidth={1}
         />
-        {/* Forecast line */}
         <path d={forecastPath} stroke="var(--color-accent-active)" strokeWidth={2} fill="none" />
-        {/* Actual line — dotted */}
         <path d={actualPath} stroke="var(--color-success)" strokeWidth={2} fill="none" strokeDasharray="3 3" />
-        {/* Latest-day dots */}
         {points.length > 0 && (
           <>
             <circle cx={xAt(points.length - 1)} cy={yAt(points[points.length - 1].forecast)} r={3} fill="var(--color-accent-active)" />
@@ -574,15 +510,16 @@ function Sparkline({ points }: { points: Array<{ date: string; forecast: number;
           </>
         )}
       </svg>
-      {/* Legend + day labels */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--color-text-secondary)' }}>
-          <span style={{ width: 14, height: 2, background: 'var(--color-accent-active)' }} /> Forecast
-          <span style={{ width: 14, height: 2, background: 'var(--color-success)', marginLeft: 10 }} /> Actual
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 6, fontSize: 13, color: 'var(--color-text-secondary)' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span aria-hidden style={{ width: 14, height: 2, background: 'var(--color-accent-active)' }} /> Forecast
+          <span aria-hidden style={{ width: 14, height: 0, borderTop: '2px dashed var(--color-success)', marginLeft: 10 }} /> Sold
         </span>
-        <span style={{ fontSize: 11, color: 'var(--color-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-          {points[0]?.date} → {points[points.length - 1]?.date}
-        </span>
+        {first && last && (
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {shortDate(first)} to {shortDate(last)}
+          </span>
+        )}
       </div>
     </div>
   );
