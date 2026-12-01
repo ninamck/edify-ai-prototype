@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -143,6 +143,14 @@ function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; reco
 }
 
 export default function SupportCentreTasksPage() {
+  return (
+    <Suspense>
+      <TasksPage />
+    </Suspense>
+  );
+}
+
+function TasksPage() {
   const params = useSearchParams();
   const store = useChecklistStore();
   const [sent] = useSentTasks();
