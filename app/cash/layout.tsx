@@ -5,6 +5,7 @@ import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { CASH_TABS } from '@/components/Pret/cashTabs';
 import { useCashAudience } from '@/components/Pret/cashOperators';
+import CashDemoBar from '@/components/Pret/cash/CashDemoBar';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
@@ -26,6 +27,7 @@ export default function CashLayout({ children }: { children: React.ReactNode }) 
         <AreaTopBar title="Cash" tabs={CASH_TABS[audience]} backTo="/" />
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto', position: 'relative' }}>{children}</div>
       </div>
+      <CashDemoBar />
     </div>
   );
 }

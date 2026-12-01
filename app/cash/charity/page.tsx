@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -14,12 +15,12 @@ export default function CashCharityPage() {
   const { shop, rules } = cash;
   const [bagNo, setBagNo] = useState('');
   const [slipNo, setSlipNo] = useState('');
-  const [sign, setSign] = useState<Signature>({ name: '', pin: '' });
+  const [sign, setSign] = useState<Signature>({ name: '' });
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
   if (!shop) return <NoShop />;
-  const now = new Date();
+  const now = cashNow();
   const past = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now, cash.counts).filter(b => b.kind === 'charity').reverse();
   const last = Math.max(lastCharityDay(shop.siteId), ...past.map(b => b.day));
   const due = last + rules.charityEveryDays;
@@ -28,19 +29,19 @@ export default function CashCharityPage() {
   const problems: string[] = [];
   if (!/^\d{5,}$/.test(bagNo)) problems.push('Enter the coin-only bag number from the bag seal.');
   if (!/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
-  if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
     cash.setCounts(prev => [...prev, {
       id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'charity', qty: {}, totals: { GBP: CHARITY_RECORDED_VALUE },
-      countedBy: sign.name, signedWithPin: true, bagNo, slipNo, category: CHARITY_NAME,
+      countedBy: sign.name, managerSigned: true, bagNo, slipNo, category: CHARITY_NAME,
     }]);
     setSaved(`Charity box banked in bag ${bagNo}, slip ${slipNo}. It goes in the safe for Loomis.`);
     setBagNo('');
     setSlipNo('');
-    setSign({ name: '', pin: '' });
+    setSign({ name: '' });
     setTried(false);
   };
 

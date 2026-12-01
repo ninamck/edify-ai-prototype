@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow, useCashClock } from '@/components/Pret/cashClock';
 import { Suspense, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -54,6 +55,7 @@ export default function SupportCentreCashPage() {
 }
 
 function CashOverview() {
+  useCashClock();
   const router = useRouter();
   const params = useSearchParams();
   const [counts] = useCashCounts();
@@ -71,7 +73,7 @@ function CashOverview() {
   const dunkin = useDunkinCash();
   const operators = pub || dunkin;
   const nameOf = useShopName();
-  const now = new Date();
+  const now = cashNow();
   const selected = params.get('shop');
   const dayParam = params.get('day');
   const selectedDay = dayParam !== null && /^-?\d+$/.test(dayParam) ? Number(dayParam) : undefined;
@@ -335,7 +337,7 @@ function ShopDay({
 }) {
   const { shop, rules, tasks, exposure } = row;
   const router = useRouter();
-  const now = new Date();
+  const now = cashNow();
   const [note, setNote] = useState('');
   const today = todaysCounts(counts, shop.siteId, now);
   const shopCloses = allCloses(shop.siteId, closes, now);
@@ -426,7 +428,7 @@ function ShopDay({
                       </td>
                       <td style={ui.tdNum}>{money(gbp)}</td>
                       <td style={ui.td}>
-                        {exp ? <VarianceText variance={round2(gbp - (exp.amounts.GBP ?? 0))} rules={rules} provisional={exp.provisional} /> : <span style={ui.muted}>–</span>}
+                        {exp ? <VarianceText variance={round2(gbp - (exp.amounts.GBP ?? 0))} rules={rules} provisional={exp.provisional} explained={!!c.reason} /> : <span style={ui.muted}>–</span>}
                       </td>
                     </tr>
                   );

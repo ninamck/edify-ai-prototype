@@ -1,6 +1,7 @@
 'use client';
 
 import * as ui from '../supportCentreUi';
+import { cashNow } from '@/components/Pret/cashClock';
 import { money, type Collection } from '../cashFixtures';
 
 /** The slip in a table: a thumbnail for new deposits, a marker for older ones. */
@@ -46,7 +47,7 @@ function sampleSlip(amount: number, reference: string, shop: string): string {
   g.font = '13px sans-serif';
   g.fillText(`Paid in by: ${shop}`, 22, 72);
   g.fillText(`Ref: ${reference || 'not written'}`, 22, 96);
-  g.fillText(`Date: ${new Date().toLocaleDateString('en-GB')}`, 22, 120);
+  g.fillText(`Date: ${cashNow().toLocaleDateString('en-GB')}`, 22, 120);
   g.font = 'bold 22px sans-serif';
   g.fillText(`Cash ${money(amount)}`, 22, 162);
   return canvas.toDataURL('image/jpeg', 0.8);

@@ -33,7 +33,7 @@ export default function CloseSummary({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <p style={ui.muted}>
-        Closed {whenLabel(close.when)} by {close.by}{close.checkedBy ? `, checked by ${close.checkedBy}` : ''}{close.signedWithPin ? ', signed with PIN' : ''}.
+        Closed {whenLabel(close.when)} by {close.by}{close.checkedBy ? `, checked by ${close.checkedBy}` : ''}{close.managerSigned ? ', signed off as manager on duty' : ''}.
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>

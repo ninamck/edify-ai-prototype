@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
+import { cashNow, useCashClock } from '@/components/Pret/cashClock';
 import * as ui from '@/components/Pret/supportCentreUi';
 import StyledSelect from '@/components/ui/StyledSelect';
 import { CASH_OFFICE } from '@/components/Pret/people';
@@ -17,6 +18,7 @@ import { useShopName } from '@/components/Pret/shopNames';
 
 /** Pret's Audit team: what the shops reported, and the action agreed for each. */
 export default function CashAuditPage() {
+  useCashClock();
   const [counts] = useCashCounts();
   const [closes] = useCashCloses();
   const [collections] = useCashCollections();
@@ -30,7 +32,7 @@ export default function CashAuditPage() {
   const [note, setNote] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const nameOf = useShopName();
-  const now = new Date();
+  const now = cashNow();
 
   const byShop = CASH_SHOPS.map(shop => {
     const rules = rulesFor(shop.siteId, ruleChanges, now);

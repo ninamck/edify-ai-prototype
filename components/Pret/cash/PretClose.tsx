@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as ui from '../supportCentreUi';
@@ -11,24 +12,24 @@ import {
   wasteForDay, type BankingLine, type DayClose,
 } from '../cashFixtures';
 import {
-  allBags, cashTasksFor, corrected, countedOf, expectedForCount, minuteOf, newId, tillDataTo, tillsOf, todaysCounts,
+  allBags, cashTasksFor, corrected, countedOf, expectedForCount, minuteOf, newId, tillDataTo, tillsOf, todaysCounts, toleranceOf,
 } from '../cashStore';
 
 type Line = { bagNo: string; slipNo: string; value: string };
 type Section = { id: string; label: string; done: boolean; detail: string; fix?: { href: string; text: string } };
 
-/** Pret's Daily Reconciliation: every section checked, then the manager on duty signs the day off with a PIN. */
+/** Pret's Daily Reconciliation: every section checked, then the manager on duty signs the day off. */
 export default function PretClose() {
   const cash = useCashShop();
   const router = useRouter();
   const { shop, rules } = cash;
   const [lines, setLines] = useState<Line[]>([{ bagNo: '', slipNo: '', value: '' }]);
-  const [sign, setSign] = useState<Signature>({ name: '', pin: '' });
+  const [sign, setSign] = useState<Signature>({ name: '' });
   const [auditNote, setAuditNote] = useState('');
   const [tried, setTried] = useState(false);
   if (!shop) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const m = Math.max(0, tillDataTo(shop, now));
   const dataTo = Math.min(hm(shop.close), m);
   const today = todaysCounts(cash.counts, shop.siteId, now);
@@ -117,7 +118,7 @@ export default function PretClose() {
   if (!bankingDone) problems.push('Every bag needs an inner bag number and a paying-in slip number.');
   if (lineValues.some(v => v < 0)) problems.push('Bag values are more than the cash to bank.');
   if (incomplete.length && auditNote.trim().length < 4) problems.push('Say what is missing and why. It goes to Audit.');
-  if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
@@ -140,7 +141,7 @@ export default function PretClose() {
       missing: incomplete.map(s => s.label),
       missingReason: incomplete.length ? auditNote.trim() : undefined,
       banking,
-      signedWithPin: true,
+      managerSigned: true,
     };
     cash.setCloses(prev => [...prev, record]);
     router.push('/cash/today?closed=1');
@@ -202,7 +203,7 @@ export default function PretClose() {
                   <td style={ui.tdNum}>{money(t.expected)}</td>
                   <td style={ui.tdNum}>{money(t.counted)}</td>
                   <td style={ui.td}>
-                    <VarianceText variance={round2(t.counted - t.expected)} rules={rules} provisional={t.provisional} />
+                    <VarianceText variance={round2(t.counted - t.expected)} rules={rules} provisional={t.provisional} explained={!!t.count.reason} />
                     {t.count.reason && <div style={ui.muted}>{t.count.reason}</div>}
                   </td>
                   <td style={ui.td}>{t.count.countedBy}</td>
@@ -223,7 +224,8 @@ export default function PretClose() {
         {tillCloses.length > 0 && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={ui.fieldLabel}>Day variance</span>
-            <VarianceText variance={variance} rules={rules} />
+            <VarianceText variance={variance} rules={rules}
+              explained={tillCloses.every(t => !!t.count.reason || toleranceOf(round2(t.counted - t.expected), rules) !== 'reason')} />
           </div>
         )}
       </section>

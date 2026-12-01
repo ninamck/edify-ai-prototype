@@ -1,6 +1,7 @@
 'use client';
 
 import { usePretState } from './pretStore';
+import { cashNow } from '@/components/Pret/cashClock';
 import { historySafeCounts, money, round2, signedMoney, type CashRules, type CashShop, type Collection, type DayClose } from './cashFixtures';
 import {
   SAFE_ACTION_LABEL, allCloses, allCollections, corrected, countPlace, countedOf, dayOf, expectedForCount, isSafeCount,
@@ -50,7 +51,7 @@ const WINDOW = -6;
 export function auditItemsFor(
   shop: CashShop,
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
-  now = new Date(),
+  now = cashNow(),
 ): AuditItem[] {
   const { rules } = data;
   const out: AuditItem[] = [];

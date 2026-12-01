@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '../supportCentreUi';
 import { useCashShop } from './useCashShop';
 import { Notice, Stat } from './CashUi';
@@ -34,7 +35,7 @@ export default function DunkinToday() {
   const { shop, rules } = cash;
   if (!shop) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const dataTo = Math.max(0, tillDataTo(shop, now));
   const all = paidOutsFor(shop, notes, now);
   const summary = paidOutSummary(all);

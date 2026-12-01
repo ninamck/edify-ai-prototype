@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, Suspense, useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -60,7 +61,7 @@ function CashHistory() {
   const [landings, setLandings] = useBankLandings();
 
   if (!shop) return <NoShop />;
-  const now = new Date();
+  const now = cashNow();
   const views = dunkin ? DUNKIN_VIEWS : operators ? OPERATOR_VIEWS : VIEWS;
   const shown: View = views.some(v => v.id === view) ? view : 'bankings';
   const { lo, hi } = range;

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -37,7 +38,7 @@ export default function EndOfDayPage() {
 
   if (!dunkin) return <OperatorOnly setUp="Dunkin (Kyle)" />;
   if (!shop) return <NoShop />;
-  const now = new Date();
+  const now = cashNow();
   const team = shop.team;
   const by = team.includes(byChoice) ? byChoice : team.includes(me.name) ? me.name : team[0];
   const savePaidOut = (id: string, note: PaidOutNote) => setNotes(prev => ({ ...prev, [id]: note }));

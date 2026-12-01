@@ -5,6 +5,8 @@
  * (0 today, -1 yesterday) so the history always ends yesterday.
  */
 
+import { cashNow } from './cashClock';
+
 // ── Money ──────────────────────────────────────────────────────────
 
 export type Tender = 'GBP' | 'EUR' | 'USD' | 'VOUCHER';
@@ -82,14 +84,14 @@ export function hmLabel(min: number): string {
 
 export const at = (day: number, time: string) => `d${day}@${time}`;
 
-export function dayDate(day: number, now = new Date()): Date {
+export function dayDate(day: number, now = cashNow()): Date {
   const d = new Date(now);
   d.setDate(d.getDate() + day);
   d.setHours(0, 0, 0, 0);
   return d;
 }
 
-export function dayLabel(day: number, now = new Date()): string {
+export function dayLabel(day: number, now = cashNow()): string {
   if (day === 0) return 'Today';
   if (day === -1) return 'Yesterday';
   if (day === 1) return 'Tomorrow';
@@ -97,7 +99,7 @@ export function dayLabel(day: number, now = new Date()): string {
 }
 
 /** For the middle of a sentence: "today", "yesterday", "Tue 10 Nov". */
-export function dayPhrase(day: number, now = new Date()): string {
+export function dayPhrase(day: number, now = cashNow()): string {
   return Math.abs(day) <= 1 ? dayLabel(day, now).toLowerCase() : dayLabel(day, now);
 }
 
@@ -593,7 +595,7 @@ export type DayClose = {
   /** Tasks or reconciliation sections still open when the day closed, and why. Pret reports these to Audit. */
   missing: string[];
   missingReason?: string;
-  signedWithPin?: boolean;
+  managerSigned?: boolean;
   banking: BankingLine[];
   charity?: CharityLine;
   /** Other operators: what the team declared for each payment type. */
@@ -784,8 +786,8 @@ export type Collection = {
   slipOnFile?: boolean;
   /** Pret: each inner bag's number and total checked at dispatch. A bag that doesn't match still goes. */
   bagChecks?: BagCheck[];
-  /** Signed with the manager's PIN. */
-  signedWithPin?: boolean;
+  /** Signed off by the manager on duty. */
+  managerSigned?: boolean;
 };
 
 export type BagCheck = { bagNo: string; matches: boolean; note?: string; photo?: string; photoOnFile?: boolean };
@@ -812,7 +814,7 @@ const COLLECTORS = ['D. Hughes', 'K. Owusu', 'M. Brennan', 'S. Ali'];
 const MISSES_LAST_COLLECTION = new Set(['fitzroy-heathrow']);
 
 /** The most recent collection day before today, as a day offset. */
-export function lastCollectionDay(rules: CashRules, now = new Date()): number | undefined {
+export function lastCollectionDay(rules: CashRules, now = cashNow()): number | undefined {
   for (let day = -1; day >= -7; day -= 1) if (rules.collectionDays.includes(dayDate(day, now).getDay())) return day;
   return undefined;
 }
@@ -846,7 +848,7 @@ export function historyCollections(shop: CashShop): Collection[] {
       reference: slipReference(shop.siteId, day),
       slipOnFile: true,
       bagChecks: due.map(b => ({ bagNo: b.bagNo, matches: true })),
-      signedWithPin: true,
+      managerSigned: true,
     });
   }
   const last = out.at(-1);
@@ -912,7 +914,7 @@ export function historySafeCounts(shop: CashShop): PastSafeCount[] {
 // ── Spot checks this week ──────────────────────────────────────────
 
 /** Days back to Monday: 0 on a Monday, -6 on a Sunday. */
-export const weekStart = (now = new Date()) => -((now.getDay() + 6) % 7);
+export const weekStart = (now = cashNow()) => -((now.getDay() + 6) % 7);
 
 /** Weekdays (0 Monday) each shop did a spot check on, before today. */
 const SPOT_WEEKDAYS: Record<string, number[]> = {
@@ -922,7 +924,7 @@ const SPOT_WEEKDAYS: Record<string, number[]> = {
 export type PastSpotCheck = { id: string; siteId: string; day: number; when: string; till: string; countedBy: string };
 
 /** Spot checks earlier this week. Today's are the counts the shop records. */
-export function spotChecksThisWeek(shop: CashShop, now = new Date()): PastSpotCheck[] {
+export function spotChecksThisWeek(shop: CashShop, now = cashNow()): PastSpotCheck[] {
   const start = weekStart(now);
   return (SPOT_WEEKDAYS[shop.siteId] ?? [])
     .map(wd => start + wd)

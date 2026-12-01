@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import { IdCard, ListChecks, Package, Receipt } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -29,7 +30,7 @@ export default function CashCollectionPage() {
   const [comment, setComment] = useState('');
   const [slip, setSlip] = useState('');
   const [checks, setChecks] = useState<Record<string, BagCheck>>({});
-  const [sign, setSign] = useState<Signature>({ name: '', pin: '' });
+  const [sign, setSign] = useState<Signature>({ name: '' });
   const pub = useOperatorCash();
   const dunkin = useDunkinCash();
   const pret = usePretProcess();
@@ -38,7 +39,7 @@ export default function CashCollectionPage() {
   if (!shop) return <NoShop />;
   const method = dunkin ? 'bank-run' : pub ? methodChoice : 'collector';
   const bankRun = method === 'bank-run';
-  const now = new Date();
+  const now = cashNow();
   const team = shop.team;
   const handedOverBy = pret ? sign.name : team.includes(handedChoice) ? handedChoice : team.includes(me.name) ? me.name : team[0];
   const exposure = exposureFor(shop.siteId, { ...cash, rules }, now);
@@ -65,7 +66,7 @@ export default function CashCollectionPage() {
       problems.push('Say what is wrong with each bag that does not match.');
     }
     if (picked.some(b => checks[b.bagNo] && !checks[b.bagNo].matches && !checks[b.bagNo].photo)) problems.push('Add a photo of each bag that does not match.');
-    if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+    if (!signed(sign)) problems.push('Choose the manager on duty.');
   } else if (rules.dualConfirm && !witness) problems.push(bankRun ? 'Choose who checked the bags.' : 'Choose a witness.');
   const mismatched = picked.filter(b => checks[b.bagNo] && !checks[b.bagNo].matches);
 
@@ -87,7 +88,7 @@ export default function CashCollectionPage() {
         ? { method, reference: reference.trim() || undefined, bankName: bankRun ? bankName.trim() : undefined, comment: comment.trim() || undefined }
         : {}),
       ...(slip ? { slip } : {}),
-      ...(pret ? { bagChecks: picked.map(b => checks[b.bagNo]), signedWithPin: true } : {}),
+      ...(pret ? { bagChecks: picked.map(b => checks[b.bagNo]), managerSigned: true } : {}),
     };
     cash.setCollections(prev => [...prev, record]);
     setSavedId(record.id);
@@ -99,7 +100,7 @@ export default function CashCollectionPage() {
     setSlip('');
     setUnticked(new Set());
     setChecks({});
-    setSign({ name: '', pin: '' });
+    setSign({ name: '' });
   };
   const setCheck = (bagNo: string, patch: Partial<BagCheck>) =>
     setChecks(prev => ({ ...prev, [bagNo]: { ...(prev[bagNo] ?? { bagNo, matches: true }), ...patch } }));

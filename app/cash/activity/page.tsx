@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '@/components/Pret/supportCentreUi';
 import StyledSelect from '@/components/ui/StyledSelect';
 import DayRangePicker, { control, type DayRange } from '@/components/Pret/cash/DayRangePicker';
@@ -37,7 +38,7 @@ export default function CashActivityPage() {
   const [limit, setLimit] = useState(PAGE);
 
   if (!shop) return <NoShop />;
-  const now = new Date();
+  const now = cashNow();
   const dataTo = Math.max(0, tillDataTo(shop, now));
   const days = Array.from({ length: range.hi - range.lo + 1 }, (_, i) => range.hi - i);
   const multi = days.length > 1;

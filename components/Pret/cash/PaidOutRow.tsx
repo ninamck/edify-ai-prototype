@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '../supportCentreUi';
 import { dayLabel, hmLabel, money } from '../cashFixtures';
 import { PAID_OUT_FOR } from '../cashOperators';
@@ -45,7 +46,7 @@ export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; 
             style={{ ...ui.primaryBtn, opacity: ok ? 1 : 0.5, cursor: ok ? 'pointer' : 'not-allowed' }}
             disabled={!ok}
             onClick={() => {
-              onSave(p.id, { category, note: note.trim() || undefined, receipt, by: me, when: new Date().toISOString() });
+              onSave(p.id, { category, note: note.trim() || undefined, receipt, by: me, when: cashNow().toISOString() });
               setEditing(false);
             }}
           >

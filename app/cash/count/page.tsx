@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { Suspense, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -34,7 +35,7 @@ import { paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
 import PaidOutRow from '@/components/Pret/cash/PaidOutRow';
 
 const KINDS: CashCountKind[] = ['safe-float', 'handover', 'safe-close', 'spot-check', 'skim', 'cash-out'];
-const NO_SIGNATURE: Signature = { name: '', pin: '' };
+const NO_SIGNATURE: Signature = { name: '' };
 const INDICATORS: [string, TillEventType[]][] = [
   ['Cancelled orders', ['cancel']],
   ['Refunds', ['refund']],
@@ -42,9 +43,10 @@ const INDICATORS: [string, TillEventType[]][] = [
   ['Discounts', ['discount-staff', 'discount-customer']],
 ];
 
-/** What the Tellermate counts in a till: the expected cash, give or take a few pence. Heathrow Till 3 comes up short. */
+/** What the Tellermate counts in a till: the expected cash, give or take a few pence. Heathrow Till 3 and Victoria Till 2 come up short. */
 function tellermateOffset(siteId: string, till: string): number {
   if (siteId === 'fitzroy-heathrow' && till === 'Till 3') return -14.6;
+  if (siteId === 'fitzroy-espresso' && till === 'Till 2') return -12.4;
   return [0, 0, -0.4, 0.2, -1.2][Math.floor(rng(`${siteId}|${till}|tellermate`)() * 5)];
 }
 
@@ -98,7 +100,7 @@ function CashCountScreen() {
   const till = shop.tills.includes(tillChoice) ? tillChoice : shop.tills[0];
   const countedBy = pret ? sign1.name : team.includes(countedChoice) ? countedChoice : team.includes(me.name) ? me.name : team[0] ?? '';
 
-  const now = new Date();
+  const now = cashNow();
   const safe = isSafeCount(kind);
   const handover = kind === 'handover';
   const tillClose = kind === 'cash-out';
@@ -184,8 +186,8 @@ function CashCountScreen() {
     if (tillPaidOutRows.some(p => !p.explained)) problems.push(`Say what each paid out on ${till} was for.`);
     if (kind === 'skim' && !/^\d{5,}$/.test(bagNo)) problems.push('Enter the inner bag number from the bag seal.');
     if (kind === 'skim' && !/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
-    if (!signed(sign1)) problems.push(handover ? 'The outgoing manager signs with their PIN.' : 'The manager on duty signs with their PIN.');
-    if (handover && rules.dualConfirm && !signed(sign2)) problems.push('The incoming manager signs with their PIN.');
+    if (!signed(sign1)) problems.push(handover ? 'Choose the outgoing manager.' : 'Choose the manager on duty.');
+    if (handover && rules.dualConfirm && !signed(sign2)) problems.push('Choose the incoming manager.');
     if (handover && sign1.name && sign1.name === sign2.name) problems.push('Two different managers sign the handover count.');
     if (safe && commentNeeded && !safeAction) problems.push('Say what you did about the difference.');
     if (safeAction === 'from-till' && !shop.tills.includes(fromTill)) problems.push('Choose the till that balanced the safe.');
@@ -218,7 +220,7 @@ function CashCountScreen() {
       reason: reason.trim() || undefined,
       requestId,
       ...(pret ? {
-        signedWithPin: true,
+        managerSigned: true,
         ...(kind === 'skim' || kind === 'spot-check' ? { xRead } : {}),
         ...(tillClose ? { zRead, restocked, tellermateAt: tellermateAt || undefined } : {}),
         ...(kind === 'skim' ? { bagNo, slipNo } : {}),
@@ -426,7 +428,7 @@ function CashCountScreen() {
               </table>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={ui.fieldLabel}>Difference</span>
-                {gbpCounted > 0 ? <VarianceText variance={round2(tendered - tillSales)} rules={rules} provisional={provisional} /> : <span style={ui.muted}>Count first</span>}
+                {gbpCounted > 0 ? <VarianceText variance={round2(tendered - tillSales)} rules={rules} provisional={provisional} explained={reason.trim().length >= 4} /> : <span style={ui.muted}>Count first</span>}
               </div>
               {tillPaidOutRows.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid var(--color-border-subtle)', paddingTop: 12 }}>
@@ -475,23 +477,6 @@ function CashCountScreen() {
               <Check id="restock" label={`${money(rules.tillFloat)} float back in ${till} and the till slip filled in`} checked={restocked} onChange={setRestocked} />
             </section>
           )}
-
-          {pret && kind === 'skim' && (
-            <section style={ui.card} aria-labelledby="skim-bank-h">
-              <h2 id="skim-bank-h" style={ui.h2}>Bank the skim</h2>
-              <p style={ui.muted}>Seal it in its own inner bag with a paying-in slip. It goes in the drop safe for Loomis.</p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <label style={{ ...ui.field, flex: '1 1 160px' }}>
-                  <span style={ui.fieldLabel}>Inner bag number</span>
-                  <input style={ui.input} inputMode="numeric" placeholder="From the bag seal" value={bagNo} onChange={e => setBagNo(e.target.value.replace(/\D/g, ''))} />
-                </label>
-                <label style={{ ...ui.field, flex: '1 1 160px' }}>
-                  <span style={ui.fieldLabel}>Paying-in slip number</span>
-                  <input style={ui.input} inputMode="numeric" value={slipNo} onChange={e => setSlipNo(e.target.value.replace(/\D/g, ''))} />
-                </label>
-              </div>
-            </section>
-          )}
         </div>
 
         <section style={{ ...ui.card, position: 'sticky', top: 12 }} aria-label="Result">
@@ -510,7 +495,7 @@ function CashCountScreen() {
             {expected && !blind && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={ui.fieldLabel}>Variance</span>
-                {gbpCounted > 0 ? <VarianceText variance={gbpVariance} rules={rules} provisional={provisional} /> : <span style={ui.muted}>–</span>}
+                {gbpCounted > 0 ? <VarianceText variance={gbpVariance} rules={rules} provisional={provisional} explained={reason.trim().length >= 4} /> : <span style={ui.muted}>–</span>}
               </div>
             )}
             {expected && !blind && gbpCounted > 0 && tenders.filter(t => t !== 'GBP').map(t => (
@@ -555,6 +540,23 @@ function CashCountScreen() {
             </label>
           )}
           {pret && commentNeeded && <Notice tone="warn">Over {money(rules.reasonAt)}. Ops and Audit are told when you save.</Notice>}
+
+          {pret && kind === 'skim' && (
+            <div role="group" aria-labelledby="skim-bank-h" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--color-border-subtle)', paddingTop: 12 }}>
+              <h2 id="skim-bank-h" style={ui.h2}>Bank the skim</h2>
+              <p style={ui.muted}>Seal it in its own inner bag with a paying-in slip. It goes in the drop safe for Loomis.</p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <label style={{ ...ui.field, flex: '1 1 160px' }}>
+                  <span style={ui.fieldLabel}>Inner bag number</span>
+                  <input style={ui.input} inputMode="numeric" placeholder="From the bag seal" value={bagNo} onChange={e => setBagNo(e.target.value.replace(/\D/g, ''))} />
+                </label>
+                <label style={{ ...ui.field, flex: '1 1 160px' }}>
+                  <span style={ui.fieldLabel}>Paying-in slip number</span>
+                  <input style={ui.input} inputMode="numeric" value={slipNo} onChange={e => setSlipNo(e.target.value.replace(/\D/g, ''))} />
+                </label>
+              </div>
+            </div>
+          )}
 
           {pret ? (
             <>

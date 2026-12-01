@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
+import { cashNow, useCashClock } from '@/components/Pret/cashClock';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { CASH_OFFICE } from '@/components/Pret/people';
 import { Notice, downloadCsv } from '@/components/Pret/cash/CashUi';
@@ -21,6 +22,7 @@ const PILL: Record<MatchStatus, 'warn' | 'neutral'> = {
 
 /** Finance (OTC): every shop's bankings matched to the bank, day by day. */
 export default function CashFinancePage() {
+  useCashClock();
   const [counts] = useCashCounts();
   const [closes] = useCashCloses();
   const [collections] = useCashCollections();
@@ -32,7 +34,7 @@ export default function CashFinancePage() {
   const [open, setOpen] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const nameOf = useShopName();
-  const now = new Date();
+  const now = cashNow();
 
   const shops = CASH_SHOPS.map(shop => {
     const rules = rulesFor(shop.siteId, ruleChanges, now);

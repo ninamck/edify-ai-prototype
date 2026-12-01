@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -32,14 +33,14 @@ export default function CashChangePage() {
 
   if (!shop) return <NoShop />;
   if (pret) return <PretChange />;
-  const now = new Date();
+  const now = cashNow();
   const deliverDay = nextCollectionDay(rules.collectionDays, now);
   const lines = CHANGE_BAGS.map(b => ({ ...b, qty: Math.max(0, Math.floor(Number(bags[b.id]) || 0)) }));
   const total = round2(lines.reduce((s, l) => s + l.qty * l.bagValue, 0));
   const open = cash.changeOrders.filter(o => o.siteId === shop.siteId && !o.receivedAt).sort((a, b) => dayOf(a.deliverOn, now) - dayOf(b.deliverOn, now));
 
   const receive = (o: ChangeOrder) => {
-    cash.setChangeOrders(prev => prev.map(x => (x.id === o.id ? { ...x, receivedAt: new Date().toISOString(), receivedBy: me.name } : x)));
+    cash.setChangeOrders(prev => prev.map(x => (x.id === o.id ? { ...x, receivedAt: cashNow().toISOString(), receivedBy: me.name } : x)));
     setNotice(`${money(changeOrderValue(o))} of change marked received.`);
   };
 

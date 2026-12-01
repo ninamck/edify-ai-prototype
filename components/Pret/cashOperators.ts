@@ -1,6 +1,7 @@
 'use client';
 
 import { usePretState } from './pretStore';
+import { cashNow } from '@/components/Pret/cashClock';
 import {
   CASH_SHOPS,
   at,
@@ -62,7 +63,7 @@ export function useOperatorCash(): boolean {
   return useCashAudience()[0] === 'pub';
 }
 
-/** Pret's own process, from Natalia's October 2025 maps: PINs, Tellermate, Loomis, Audit and Finance. */
+/** Pret's own process, from Natalia's October 2025 maps: manager sign-off, Tellermate, Loomis, Audit and Finance. */
 export function usePretProcess(): boolean {
   return useCashAudience()[0] === 'pret';
 }
@@ -243,7 +244,7 @@ export function safeLedger(
   siteId: string,
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
   days: number[],
-  now = new Date(),
+  now = cashNow(),
 ): SafeDay[] {
   const shop = cashShop(siteId);
   if (!shop) return [];
@@ -280,7 +281,7 @@ export const useBankLandings = () => usePretState<Record<string, Landing>>('cash
 const SHORT_AT_BANK: Record<string, number> = { 'fitzroy-espresso': 20 };
 
 /** Deposits three or more days old have reached the bank statement in the demo; newer ones wait. */
-export function landingFor(c: Collection, stored: Record<string, Landing>, now = new Date()): Landing | undefined {
+export function landingFor(c: Collection, stored: Record<string, Landing>, now = cashNow()): Landing | undefined {
   if (stored[c.id]) return stored[c.id];
   const d = dayOf(c.when, now);
   if (d > -3) return undefined;
@@ -311,7 +312,7 @@ export const DEPOSIT_NUDGE_DAYS = 3;
 export function depositStatus(
   shop: CashShop,
   data: { closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
-  now = new Date(),
+  now = cashNow(),
 ) {
   const waiting = allBags(shop.siteId, data.closes, data.collections, data.corrections, now).filter(b => b.kind === 'takings' && !b.collectedBy);
   const waitingValue = round2(waiting.reduce((s, b) => s + bagGbp(b), 0));
@@ -324,7 +325,7 @@ export function depositStatus(
 }
 
 /** The days of takings a deposit carries, oldest first. */
-export function coveredDays(c: Collection, bags: { bagNo: string; day: number; kind: string }[], now = new Date()): string {
+export function coveredDays(c: Collection, bags: { bagNo: string; day: number; kind: string }[], now = cashNow()): string {
   const days = [...new Set(c.bagNos.map(n => bags.find(b => b.bagNo === n)).filter(b => b && b.kind === 'takings').map(b => b!.day))];
   return days.sort((a, b) => a - b).map(d => dayLabel(d, now)).join(', ') || `${c.bagNos.length} bags`;
 }
@@ -334,7 +335,7 @@ export const bankDifference = (c: Collection, l: Landing) => (l.amount === undef
 
 /** Rule-based alerts on deposits: the same slip at two shops, and money short at the bank. */
 export function depositAlerts(
-  shop: CashShop, stored: Collection[], landings: Record<string, Landing>, now = new Date(), nameOf = (s: CashShop) => s.name,
+  shop: CashShop, stored: Collection[], landings: Record<string, Landing>, now = cashNow(), nameOf = (s: CashShop) => s.name,
 ): CashAlert[] {
   const out: CashAlert[] = [];
   const mine = allCollections(shop.siteId, stored).filter(c => dayOf(c.when, now) >= -13);

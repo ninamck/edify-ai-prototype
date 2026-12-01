@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState, type ReactNode } from 'react';
 import * as ui from '../supportCentreUi';
 import { money, signedMoney, type CashRules, type Tender } from '../cashFixtures';
@@ -85,16 +86,17 @@ export function Stat({ label, value, sub, tone = 'neutral' }: { label: string; v
   );
 }
 
-/** Variance amount; a pill with a word only when it needs attention, so it never relies on colour alone. */
-export function VarianceText({ variance, rules, provisional, tender = 'GBP' }: { variance: number; rules: CashRules; provisional?: boolean; tender?: Tender }) {
+/** Variance amount; a pill with a word only when it needs attention, so it never relies on colour alone. `explained`: a comment has been given. */
+export function VarianceText({ variance, rules, provisional, tender = 'GBP', explained }: { variance: number; rules: CashRules; provisional?: boolean; tender?: Tender; explained?: boolean }) {
   if (provisional) {
     return <span style={{ color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{signedMoney(variance, tender)} provisional</span>;
   }
   const tol = toleranceOf(variance, rules);
   if (tol === 'ok') return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{signedMoney(variance, tender)}</span>;
+  const done = tol === 'reason' && explained;
   return (
-    <span style={{ ...ui.pill(TOLERANCE_PILL[tol]), fontVariantNumeric: 'tabular-nums' }}>
-      {signedMoney(variance, tender)} {TOLERANCE_LABEL[tol]}
+    <span style={{ ...ui.pill(done ? 'neutral' : TOLERANCE_PILL[tol]), fontVariantNumeric: 'tabular-nums' }}>
+      {signedMoney(variance, tender)} {done ? 'Explained' : TOLERANCE_LABEL[tol]}
     </span>
   );
 }
@@ -115,36 +117,15 @@ export function PersonSelect({
   );
 }
 
-export type Signature = { name: string; pin: string };
+export type Signature = { name: string };
 
-export const signed = (s: Signature) => !!s.name && /^\d{4}$/.test(s.pin);
+export const signed = (s: Signature) => !!s.name;
 
-/** A manager on duty and their PIN, as Pret signs every cash action in Mx. */
+/** The manager on duty who authorises a cash action, as Pret's maps have the MOD authorise every step in Mx. */
 export function SignOff({
   id, label = 'Manager on duty', value, onChange, people,
 }: { id: string; label?: string; value: Signature; onChange: (s: Signature) => void; people: string[] }) {
-  return (
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-      <div style={{ flex: '2 1 180px' }}>
-        <PersonSelect id={`${id}-name`} label={label} value={value.name} onChange={name => onChange({ ...value, name })} people={people} allowNone />
-      </div>
-      <label style={{ ...ui.field, flex: '1 1 110px' }} htmlFor={`${id}-pin`}>
-        <span style={ui.fieldLabel}>PIN</span>
-        <input
-          id={`${id}-pin`}
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={4}
-          aria-describedby={`${id}-pin-hint`}
-          value={value.pin}
-          onChange={e => onChange({ ...value, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-          style={{ ...ui.input, letterSpacing: 4 }}
-        />
-      </label>
-      <span id={`${id}-pin-hint`} style={{ ...ui.muted, flexBasis: '100%' }}>Demo: any four digits.</span>
-    </div>
-  );
+  return <PersonSelect id={`${id}-name`} label={label} value={value.name} onChange={name => onChange({ name })} people={people} allowNone />;
 }
 
 /** A tick box for a step done on paper or at the till, such as printing the Z-read. */
@@ -219,7 +200,7 @@ export function CorrectionControl({
             onSave({
               id: newId('corr'), recordId, field, label,
               from: current, to: kind === 'money' ? Number(value) : value.trim(),
-              reason: reason.trim(), by: me, when: new Date().toISOString(),
+              reason: reason.trim(), by: me, when: cashNow().toISOString(),
               approvedBy: needsApproval ? approver : undefined,
             });
             setOpen(false);

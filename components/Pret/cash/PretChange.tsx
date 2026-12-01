@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState, type CSSProperties } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import * as ui from '../supportCentreUi';
@@ -10,7 +11,7 @@ import { DENOMS, WEEKDAY, at, hm, money, round2, type CashShop } from '../cashFi
 import { CHANGE_BAGS, changeOrderValue, countedOf, dayOf, newId, nowMinute, type CashCount, type ChangeOrder } from '../cashStore';
 import { whenLabel } from '../countStore';
 
-const NO_SIGNATURE: Signature = { name: '', pin: '' };
+const NO_SIGNATURE: Signature = { name: '' };
 
 /** Earliest Loomis delivery an order placed now can make: order by the cut-off the day before. */
 function nextDelivery(days: number[], cutOff: string, now: Date): number {
@@ -103,7 +104,7 @@ export default function PretChange() {
   const [notice, setNotice] = useState<string | null>(null);
   if (!shop) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const deliverDay = nextDelivery(rules.collectionDays, rules.changeCutOff, now);
   const lines = CHANGE_BAGS.map(b => ({ ...b, qty: Math.max(0, Math.floor(Number(order[b.id]) || 0)) }));
   const total = round2(lines.reduce((s, l) => s + l.qty * l.bagValue, 0));
@@ -202,7 +203,7 @@ function ReceiveCard({ order, shop, onSave }: { order: ChangeOrder; shop: CashSh
   const [note, setNote] = useState('');
   const [sign, setSign] = useState<Signature>(NO_SIGNATURE);
   const [tried, setTried] = useState(false);
-  const now = new Date();
+  const now = cashNow();
   const counted = Object.fromEntries(CHANGE_BAGS.map(b => [b.id, Math.max(0, Math.floor(Number(bags[b.id]) || 0))]));
   const value = bagsValue(counted);
   const receiptValue = round2(Number(receipt) || 0);
@@ -213,14 +214,14 @@ function ReceiveCard({ order, shop, onSave }: { order: ChangeOrder; shop: CashSh
   if (value <= 0) problems.push('Count the bags that arrived.');
   if (receiptValue <= 0) problems.push('Enter the total on the Loomis receipt.');
   if (differs && note.trim().length < 4) problems.push('Say what is different from the receipt. Audit is told.');
-  if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
     onSave({
       id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'change-in', qty: { GBP: bagsToQty(counted) },
-      countedBy: sign.name, signedWithPin: true, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
+      countedBy: sign.name, managerSigned: true, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
     }, `${money(value)} of change received${differs ? ` against a receipt for ${money(receiptValue)}. Audit is told` : ''}. The safe expects ${money(value)} more until the payback is banked.`);
   };
 
@@ -281,14 +282,14 @@ function PaybackCard({ order, received, shop, onSave }: { order: ChangeOrder; re
   if (amount <= 0) problems.push('Enter the notes going back.');
   if (!/^\d{5,}$/.test(bagNo)) problems.push('Enter the inner bag number from the bag seal.');
   if (!/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
-  if (!signed(sign)) problems.push('The manager on duty signs with their PIN.');
+  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
     onSave({
-      id: newId('count'), siteId: shop.siteId, when: new Date().toISOString(), kind: 'payback', qty: {}, totals: { GBP: amount },
-      countedBy: sign.name, signedWithPin: true, orderId: order.id, bagNo, slipNo,
+      id: newId('count'), siteId: shop.siteId, when: cashNow().toISOString(), kind: 'payback', qty: {}, totals: { GBP: amount },
+      countedBy: sign.name, managerSigned: true, orderId: order.id, bagNo, slipNo,
     }, `Change payback of ${money(amount)} banked in bag ${bagNo}. It goes with the next Loomis collection.`);
   };
 

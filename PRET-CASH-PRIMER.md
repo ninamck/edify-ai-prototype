@@ -10,7 +10,7 @@ Pret confirmed on 10 November that it doesn't want another cash provider, so Edi
 
 **Safe float.** The change kept in the safe to refill tills, say £400 in notes and coin bags. It's counted when the shop opens, at every handover and at close.
 
-**PIN sign-off.** The manager on duty enters their PIN to authorise every cash action. A handover safe count needs both managers' PINs. Nobody else witnesses.
+**Manager sign-off.** The manager on duty is named on every cash action they authorise. A handover safe count needs both managers. Nobody else witnesses.
 
 **X-read and Z-read.** Till printouts. An X-read shows what the till has taken so far and leaves it running. A Z-read is the end-of-day total and resets the till.
 
@@ -44,14 +44,14 @@ Pret confirmed on 10 November that it doesn't want another cash provider, so Edi
 
 ## One shop's cash day: Priya at King's Cross
 
-1. At 05:45 Priya counts the safe float and signs with her PIN. It should be £450. She counts £448.50, a variance of £1.50, inside the £10 tolerance.
+1. At 05:45 Priya counts the safe float and signs it off. It should be £450. She counts £448.50, a variance of £1.50, inside the £10 tolerance.
 2. Each of the three tills starts with its £120 float. Anyone on shift can use any till.
 3. At 10:00 Loomis delivers £95 of coins. Priya counts the bags against the receipt; the safe should now hold £95 more until she banks the payback.
 4. At 11:25 Till 1 sends End of Shift. Priya prints an X-read, takes out £200, seals it in inner bag 47309 with slip 655318, and signs.
-5. At 13:30 Tom takes over. They count the safe together and both enter their PINs: that's the handover.
+5. At 13:30 Tom takes over. They count the safe together and both sign it off: that's the handover.
 6. On Wednesday Tom does the week's second spot check on Till 2, with an X-read.
 7. At 21:02 Till 1 sends End of Day. Tom prints the Z-read, counts the drawer on the Tellermate, checks it against the till's sales and key indicators, puts the £120 float back and signs. Then Tills 2 and 3.
-8. He counts the safe at close, then closes the day: every section of the daily reconciliation complete, the takings in inner bag 40812 with its slip, signed with his PIN.
+8. He counts the safe at close, then closes the day: every section of the daily reconciliation complete, the takings in inner bag 40812 with its slip, signed off by him.
 9. On Tuesday Loomis calls. Priya checks each inner bag's number and total, puts them in outer bag 7730 and signs. The next day OTC sees the money land in the bank.
 
 ## What Fourth does and what Natalia wants
@@ -60,7 +60,7 @@ Fourth ties a till to a cashier, then moves each cashier's money through fixed s
 
 Natalia wants:
 
-- **Shared tills.** Accountability sits on the manager who signed with their PIN, and on both managers at a handover. It doesn't sit on whoever was logged into the till.
+- **Shared tills.** Accountability sits on the manager who signed off, and on both managers at a handover. It doesn't sit on whoever was logged into the till.
 - **Flexible counts.** As many handovers and checks as the shop needs, with no fixed number.
 - **Lighter banking.** All tills' takings can go in one bag at close. Skims and charity have their own bags because the bank and Finance need them apart.
 - **Traceable till activity.** Voids, discounts, Joy of Pret and waste in one place, without heavy data entry.
@@ -96,7 +96,7 @@ Two Musts from Pret's 2024 RFI are missing from the sheet, and we propose adding
 ## What the process maps answered
 
 - Tolerances: £10 on a till or safe needs a comment and tells Ops and Audit; Finance follows up £50 or more per shop per day at the bank.
-- Who signs: the manager on duty with a PIN on every action, and two managers at a handover safe count. No witness at collection.
+- Who signs: the manager on duty on every action, and two managers at a handover safe count. No witness at collection.
 - Charity: fortnightly, coin-only, its own slip, recorded as £1.
 - Change: Loomis portal, 11:00 cut-off, payback banking, weekly debit check.
 - Tills: Oracle, sending End of Shift (910) and End of Day (909); counts on a Tellermate.

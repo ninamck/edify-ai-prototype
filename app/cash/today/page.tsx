@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { Suspense, useState, type CSSProperties } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -101,7 +102,7 @@ function CashToday() {
   if (dunkin) return <DunkinToday />;
   const paidOuts = paidOutSummary(paidOutsFor(shop, notes));
 
-  const now = new Date();
+  const now = cashNow();
   const data = {
     counts: cash.counts, closes: cash.closes, collections: cash.collections, requests: cash.requests, rules, corrections: cash.corrections, changeOrders: cash.changeOrders,
   };
@@ -145,9 +146,9 @@ function CashToday() {
       {savedCount && (
         <Notice tone="good">
           Saved: {COUNT_KIND_LABEL[savedCount.kind]}{countPlace(savedCount) ? `, ${countPlace(savedCount)}` : ''} at {timeOf(savedCount.when)},{' '}
-          {savedCount.signedWithPin ? 'signed by' : 'counted by'} {savedCount.countedBy}
-          {savedCount.checkedBy ? ` and ${savedCount.signedWithPin ? '' : 'checked by '}${savedCount.checkedBy}` : ''}{savedCount.signedWithPin ? ' with PIN' : ''}.
-          {savedCount.signedWithPin && savedCount.reason && ' Ops and Audit have been told.'}
+          {savedCount.managerSigned ? 'signed by' : 'counted by'} {savedCount.countedBy}
+          {savedCount.checkedBy ? ` and ${savedCount.managerSigned ? '' : 'checked by '}${savedCount.checkedBy}` : ''}.
+          {savedCount.managerSigned && savedCount.reason && ' Ops and Audit have been told.'}
         </Notice>
       )}
       {closedNow && <Notice tone="good">Day closed. Bags are in the safe for collection.</Notice>}
@@ -295,7 +296,7 @@ function CashToday() {
                         {expGbp === undefined ? (
                           <span style={ui.muted}>–</span>
                         ) : (
-                          <VarianceText variance={round2(gbp - expGbp)} rules={rules} provisional={exp?.provisional} />
+                          <VarianceText variance={round2(gbp - expGbp)} rules={rules} provisional={exp?.provisional} explained={!!c.reason} />
                         )}
                         {exp?.provisional && <div style={ui.muted}>Till data to {exp.dataTo}</div>}
                       </td>

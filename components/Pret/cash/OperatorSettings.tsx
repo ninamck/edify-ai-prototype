@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '../supportCentreUi';
 import { CASH_SHOPS, dayLabel, dayPhrase, money, round2, signedMoney, type CashRules, type DayClose } from '../cashFixtures';
@@ -40,7 +41,7 @@ const dateOf = (day: number, now: Date) => {
  * code. Card goes to a control account per site; cost centres follow region.
  */
 export function AccountsExport({
-  closes, rulesOf, now = new Date(),
+  closes, rulesOf, now = cashNow(),
 }: {
   closes: DayClose[];
   rulesOf: (siteId: string) => CashRules;

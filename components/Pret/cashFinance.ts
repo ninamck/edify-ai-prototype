@@ -1,6 +1,7 @@
 'use client';
 
 import { usePretState } from './pretStore';
+import { cashNow } from '@/components/Pret/cashClock';
 import { HISTORY_DAYS, round2, type CashRules, type CashShop, type Collection, type DayClose } from './cashFixtures';
 import { allBags, allCollections, changeOrderValue, dayOf, type BagView, type CashCount, type ChangeOrder, type Correction } from './cashStore';
 
@@ -74,7 +75,7 @@ function bankLines(shop: CashShop, bags: BagView[], collections: Collection[], n
 export function matchRowsFor(
   shop: CashShop,
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules },
-  now = new Date(),
+  now = cashNow(),
 ): MatchRow[] {
   const bags = allBags(shop.siteId, data.closes, data.collections, data.corrections, now, data.counts).filter(b => b.day > -HISTORY_DAYS);
   const bank = bankLines(shop, bags, allCollections(shop.siteId, data.collections), now);
@@ -139,7 +140,7 @@ export type ChangeCheck = { siteId: string; debit: number; payback: number; diff
 export function changeCheckFor(
   shop: CashShop,
   data: { counts: CashCount[]; closes: DayClose[]; collections: Collection[]; corrections: Correction[]; rules: CashRules; changeOrders: ChangeOrder[] },
-  now = new Date(),
+  now = cashNow(),
 ): ChangeCheck | null {
   const delivered = data.changeOrders.filter(o => o.siteId === shop.siteId && o.receivedAt && dayOf(o.receivedAt, now) >= -6 && dayOf(o.receivedAt, now) < 0);
   if (!delivered.length) return null;
