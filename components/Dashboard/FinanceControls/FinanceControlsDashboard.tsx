@@ -4,13 +4,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CalendarClock, Download } from 'lucide-react';
 import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import s from './finance.module.css';
 import {
-  ACCRUALS, APPROVAL_STATS, AS_AT, AUDIT_LOG, CHANGE_LABELS, COMPANY, MONTH_END,
-  PERIOD_LABEL, PRICE_ALERTS, PRICE_TOLERANCE_PCT, REOPENS_BY_SITE, REVIEWED_ORDERS, SITE_COUNT,
-  accrualTotal, overContract, variancePct,
+  ACCRUALS, APPROVAL_STATS, AS_AT, AUDIT_LOG, CHANGE_LABELS, COMPANY, DELIVERY_BY_HOUR, DELIVERY_BY_SHOP,
+  DELIVERY_PERIOD, DELIVERY_TARGET_MINS, MONTH_END, PERIOD_LABEL, PRICE_ALERTS, PRICE_TOLERANCE_PCT,
+  REOPENS_BY_SITE, REVIEWED_ORDERS, SITE_COUNT,
+  accrualTotal, orderToDoor, overContract, variancePct,
   type AlertStatus, type AuditEntry, type ChangeType, type PriceAlert, type ReviewOutcome,
 } from './data';
 
@@ -26,6 +27,8 @@ const TOOLTIP = {
 const COBALT = '#4a6cb5';
 const COBALT_LIGHT = '#a3b5db';
 const AMBER = '#ffc060';
+const NAVY = '#001c35';
+const MUTED = '#6b5e55';
 
 function money(value: number, decimals: 0 | 2 = 0): string {
   return `£ ${value.toLocaleString('en-GB', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
@@ -70,6 +73,146 @@ function Legend({ items }: { items: { label: string; colour: string }[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ─── Delivery times ──────────────────────────────────────────────────────────
+
+function mins(value: number): string {
+  return `${value.toFixed(1)} min`;
+}
+
+function weighted(pick: (row: (typeof DELIVERY_BY_SHOP)[number]) => number, orders: number): number {
+  return DELIVERY_BY_SHOP.reduce((sum, r) => sum + pick(r) * r.orders, 0) / orders;
+}
+
+function DeliveryTimes() {
+  const rows = [...DELIVERY_BY_SHOP].sort((a, b) => orderToDoor(b) - orderToDoor(a));
+  const orders = rows.reduce((sum, r) => sum + r.orders, 0);
+  const average = weighted(orderToDoor, orders);
+  const within = weighted((r) => r.withinPct, orders);
+  const over = rows.filter((r) => orderToDoor(r) > DELIVERY_TARGET_MINS);
+  const slowest = DELIVERY_BY_HOUR.reduce((top, h) => (h.weekend > top.weekend ? h : top));
+  const chartRows = rows.map((r) => ({ ...r, total: orderToDoor(r) }));
+
+  return (
+    <section id="delivery-times" className={s.section} aria-labelledby="delivery-times-title">
+      <div className={s.sectionHead}>
+        <div>
+          <h2 id="delivery-times-title" className={s.sectionTitle}>Delivery times</h2>
+        </div>
+      </div>
+
+      <div className={s.kpis}>
+        <Kpi label="Average order to door" value={mins(average)} hint={`Target ${DELIVERY_TARGET_MINS} min · ${orders.toLocaleString('en-GB')} deliveries`} warn={average > DELIVERY_TARGET_MINS} />
+        <Kpi label={`Shops over ${DELIVERY_TARGET_MINS} min`} value={`${over.length} of ${SITE_COUNT}`} hint={over[0] ? `${over[0].shop} is slowest at ${mins(orderToDoor(over[0]))}` : 'Every shop on target'} warn={over.length > 0} />
+        <Kpi label={`At the door within ${DELIVERY_TARGET_MINS} min`} value={`${Math.round(within)}%`} hint="Of all delivery orders" />
+        <Kpi label="Slowest hour" value={mins(slowest.weekend)} hint={`Fri and Sat, orders placed in the ${slowest.hour} hour`} warn={slowest.weekend > DELIVERY_TARGET_MINS} />
+      </div>
+
+      <div className={s.split}>
+        <Card title="Order to door by shop" sub={`Delivery orders, ${DELIVERY_PERIOD}. Kitchen runs from the order being placed to the pizza leaving the shop. On the road runs from leaving the shop to the driver marking it delivered.`}>
+          <Legend items={[
+            { label: 'Kitchen', colour: COBALT_LIGHT },
+            { label: 'On the road', colour: COBALT },
+            { label: `Target, ${DELIVERY_TARGET_MINS} min`, colour: NAVY },
+          ]} />
+          <div className={s.chart} style={{ height: rows.length * 30 + 48 }} role="img" aria-label={`Stacked bar chart of average order to door time by shop, split into kitchen and on the road, against the ${DELIVERY_TARGET_MINS} minute target. ${over.length} shops are over target. The table below has the figures.`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartRows} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--color-border-subtle)" />
+                <XAxis type="number" domain={[0, 40]} ticks={[0, 10, 20, 30, 40]} tickFormatter={(v: number) => `${v} min`} tick={TICK} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="shop" tick={TICK} axisLine={false} tickLine={false} width={130} />
+                <Tooltip
+                  contentStyle={TOOLTIP}
+                  cursor={{ fill: 'rgba(0, 28, 53, 0.04)' }}
+                  formatter={(v, name) => [mins(Number(v)), name === 'kitchen' ? 'Kitchen' : 'On the road']}
+                />
+                <Bar dataKey="kitchen" stackId="time" fill={COBALT_LIGHT} barSize={16} />
+                <Bar dataKey="road" stackId="time" fill={COBALT} radius={[0, 4, 4, 0]} barSize={16} />
+                <ReferenceLine x={DELIVERY_TARGET_MINS} stroke={NAVY} strokeWidth={2} strokeDasharray="4 3" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card title="Order to door by hour, all shops" sub={`By the hour the order was placed, ${DELIVERY_PERIOD}.`}>
+          <Legend items={[
+            { label: 'Fri and Sat', colour: COBALT },
+            { label: 'Sun to Thu', colour: MUTED },
+            { label: `Target, ${DELIVERY_TARGET_MINS} min`, colour: NAVY },
+          ]} />
+          <div className={s.chart} style={{ height: 240 }} role="img" aria-label={`Line chart of average order to door time by hour. Friday and Saturday orders placed from 18:00 to 21:00 average over ${DELIVERY_TARGET_MINS} minutes, peaking at ${mins(slowest.weekend)} at ${slowest.hour}. Sunday to Thursday only goes over between 19:00 and 20:00.`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={DELIVERY_BY_HOUR} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border-subtle)" />
+                <XAxis dataKey="hour" tick={TICK} axisLine={false} tickLine={false} />
+                <YAxis domain={[20, 40]} ticks={[20, 25, 30, 35, 40]} tickFormatter={(v: number) => `${v} min`} tick={TICK} axisLine={false} tickLine={false} width={56} />
+                <Tooltip contentStyle={TOOLTIP} formatter={(v, name) => [mins(Number(v)), name === 'weekend' ? 'Fri and Sat' : 'Sun to Thu']} />
+                <ReferenceLine y={DELIVERY_TARGET_MINS} stroke={NAVY} strokeWidth={2} strokeDasharray="4 3" />
+                <Line type="monotone" dataKey="week" stroke={MUTED} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="weekend" stroke={COBALT} strokeWidth={2.5} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <p className={s.chartNote}>Friday and Saturday from 18:00 to 21:00 is where the average slips past {DELIVERY_TARGET_MINS} min. Sunday to Thursday only goes over between 19:00 and 20:00.</p>
+        </Card>
+
+        <Card title="Delivery times by shop">
+          <div className={s.tableWrap}>
+            <table className={s.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Shop</th>
+                  <th scope="col" className={s.num}>Kitchen</th>
+                  <th scope="col" className={s.num}>On the road</th>
+                  <th scope="col" className={s.num}>Order to door</th>
+                  <th scope="col" className={s.num}>Within {DELIVERY_TARGET_MINS} min</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const total = orderToDoor(r);
+                  const change = total - r.lastMonth;
+                  const isOver = total > DELIVERY_TARGET_MINS;
+                  return (
+                    <tr key={r.shop}>
+                      <td>
+                        <span className={s.strong}>{r.shop}</span>
+                        <span className={s.sub}>{r.orders.toLocaleString('en-GB')} deliveries</span>
+                      </td>
+                      <td data-label="Kitchen" className={s.num}>{mins(r.kitchen)}</td>
+                      <td data-label="On the road" className={s.num}>{mins(r.road)}</td>
+                      <td data-label="Order to door" className={cx(s.num, s.strong)}>
+                        {mins(total)}
+                        <span className={cx(s.sub, change > 0 && s.up)}>
+                          {change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change).toFixed(1)} on October
+                        </span>
+                      </td>
+                      <td data-label={`Within ${DELIVERY_TARGET_MINS} min`} className={s.num}>{r.withinPct}%</td>
+                      <td data-label="Status">
+                        <span className={cx(s.badge, isOver ? s.badgeWarn : s.badgeOk)}>{isOver ? 'Over target' : 'On target'}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>All shops</td>
+                  <td data-label="Kitchen" className={s.num}>{mins(weighted((r) => r.kitchen, orders))}</td>
+                  <td data-label="On the road" className={s.num}>{mins(weighted((r) => r.road, orders))}</td>
+                  <td data-label="Order to door" className={s.num}>{mins(average)}</td>
+                  <td data-label={`Within ${DELIVERY_TARGET_MINS} min`} className={s.num}>{Math.round(within)}%</td>
+                  <td data-label="Status">{over.length} over target</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Card>
+      </div>
+    </section>
   );
 }
 
@@ -122,7 +265,7 @@ function PriceAlerts({ statuses, setStatuses }: { statuses: Statuses; setStatuse
 
       <div className={s.kpis}>
         <Kpi label="Open alerts" value={String(open.length)} hint={`${alerts.length} raised this month`} warn={open.length > 0} />
-        <Kpi label="Over contract this month" value={money(totalOver)} hint="Across all pizzerias" warn />
+        <Kpi label="Over contract this month" value={money(totalOver)} hint="Across all shops" warn />
         <Kpi label="Credit requested" value={money(creditAsked)} hint={`${alerts.filter((a) => a.status === 'credit').length} suppliers asked`} />
         <Kpi label="Tolerance" value={`${PRICE_TOLERANCE_PCT}%`} hint="Over the contract price" />
       </div>
@@ -160,7 +303,7 @@ function PriceAlerts({ statuses, setStatuses }: { statuses: Statuses; setStatuse
                   <tr key={a.id}>
                     <td>
                       <span className={s.strong}>{a.product}</span>, {a.pack}
-                      <span className={s.sub}>{a.supplier} · {a.invoices} invoices · {a.sites} pizzerias · {a.contractEnds === 'rolling' ? 'rolling contract' : `contract to ${a.contractEnds}`}</span>
+                      <span className={s.sub}>{a.supplier} · {a.invoices} invoices · {a.sites} shops · {a.contractEnds === 'rolling' ? 'rolling contract' : `contract to ${a.contractEnds}`}</span>
                     </td>
                     <td data-label="Contract" className={s.num}>{money(a.contractPrice, 2)}</td>
                     <td data-label="Invoiced" className={s.num}>
@@ -213,7 +356,7 @@ function downloadAccruals() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'pizza-pilgrims-accruals-november-2026.csv';
+  link.download = 'yard-sale-pizza-accruals-november-2026.csv';
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -445,8 +588,8 @@ function Approvals() {
         </div>
       </Card>
 
-      <Card title="Counts reopened after submit, by pizzeria">
-        <div className={s.chart} style={{ height: sitesWithReopens.length * 36 + 40 }} role="img" aria-label="Bar chart of stock value moved by counts reopened after submit, by pizzeria, over the last 6 weeks. Camden is highest.">
+      <Card title="Counts reopened after submit, by shop">
+        <div className={s.chart} style={{ height: sitesWithReopens.length * 36 + 40 }} role="img" aria-label="Bar chart of stock value moved by counts reopened after submit, by shop, over the last 6 weeks. Battersea is highest.">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={sitesWithReopens} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 4 }}>
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--color-border-subtle)" />
@@ -461,7 +604,8 @@ function Approvals() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        {sitesWithout.length > 0 && <p className={s.chartNote}>No reopened counts at {sitesWithout.join(' or ')}.</p>}
+        {sitesWithout.length > 2 && <p className={s.chartNote}>No reopened counts at the other {sitesWithout.length} shops.</p>}
+        {sitesWithout.length > 0 && sitesWithout.length <= 2 && <p className={s.chartNote}>No reopened counts at {sitesWithout.join(' or ')}.</p>}
       </Card>
 
       <Card
@@ -494,13 +638,14 @@ export default function FinanceControlsDashboard() {
   );
   const openAlerts = Object.values(statuses).filter(isOpen).length;
   const olderAccruals = ACCRUALS.filter((r) => r.older > 0).length;
+  const shopsOverTarget = DELIVERY_BY_SHOP.filter((r) => orderToDoor(r) > DELIVERY_TARGET_MINS).length;
   return (
     <div className={s.page}>
       <header>
         <div className={s.header}>
           <div>
             <h2 className={s.title}>{COMPANY} <span className={s.titleMuted}>· Finance controls, {PERIOD_LABEL}</span></h2>
-            <p className={s.meta}>All {SITE_COUNT} pizzerias · as at {AS_AT}</p>
+            <p className={s.meta}>All {SITE_COUNT} shops · as at {AS_AT}</p>
           </div>
           <div className={s.headerActions}>
             <Link href="/scheduled-reports" className={s.btn}>
@@ -510,12 +655,14 @@ export default function FinanceControlsDashboard() {
         </div>
         <nav aria-label="Sections">
           <ul className={s.jump}>
+            <li><a className={s.jumpLink} href="#delivery-times">Delivery times <span className={s.jumpCount}>{shopsOverTarget} over {DELIVERY_TARGET_MINS} min</span></a></li>
             <li><a className={s.jumpLink} href="#price-alerts">Price change alerts <span className={s.jumpCount}>{openAlerts} open</span></a></li>
             <li><a className={s.jumpLink} href="#accruals">Month-end accruals <span className={s.jumpCount}>{olderAccruals} over 30 days</span></a></li>
             <li><a className={s.jumpLink} href="#approvals">Approvals and audit trail <span className={s.jumpCount}>{APPROVAL_STATS.waiting} waiting</span></a></li>
           </ul>
         </nav>
       </header>
+      <DeliveryTimes />
       <PriceAlerts statuses={statuses} setStatuses={setStatuses} />
       <Accruals />
       <Approvals />

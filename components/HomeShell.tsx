@@ -77,8 +77,8 @@ const TEMPLATE_TABS: Mvp1Tab[] = [
   { id: 'starter-templates', name: 'Templates', kind: 'dashboard' },
 ];
 
-// Pizza Pilgrims finance controls: contract price alerts, month-end accruals
-// and the approvals audit trail. Pinned straight after Dashboard so saved
+// Yard Sale Pizza finance controls: delivery times against the 30 minute
+// target, contract price alerts, month-end accruals and the approvals audit trail. Pinned straight after Dashboard so saved
 // dashboards can't push it off the strip, and reachable from the Joshua
 // portal tile via `/?tab=finance-controls`.
 const FINANCE_TAB_ID = 'finance-controls';
