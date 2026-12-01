@@ -372,6 +372,7 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
               <SendPanel
                 orders={ordersWithLines}
                 total={basketTotal}
+                quantities={basket.quantities}
                 note={goesAt ? `Nobody needs to send it. Edify takes the order as it stands at ${goesAt}: lines someone changed keep that figure, every other line takes Edify's latest.` : undefined}
               />
             )}

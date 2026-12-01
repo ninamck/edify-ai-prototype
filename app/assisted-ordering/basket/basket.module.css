@@ -969,6 +969,8 @@
 .panelRow { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
 .panelMeta { margin-top: 2px; font-size: 12px; font-weight: 500; color: rgba(244, 241, 236, 0.75); }
 .panelEmpty { margin: 0; font-size: 13px; color: rgba(244, 241, 236, 0.75); }
+.panelSplit { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(244, 241, 236, 0.25); }
+.panelSplit .panelTitle { margin-bottom: 10px; }
 
 .panelTotal {
   margin-top: 14px;
