@@ -304,26 +304,32 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   // Cash
   {
     id: 'cash-sign-off', area: 'cash', kind: 'rule',
-    sentence: 'Every cash action is signed off by the manager on duty.',
-    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Manager on duty' }],
+    sentence: 'Every cash action is signed off by the manager on duty, who re-enters their password.',
+    when: 'cash-count-saved', then: [{ effect: 'second-person', detail: 'Manager on duty, with their password' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-004', 'SEC-002'], firedLastWeek: 84,
   },
   {
+    id: 'cash-witness', area: 'cash', kind: 'rule',
+    sentence: 'Skims, spot checks, till closes and Loomis handovers need a witness, named by the manager.',
+    when: 'cash-count-saved', if: 'It is a skim, spot check, till close or collection', then: [{ effect: 'second-person', detail: 'A witness, named' }],
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-004'], firedLastWeek: 46,
+  },
+  {
     id: 'cash-second-person', area: 'cash', kind: 'rule',
-    sentence: 'A handover safe count needs both managers, outgoing and incoming, each signing it off.',
+    sentence: 'Both managers, outgoing and incoming, count the safe at a handover. The outgoing manager names the incoming one and signs it off with their password.',
     when: 'cash-count-saved', if: 'It is a handover safe count', then: [{ effect: 'second-person', detail: 'The incoming manager' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-001', 'CAS-004'], firedLastWeek: 21,
   },
   {
     id: 'cash-tolerance', area: 'cash', kind: 'rule',
-    sentence: 'A till or safe more than £10 out needs a comment, and Ops and Audit are told.',
-    when: 'cash-count-saved', if: 'More than £10 out', then: [{ effect: 'ask-reason', detail: 'A comment' }, { effect: 'notify', detail: 'Ops and Audit' }],
-    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-007', 'CAS-019'], firedLastWeek: 11,
+    sentence: 'A till or safe more than £15 out needs a comment, and Ops and Audit are told.',
+    when: 'cash-count-saved', if: 'More than £15 out', then: [{ effect: 'ask-reason', detail: 'A comment' }, { effect: 'notify', detail: 'Ops and Audit' }],
+    where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-007', 'CAS-019'], firedLastWeek: 8,
   },
   {
     id: 'cash-finance-threshold', area: 'cash', kind: 'rule',
-    sentence: 'A shop day £50 or more out at the bank is followed up with the shop by Finance.',
-    when: 'cash-count-saved', if: '£50 or more out at the bank for the day', then: [{ effect: 'notify', detail: 'Finance (OTC)' }],
+    sentence: 'A shop day £50 or more out at the bank goes to Audit automatically.',
+    when: 'cash-count-saved', if: '£50 or more out at the bank for the day', then: [{ effect: 'notify', detail: 'Audit' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-017', 'CAS-020'], firedLastWeek: 3,
   },
   {
@@ -346,8 +352,8 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-safe-limit', area: 'cash', kind: 'rule',
-    sentence: 'If a safe holds more than its limit, Edify suggests an extra collection to the cash office.',
-    when: 'safe-over-limit', if: 'The safe holds more than its limit', then: [{ effect: 'edify', detail: 'Suggest an extra collection', level: 'suggests' }],
+    sentence: 'If a safe holds more than its limit, Edify asks Loomis for an extra collection.',
+    when: 'safe-over-limit', if: 'The safe holds more than its limit', then: [{ effect: 'edify', detail: 'Request an extra collection', level: 'acts-and-reports' }],
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-018', 'CAS-011'], firedLastWeek: 2,
   },
   {
@@ -357,7 +363,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-limits', area: 'cash', kind: 'value',
-    sentence: 'Safe limit £6,000 at airport shops and £3,500 elsewhere. Most in one outer bag: £7,000 and £5,000.',
+    sentence: 'Safe limit £7,000 at every shop, set by shop type so airports or franchises can differ. Most in one outer bag: £7,000 at airports, £5,000 elsewhere.',
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-011', 'CAS-019'],
   },
   {
@@ -382,7 +388,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-charity', area: 'cash', kind: 'schedule',
-    sentence: 'Charity coins are banked every two weeks in their own bag, recorded as £1.',
+    sentence: 'Charity coins are banked every two weeks in their own bag, with the bagged total recorded as one value.',
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-009'],
   },
   {

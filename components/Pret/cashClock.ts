@@ -9,7 +9,7 @@ export const CASH_CLOCKS: { id: CashClock; label: string; hint: string }[] = [
   { id: 'opening', label: 'Opening', hint: 'Just after opening' },
   { id: 'morning', label: 'Mid-morning', hint: '10:30' },
   { id: 'afternoon', label: 'Afternoon', hint: '14:10' },
-  { id: 'close', label: 'After close', hint: 'Tills sent End of Day' },
+  { id: 'close', label: 'After close', hint: 'Tills closed, Z-read in' },
 ];
 
 type Hours = { open: string; close: string };
@@ -31,7 +31,7 @@ function startMinute(clock: CashClock, h: Hours | null): number | null {
   if (clock === 'opening') return toMinute(h?.open ?? '06:30') + 10;
   if (clock === 'morning') return 10 * 60 + 30;
   if (clock === 'afternoon') return 14 * 60 + 10;
-  if (clock === 'close') return toMinute(h?.close ?? '22:00') + 15;
+  if (clock === 'close') return toMinute(h?.close ?? '22:00') + 20;
   return null;
 }
 

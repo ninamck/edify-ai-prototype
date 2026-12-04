@@ -72,6 +72,7 @@ function CashOverview() {
   const pub = useOperatorCash();
   const dunkin = useDunkinCash();
   const operators = pub || dunkin;
+  const pret = !operators;
   const nameOf = useShopName();
   const now = cashNow();
   const selected = params.get('shop');
@@ -104,7 +105,7 @@ function CashOverview() {
     const paidOutOpen = paidOutSummary(paidOuts);
     const { last: lastDeposit, sinceLast: sinceDeposit, late: depositLate } = deposit;
     const flags = [
-      !dunkin && exposure.total > exposure.limit && `Safe ${money(round2(exposure.total - exposure.limit))} over limit`,
+      !dunkin && exposure.total > exposure.limit && `Safe ${money(round2(exposure.total - exposure.limit))} over limit${pret ? ', extra collection requested' : ''}`,
       !dunkin && exposure.oldestDay !== undefined && exposure.oldestDay <= -3 && `Bag waiting ${-exposure.oldestDay} days`,
       dunkin && depositLate && `No deposit for ${sinceDeposit} days`,
       overdue.length > 0 && plural(overdue.length, 'task', 'tasks') + ' overdue',

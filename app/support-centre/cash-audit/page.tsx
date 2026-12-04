@@ -104,7 +104,7 @@ export default function CashAuditPage() {
                 {shown.map(i => {
                   const done = actionFor(i.id);
                   const isOpen = open === i.id;
-                  const suggested: AuditActionId = i.kind === 'bag' || i.kind === 'change' ? 'check-floats' : i.pattern ? 'investigate' : 'coach';
+                  const suggested: AuditActionId = i.kind === 'bag' || i.kind === 'change' || i.kind === 'bank' ? 'check-floats' : i.pattern ? 'investigate' : 'coach';
                   return (
                     <Fragment key={i.id}>
                       <tr>

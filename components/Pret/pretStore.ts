@@ -79,7 +79,7 @@ export function usePretState<T>(key: string, seed: T): [T, (next: T | ((prev: T)
 }
 
 /** Demo setup, not walkthrough changes: survives "Reset walkthrough". */
-const KEEP_ON_RESET = new Set(['cash-audience']);
+const KEEP_ON_RESET = new Set(['cash-audience', 'cash-setup-overrides']);
 
 /** Clears every saved walkthrough change so the next session starts clean. */
 export function resetPretWalkthrough() {

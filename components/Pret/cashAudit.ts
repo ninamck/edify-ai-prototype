@@ -4,21 +4,23 @@ import { usePretState } from './pretStore';
 import { cashNow } from '@/components/Pret/cashClock';
 import { historySafeCounts, money, round2, signedMoney, type CashRules, type CashShop, type Collection, type DayClose } from './cashFixtures';
 import {
-  SAFE_ACTION_LABEL, allCloses, allCollections, corrected, countPlace, countedOf, dayOf, expectedForCount, isSafeCount,
-  shortStreaks, timeOf, todaysCounts, COUNT_KIND_LABEL, type CashCount, type Correction,
+  SAFE_ACTION_LABEL, allBags, allCloses, allCollections, corrected, countPlace, countedOf, dayOf, expectedForCount, isSafeCount,
+  shortStreaks, skimExpected, tillCountGbp, timeOf, todaysCounts, COUNT_KIND_LABEL, type CashCount, type Correction,
 } from './cashStore';
+import { matchRowsFor } from './cashFinance';
 
 /**
  * What reaches Pret's Audit team without anyone emailing: shortages over
  * the comment threshold, safe counts out, bags that didn't match at
- * dispatch, change that differed from the Loomis receipt, closes reported
- * incomplete, and patterns of small shortages.
+ * dispatch, bags replaced after sealing, change that differed from the Loomis receipt, closes reported
+ * incomplete, bankings £50 or more out at the bank, and patterns of small
+ * shortages.
  */
 
-export type AuditKind = 'till' | 'safe' | 'bag' | 'change' | 'close' | 'pattern';
+export type AuditKind = 'till' | 'safe' | 'bag' | 'replaced' | 'change' | 'close' | 'bank' | 'pattern';
 
 export const AUDIT_KIND_LABEL: Record<AuditKind, string> = {
-  till: 'Till', safe: 'Safe', bag: 'Bag at dispatch', change: 'Loomis change', close: 'Close reported', pattern: 'Pattern',
+  till: 'Till', safe: 'Safe', bag: 'Bag at dispatch', replaced: 'Bag replaced', change: 'Loomis change', close: 'Close reported', bank: 'Bank matching', pattern: 'Pattern',
 };
 
 export type AuditItem = {
@@ -98,9 +100,10 @@ export function auditItemsFor(
       }
       continue;
     }
-    const exp = expectedForCount(c, data.counts, rules, now);
+    const exp = expectedForCount(c, data.counts, rules, now) ?? skimExpected(c, data.counts, rules, now);
     if (!exp || exp.provisional) continue;
-    const v = round2(corrected(c.id, 'counted', countedOf(c).GBP ?? 0, data.corrections) - (exp.amounts.GBP ?? 0));
+    const floatLeft = round2(tillCountGbp(c) - (countedOf(c).GBP ?? 0));
+    const v = round2(corrected(c.id, 'counted', countedOf(c).GBP ?? 0, data.corrections) + floatLeft - (exp.amounts.GBP ?? 0));
     if (!over(v)) continue;
     const safe = isSafeCount(c.kind);
     out.push({
@@ -119,6 +122,24 @@ export function auditItemsFor(
         title: `Bag ${check.bagNo} did not match at dispatch`, detail: check.note,
       });
     }
+  }
+
+  for (const b of allBags(shop.siteId, data.closes, data.collections, data.corrections, now, data.counts)) {
+    const r = b.replaced;
+    if (!r || dayOf(r.when, now) < WINDOW) continue;
+    out.push({
+      id: `replaced-${r.id}`, siteId: shop.siteId, day: dayOf(r.when, now), kind: 'replaced', amount: b.value, by: r.by,
+      title: `Bag ${r.from} replaced with ${r.to}, ${b.target.what.toLowerCase()}`,
+      detail: `${r.reason}${r.passwordSigned ? ' Signed with password.' : ''}`,
+    });
+  }
+
+  for (const row of matchRowsFor(shop, data, now).filter(r => r.status === 'investigate' && r.day >= WINDOW)) {
+    out.push({
+      id: `bank-${row.id}`, siteId: shop.siteId, day: row.day, kind: 'bank', amount: row.difference,
+      title: `Banking ${word(row.difference)} ${money(Math.abs(row.difference))} at the bank`,
+      detail: `Banked ${money(row.edify)}, the bank received ${money(row.bank)}. ${money(rules.financeAt)} or more out, so it came here from bank matching automatically.`,
+    });
   }
 
   for (const run of shortStreaks(allCloses(shop.siteId, data.closes, now).filter(x => x.day >= -13))) {

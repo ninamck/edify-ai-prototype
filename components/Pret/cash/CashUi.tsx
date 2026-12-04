@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { cashNow } from '@/components/Pret/cashClock';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import * as ui from '../supportCentreUi';
 import { money, signedMoney, type CashRules, type Tender } from '../cashFixtures';
 import {
@@ -117,18 +117,151 @@ export function PersonSelect({
   );
 }
 
+const SOMEONE_ELSE = '__someone-else__';
+
+/** A witness can be anyone in the shop at the time, so a name can be typed when they aren't on the list. */
+export function WitnessSelect({
+  id, label, value, onChange, people,
+}: { id: string; label: string; value: string; onChange: (v: string) => void; people: string[] }) {
+  const [typing, setTyping] = useState(() => !!value && !people.includes(value));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <label style={ui.field} htmlFor={id}>
+        <span style={ui.fieldLabel}>{label}</span>
+        <select
+          id={id}
+          style={ui.input}
+          value={typing ? SOMEONE_ELSE : value}
+          onChange={e => {
+            const picked = e.target.value;
+            setTyping(picked === SOMEONE_ELSE);
+            onChange(picked === SOMEONE_ELSE ? '' : picked);
+          }}
+        >
+          <option value="">Choose a person</option>
+          {people.map(p => <option key={p} value={p}>{p}</option>)}
+          <option value={SOMEONE_ELSE}>Someone else</option>
+        </select>
+      </label>
+      {typing && (
+        <label style={ui.field} htmlFor={`${id}-name`}>
+          <span style={ui.fieldLabel}>Witness&apos;s full name</span>
+          <input id={`${id}-name`} style={ui.input} autoFocus autoComplete="off" value={value} onChange={e => onChange(e.target.value)} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export type Signature = { name: string };
 
 export const signed = (s: Signature) => !!s.name;
 
-/** The manager on duty who authorises a cash action, as Pret's maps have the MOD authorise every step in Mx. */
-export function SignOff({
-  id, label = 'Manager on duty', value, onChange, people,
-}: { id: string; label?: string; value: Signature; onChange: (s: Signature) => void; people: string[] }) {
-  return <PersonSelect id={`${id}-name`} label={label} value={value.name} onChange={name => onChange({ name })} people={people} allowNone />;
+/** The manager on duty is whoever is signed in to Edify; the password pop-up proves it was them. */
+export function SignOff({ label = 'Manager on duty', name }: { label?: string; name: string }) {
+  return (
+    <div style={ui.field}>
+      <span style={ui.fieldLabel}>{label}</span>
+      <span style={{ minHeight: 44, display: 'flex', alignItems: 'center', fontSize: 15 }}>
+        <strong>{name}</strong>&nbsp;<span style={ui.muted}>(you)</span>
+      </span>
+    </div>
+  );
 }
 
-/** A tick box for a step done on paper or at the till, such as printing the Z-read. */
+export type PasswordRequest = {
+  /** What is being signed off, such as "Skim, Till 2". */
+  action: string;
+  /** Managers who re-enter their password: one, or both at a handover. */
+  signers: string[];
+  witness?: string;
+  onSigned: () => void;
+};
+
+/** Demo only: any password this long signs. */
+export const MOCK_PASSWORD_MIN = 4;
+
+/**
+ * The manager proves it was them by re-entering their password, as they do in
+ * Pret's current system. A witness is named, not asked to sign in.
+ */
+export function usePasswordSignOff() {
+  const [request, setRequest] = useState<PasswordRequest | null>(null);
+  // Taken before the dialog mounts: the password field's autofocus would otherwise be remembered as the opener.
+  const opener = useRef<HTMLElement | null>(null);
+  const ask = (r: PasswordRequest) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRequest(r);
+  };
+  const close = () => {
+    setRequest(null);
+    const back = opener.current;
+    requestAnimationFrame(() => { if (back?.isConnected) back.focus(); });
+  };
+  const dialog = request ? <PasswordDialog request={request} onClose={close} /> : null;
+  return { ask, dialog };
+}
+
+function PasswordDialog({ request, onClose }: { request: PasswordRequest; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [passwords, setPasswords] = useState<string[]>(request.signers.map(() => ''));
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  const missing = request.signers.filter((_, i) => passwords[i].length < MOCK_PASSWORD_MIN);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (missing.length) return;
+    onClose();
+    request.onSigned();
+  };
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="sign-off-title"
+      aria-describedby="sign-off-lead"
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      style={{ border: 'none', borderRadius: 14, padding: 0, margin: 'auto', width: 'min(420px, calc(100vw - 32px))', boxShadow: '0 12px 40px rgba(0,0,0,0.18)' }}
+    >
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 20 }}>
+        <h2 id="sign-off-title" style={{ ...ui.h2, fontSize: 17 }}>Sign off: {request.action}</h2>
+        <p id="sign-off-lead" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+          {request.signers.length > 1 ? 'Each manager enters their Edify password.' : `${request.signers[0]}, enter your Edify password to sign this off.`}
+          {request.witness ? ` Witnessed by ${request.witness}.` : ''}
+        </p>
+        {request.signers.map((name, i) => (
+          <label key={name} style={ui.field}>
+            <span style={ui.fieldLabel}>{request.signers.length > 1 ? `${name}, password` : 'Password'}</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              autoFocus={i === 0}
+              value={passwords[i]}
+              aria-invalid={tried && passwords[i].length < MOCK_PASSWORD_MIN}
+              onChange={e => setPasswords(prev => prev.map((p, j) => (j === i ? e.target.value : p)))}
+              style={{ ...ui.input, minHeight: 44 }}
+            />
+          </label>
+        ))}
+        <p style={ui.muted}>Demo: any password of {MOCK_PASSWORD_MIN} or more characters works.</p>
+        {tried && missing.length > 0 && (
+          <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
+            {missing.map(n => <div key={n}>Enter {request.signers.length > 1 ? `${n}'s` : 'your'} password.</div>)}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <button type="button" style={ui.ghostBtn} onClick={onClose}>Cancel</button>
+          <button type="submit" style={ui.primaryBtn}>Sign off</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** A tick box for a step done on paper or at the till, such as putting the float back. */
 export function Check({ id, label, checked, onChange }: { id: string; label: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label htmlFor={id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
@@ -143,7 +276,7 @@ export function Check({ id, label, checked, onChange }: { id: string; label: Rea
  * who, when, why and (for money) who approved it.
  */
 export function CorrectionControl({
-  recordId, field, label, current, kind, people, me, onSave, buttonText = 'Correct',
+  recordId, field, label, current, kind, people, me, onSave, buttonText = 'Correct', buttonStyle = ui.ghostBtn,
 }: {
   recordId: string;
   field: string;
@@ -155,6 +288,7 @@ export function CorrectionControl({
   onSave: (c: Correction) => void;
   /** Visible button text when a row has more than one thing to correct. */
   buttonText?: string;
+  buttonStyle?: CSSProperties;
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(String(current));
@@ -167,7 +301,7 @@ export function CorrectionControl({
 
   if (!open) {
     return (
-      <button type="button" style={ui.ghostBtn} onClick={() => setOpen(true)} aria-label={`Correct ${label.toLowerCase()}`}>
+      <button type="button" style={buttonStyle} onClick={() => setOpen(true)} aria-label={`Correct ${label.toLowerCase()}`}>
         {buttonText}
       </button>
     );
@@ -224,9 +358,18 @@ export function CorrectionTrail({ recordId, corrections }: { recordId: string; c
     <ul style={{ ...ui.list, gap: 4 }} aria-label="Corrections">
       {mine.map(c => (
         <li key={c.id} style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-          <strong style={{ color: 'var(--color-text-primary)' }}>{c.label} corrected</strong>{' '}
-          from <s>{show(c, c.from)}</s> to {show(c, c.to)} by {c.by}, {whenLabel(c.when)}.
-          {c.approvedBy ? ` Approved by ${c.approvedBy}.` : ''} Reason: {c.reason}
+          {c.kind === 'replaced-bag' ? (
+            <>
+              <strong style={{ color: 'var(--color-text-primary)' }}>Bag <s>{show(c, c.from)}</s> replaced with {show(c, c.to)}</strong>{' '}
+              by {c.by}, {whenLabel(c.when)}{c.passwordSigned ? ', signed with password' : ''}. Reason: {c.reason} Sent to Audit.
+            </>
+          ) : (
+            <>
+              <strong style={{ color: 'var(--color-text-primary)' }}>{c.label} corrected</strong>{' '}
+              from <s>{show(c, c.from)}</s> to {show(c, c.to)} by {c.by}, {whenLabel(c.when)}.
+              {c.approvedBy ? ` Approved by ${c.approvedBy}.` : ''} Reason: {c.reason}
+            </>
+          )}
         </li>
       ))}
     </ul>

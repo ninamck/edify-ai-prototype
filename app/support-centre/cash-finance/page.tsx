@@ -90,7 +90,8 @@ export default function CashFinancePage() {
         gap: 1, background: 'var(--color-border-subtle)',
       }}>
         {[
-          { label: 'Days to follow up', value: String(toDo.length), note: `${count('investigate')} at ${money(financeAt)} or more` },
+          { label: 'Days to follow up', value: String(toDo.length), note: 'Under the threshold, or not in NetSuite' },
+          { label: 'Sent to Audit', value: String(count('investigate')), note: `${money(financeAt)} or more out at the bank` },
           { label: 'Not in NetSuite', value: String(count('no-data')), note: 'Raise an incident with the data team' },
           { label: 'Matched', value: String(count('matched')), note: `Shop days in the last 2 weeks` },
           { label: 'With Loomis or in the safe', value: String(count('in-transit') + count('in-safe')), note: 'Not due in the bank yet' },
@@ -106,7 +107,7 @@ export default function CashFinancePage() {
       <section style={ui.card} aria-labelledby="days-h">
         <h2 id="days-h" style={ui.h2}>Shop bankings against the bank</h2>
         <p style={ui.muted}>
-          A day {money(financeAt)} or more out: contact the shop. Under {money(financeAt)}: the OTC manager decides. Charity is recorded as £1, so the bank&apos;s count stands.
+          A day {money(financeAt)} or more out goes to Audit automatically. Under {money(financeAt)}: the OTC manager decides. Charity bags aren&apos;t matched: the shop records the bagged total and the bank&apos;s count stands.
         </p>
         {shown.length === 0 ? <p style={ui.muted}>Nothing to follow up.</p> : (
           <div style={{ overflowX: 'auto' }}>
@@ -141,6 +142,7 @@ export default function CashFinancePage() {
                           {r.status === 'in-transit' && r.dueDay !== undefined && <div style={ui.muted}>Due {dayPhrase(r.dueDay, now)}</div>}
                         </td>
                         <td style={ui.td}>
+                          {r.status === 'investigate' && <div style={{ fontSize: 13 }}>Audit has it. Nothing for Finance to do.</div>}
                           {done.map(s => (
                             <div key={s.step} style={{ fontSize: 13 }}>{FINANCE_STEP_LABEL[s.step]} <span style={ui.muted}>({s.by}, {timeOf(s.when)})</span></div>
                           ))}

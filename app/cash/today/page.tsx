@@ -10,7 +10,7 @@ import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import {
   Corrected, CorrectionControl, CorrectionTrail, NoShop, Notice, Stat, VarianceText,
 } from '@/components/Pret/cash/CashUi';
-import { WEEKDAY, dayPhrase, money, posEvents, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
+import { COLLECTION_COMPANY, WEEKDAY, dayPhrase, money, posEvents, round2, TENDER_LABEL, type Tender } from '@/components/Pret/cashFixtures';
 import {
   COUNT_KIND_LABEL,
   REQUEST_LABEL,
@@ -25,15 +25,20 @@ import {
   exposureFor,
   isMovement,
   nowMinute,
+  skimExpected,
+  tillCountGbp,
   timeOf,
   tillDataTo,
   todaysCounts,
+  toleranceOf,
   type CashTask,
 } from '@/components/Pret/cashStore';
 import { hmLabel } from '@/components/Pret/cashFixtures';
 import { useDunkinCash, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
 import { paidOutSummary, paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
 import DunkinToday, { PaidOutStat } from '@/components/Pret/cash/DunkinToday';
+import CashActions from '@/components/Pret/cash/CashActions';
+import { useSetupValue } from '@/components/Pret/cashSetup';
 
 const TASK_BTN: CSSProperties = {
   boxSizing: 'border-box', width: 156, minHeight: 44, padding: '0 12px', fontSize: 13, fontWeight: 700,
@@ -97,6 +102,7 @@ function CashToday() {
   const pret = usePretProcess();
   const [notes] = usePaidOutNotes();
   const [showDone, setShowDone] = useState(false);
+  const [todayView] = useSetupValue('today-view');
   const { shop, rules } = cash;
   if (!shop) return <NoShop />;
   if (dunkin) return <DunkinToday />;
@@ -112,15 +118,17 @@ function CashToday() {
   const lag = nowMinute(now) - Math.min(nowMinute(now), Math.max(0, tillDataTo(shop, now)));
   const saved = params.get('saved');
   const savedCount = saved ? cash.counts.find(c => c.id === saved) : undefined;
+  const savedExpected = savedCount && (expectedForCount(savedCount, cash.counts, rules, now) ?? skimExpected(savedCount, cash.counts, rules, now))?.amounts.GBP;
+  const savedTold = !!savedCount?.reason && savedExpected !== undefined && toleranceOf(tillCountGbp(savedCount) - savedExpected, rules) === 'reason';
   const closedNow = params.get('closed') === '1';
   const open = tasks.filter(t => t.status !== 'done');
   const nowTasks = tasks.filter(t => t.status === 'overdue' || t.status === 'due');
   const laterTasks = tasks.filter(t => t.status === 'later');
   const doneTasks = tasks.filter(t => t.status === 'done');
-  // Until the first till sends End of Day, the whole evening close is one row.
+  // Until the first till is closed on Micros, the whole evening close is one row.
   const closeIds = (t: CashTask) => t.id.startsWith('cash-out-') || t.id === 'safe-close' || t.id === 'close';
   const tillCloses = tasks.filter(t => t.id.startsWith('cash-out-'));
-  const firstEndOfDay = posEvents(shop).filter(e => e.code === 909).map(e => e.minute).sort((a, b) => a - b)[0];
+  const firstEndOfDay = posEvents(shop).filter(e => e.kind === 'till-closed').map(e => e.minute).sort((a, b) => a - b)[0];
   const closeGroup = tillCloses.length > 0 && tillCloses.every(t => t.status === 'later') && firstEndOfDay !== undefined
     ? { from: firstEndOfDay, tills: tillCloses.length }
     : null;
@@ -136,6 +144,21 @@ function CashToday() {
     return 'not set';
   })();
   const safePct = exposure.total / exposure.limit;
+  const safeCard = {
+    value: `${money(exposure.total)} of ${money(exposure.limit)}`,
+    sub: `Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}${exposure.skims ? `, skims ${money(exposure.skims)}` : ''}${exposure.movements ? `, ${pret ? 'Loomis change not paid back' : 'cash in and out'} ${money(exposure.movements)}` : ''}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`,
+    warn: safePct > 0.8,
+  };
+  const bagsCard = {
+    value: exposure.bags.length ? `${exposure.bags.length} bags waiting` : 'No bags waiting',
+    sub: exposure.oldestDay !== undefined ? `Oldest ${-exposure.oldestDay} ${exposure.oldestDay === -1 ? 'day' : 'days'}.` : '',
+    warn: exposure.oldestDay !== undefined && exposure.oldestDay <= -3,
+  };
+  const tillsCard = {
+    value: `${shop.tills.length} ${shop.tills.length === 1 ? 'till' : 'tills'}`,
+    sub: `Till data up to ${hmLabel(Math.max(0, tillDataTo(shop, now)))}, ${lag} minutes behind.${lag > 20 ? ' Expected cash updates when it arrives.' : ''}`,
+    warn: lag > 20,
+  };
 
   return (
     <div style={ui.page}>
@@ -147,11 +170,17 @@ function CashToday() {
         <Notice tone="good">
           Saved: {COUNT_KIND_LABEL[savedCount.kind]}{countPlace(savedCount) ? `, ${countPlace(savedCount)}` : ''} at {timeOf(savedCount.when)},{' '}
           {savedCount.managerSigned ? 'signed by' : 'counted by'} {savedCount.countedBy}
-          {savedCount.checkedBy ? ` and ${savedCount.managerSigned ? '' : 'checked by '}${savedCount.checkedBy}` : ''}.
-          {savedCount.managerSigned && savedCount.reason && ' Ops and Audit have been told.'}
+          {savedCount.checkedBy ? `${savedCount.managerSigned ? ', incoming manager ' : ' and checked by '}${savedCount.checkedBy}` : ''}
+          {savedCount.witness ? `, witnessed by ${savedCount.witness}` : ''}.
+          {savedCount.managerSigned && savedTold && ' Ops and Audit have been told.'}
         </Notice>
       )}
       {closedNow && <Notice tone="good">Day closed. Bags are in the safe for collection.</Notice>}
+      {pret && safePct > 1 && (
+        <Notice tone="warn">
+          The safe holds {money(exposure.total)}, over its {money(exposure.limit)} limit. Edify has asked {COLLECTION_COMPANY} for an extra collection.
+        </Notice>
+      )}
 
       {requests.map(r => (
         <Notice key={r.id} tone="warn">
@@ -160,29 +189,19 @@ function CashToday() {
         </Notice>
       ))}
 
+      {todayView === 'Actions' ? (
+        <CashActions pret={pret} tills={tillsCard} safe={safeCard} bags={bagsCard} paidOutsToExplain={paidOuts.open.length} />
+      ) : (
+      <>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <Stat
-          label="Cash in the safe"
-          value={`${money(exposure.total)} of ${money(exposure.limit)}`}
-          sub={`Float ${money(exposure.safeFloat)}, bags ${money(exposure.bagsValue)}${exposure.skims ? `, skims ${money(exposure.skims)}` : ''}${exposure.movements ? `, ${pret ? 'Loomis change not paid back' : 'cash in and out'} ${money(exposure.movements)}` : ''}.${safePct > 1 ? ' Over the limit.' : safePct > 0.8 ? ' Near the limit.' : ''}`}
-          tone={safePct > 0.8 ? 'warn' : 'neutral'}
-        />
+        <Stat label="Cash in the safe" value={safeCard.value} sub={safeCard.sub} tone={safeCard.warn ? 'warn' : 'neutral'} />
         <Stat
           label="Bags waiting for collection"
           value={exposure.bags.length ? `${exposure.bags.length} bags` : 'None'}
-          sub={
-            exposure.oldestDay !== undefined
-              ? `Oldest ${-exposure.oldestDay} ${exposure.oldestDay === -1 ? 'day' : 'days'}. Next collection ${nextCollection}.`
-              : `Next collection ${nextCollection}.`
-          }
-          tone={exposure.oldestDay !== undefined && exposure.oldestDay <= -3 ? 'warn' : 'neutral'}
+          sub={`${bagsCard.sub ? `${bagsCard.sub} ` : ''}Next collection ${nextCollection}.`}
+          tone={bagsCard.warn ? 'warn' : 'neutral'}
         />
-        <Stat
-          label="Till data"
-          value={`Up to ${hmLabel(Math.max(0, tillDataTo(shop, now)))}`}
-          sub={lag > 20 ? `${lag} minutes behind. Expected cash updates when it arrives.` : `${lag} minutes behind.`}
-          tone={lag > 20 ? 'warn' : 'neutral'}
-        />
+        <Stat label="Till data" value={`Up to ${hmLabel(Math.max(0, tillDataTo(shop, now)))}`} sub={lag > 20 ? `${lag} minutes behind. Expected cash updates when it arrives.` : `${lag} minutes behind.`} tone={tillsCard.warn ? 'warn' : 'neutral'} />
         {!pret && <PaidOutStat summary={paidOuts} />}
       </div>
 
@@ -209,7 +228,7 @@ function CashToday() {
                   t={{
                     id: 'close', status: 'later', due: closeGroup.from, href: '/cash/close', required: true,
                     label: 'Close the tills and the day',
-                    detail: `As each till sends End of Day: close ${closeGroup.tills === 1 ? 'the till' : `all ${closeGroup.tills} tills`}, count the safe, then close the day`,
+                    detail: `As each till is closed on Micros: close ${closeGroup.tills === 1 ? 'the till' : `all ${closeGroup.tills} tills`}, count the safe, then close the day against the Z-read`,
                   }}
                   lead={`From ${hmLabel(closeGroup.from)}`}
                 />
@@ -246,6 +265,8 @@ function CashToday() {
           )}
         </div>
       </section>
+      </>
+      )}
 
       <section style={ui.card} aria-labelledby="counts-h">
         <h2 id="counts-h" style={ui.h2}>Counts today</h2>
@@ -270,8 +291,9 @@ function CashToday() {
                   const counted = countedOf(c);
                   const gbp = corrected(c.id, 'counted', counted.GBP ?? 0, cash.corrections);
                   const isCorr = gbp !== (counted.GBP ?? 0);
-                  const exp = expectedForCount(c, cash.counts, rules, now);
+                  const exp = expectedForCount(c, cash.counts, rules, now) ?? skimExpected(c, cash.counts, rules, now);
                   const expGbp = exp?.amounts.GBP;
+                  const floatLeft = c.kind === 'skim' ? c.tillFloat ?? 0 : 0;
                   const others = (Object.keys(counted) as Tender[]).filter(t => t !== 'GBP' && counted[t]);
                   return (
                     <tr key={c.id}>
@@ -287,6 +309,7 @@ function CashToday() {
                           show={c.kind === 'skim' ? `${money(gbp)} taken out` : c.kind === 'paid-out' ? `${money(gbp)} out` : c.kind === 'paid-in' || c.kind === 'change-in' ? `${money(gbp)} in` : money(gbp)}
                           isCorrected={isCorr}
                         />
+                        {floatLeft > 0 && <div style={ui.muted}>Float {money(floatLeft)} left in</div>}
                         {others.map(t => (
                           <div key={t} style={ui.muted}>{TENDER_LABEL[t]} {money(counted[t] ?? 0, t)}</div>
                         ))}
@@ -296,13 +319,14 @@ function CashToday() {
                         {expGbp === undefined ? (
                           <span style={ui.muted}>–</span>
                         ) : (
-                          <VarianceText variance={round2(gbp - expGbp)} rules={rules} provisional={exp?.provisional} explained={!!c.reason} />
+                          <VarianceText variance={round2(gbp + floatLeft - expGbp)} rules={rules} provisional={exp?.provisional} explained={!!c.reason} />
                         )}
                         {exp?.provisional && <div style={ui.muted}>Till data to {exp.dataTo}</div>}
                       </td>
                       <td style={ui.td}>
                         {c.countedBy}
-                        {c.checkedBy && <div style={ui.muted}>Checked by {c.checkedBy}</div>}
+                        {c.checkedBy && <div style={ui.muted}>{c.managerSigned ? 'Incoming manager:' : 'Checked by'} {c.checkedBy}</div>}
+                        {c.witness && <div style={ui.muted}>Witness: {c.witness}</div>}
                       </td>
                       <td style={ui.td}>
                         <CorrectionControl

@@ -5,8 +5,8 @@ import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
-import { NoShop, Notice, SignOff, signed, type Signature } from '@/components/Pret/cash/CashUi';
-import { CHARITY_NAME, CHARITY_RECORDED_VALUE, dayLabel, dayPhrase, lastCharityDay, money } from '@/components/Pret/cashFixtures';
+import { NoShop, Notice, SignOff, usePasswordSignOff, type Signature } from '@/components/Pret/cash/CashUi';
+import { CHARITY_NAME, dayLabel, dayPhrase, lastCharityDay, money, round2 } from '@/components/Pret/cashFixtures';
 import { allBags, dayOf, newId, timeOf } from '@/components/Pret/cashStore';
 
 /** The charity box, banked every two weeks in a coin-only bag with its own paying-in slip. */
@@ -15,9 +15,11 @@ export default function CashCharityPage() {
   const { shop, rules } = cash;
   const [bagNo, setBagNo] = useState('');
   const [slipNo, setSlipNo] = useState('');
-  const [sign, setSign] = useState<Signature>({ name: '' });
+  const [valueText, setValueText] = useState('');
+  const sign: Signature = { name: cash.me.name };
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const { ask, dialog } = usePasswordSignOff();
 
   if (!shop) return <NoShop />;
   const now = cashNow();
@@ -26,22 +28,26 @@ export default function CashCharityPage() {
   const due = last + rules.charityEveryDays;
   const doneToday = past.some(b => b.day === 0);
 
+  const value = round2(Number(valueText) || 0);
   const problems: string[] = [];
+  if (value <= 0) problems.push('Enter the total value of the bagged coins.');
   if (!/^\d{5,}$/.test(bagNo)) problems.push('Enter the coin-only bag number from the bag seal.');
   if (!/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
-  if (!signed(sign)) problems.push('Choose the manager on duty.');
-
   const save = () => {
     setTried(true);
     if (problems.length) return;
+    ask({ action: 'Charity banking', signers: [sign.name], onSigned: commit });
+  };
+
+  const commit = () => {
     cash.setCounts(prev => [...prev, {
-      id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'charity', qty: {}, totals: { GBP: CHARITY_RECORDED_VALUE },
+      id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'charity', qty: {}, totals: { GBP: value },
       countedBy: sign.name, managerSigned: true, bagNo, slipNo, category: CHARITY_NAME,
     }]);
-    setSaved(`Charity box banked in bag ${bagNo}, slip ${slipNo}. It goes in the safe for Loomis.`);
+    setSaved(`Charity box of ${money(value)} banked in bag ${bagNo}, slip ${slipNo}. It goes in the safe for Loomis.`);
     setBagNo('');
     setSlipNo('');
-    setSign({ name: '' });
+    setValueText('');
     setTried(false);
   };
 
@@ -59,11 +65,9 @@ export default function CashCharityPage() {
           Every {rules.charityEveryDays} days. Last banked {dayPhrase(last, now)}.{' '}
           {doneToday ? 'Done today.' : due <= 0 ? 'Due now.' : `Next due ${dayPhrase(due, now)}.`}
         </p>
-        <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6 }}>
-          <li>Put the coins in a coin-only bag. No notes.</li>
-          <li>Record it below as a charity paid in. It goes on the books as {money(CHARITY_RECORDED_VALUE)}; the bank counts the coins.</li>
-          <li>Fill in the paying-in slip, seal the bag and put it in the safe for Loomis.</li>
-        </ol>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+          Record it below as a charity paid in, with the bagged coins as one total. You don&apos;t count them coin by coin; the bank counts them too.
+        </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <label style={{ ...ui.field, flex: '1 1 160px' }}>
             <span style={ui.fieldLabel}>Coin-only bag number</span>
@@ -73,12 +77,18 @@ export default function CashCharityPage() {
             <span style={ui.fieldLabel}>Paying-in slip number</span>
             <input style={ui.input} inputMode="numeric" value={slipNo} onChange={e => setSlipNo(e.target.value.replace(/\D/g, ''))} />
           </label>
-          <div style={{ ...ui.field, flex: '1 1 160px' }}>
-            <span style={ui.fieldLabel}>Recorded value</span>
-            <span style={{ ...ui.input, display: 'flex', alignItems: 'center', background: 'var(--color-bg-surface)' }}>{money(CHARITY_RECORDED_VALUE)}</span>
-          </div>
+          <label style={{ ...ui.field, flex: '1 1 160px' }}>
+            <span style={ui.fieldLabel}>Bagged coin, total value</span>
+            <input
+              style={{ ...ui.input, fontVariantNumeric: 'tabular-nums' }}
+              inputMode="decimal"
+              placeholder="£"
+              value={valueText}
+              onChange={e => setValueText(e.target.value.replace(/[^\d.]/g, ''))}
+            />
+          </label>
         </div>
-        <SignOff id="charity-sign" value={sign} onChange={setSign} people={shop.team} />
+        <SignOff name={sign.name} />
         {tried && problems.length > 0 && (
           <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
             {problems.map(p => <div key={p}>{p}</div>)}
@@ -106,6 +116,7 @@ export default function CashCharityPage() {
           </ul>
         )}
       </section>
+      {dialog}
     </div>
   );
 }

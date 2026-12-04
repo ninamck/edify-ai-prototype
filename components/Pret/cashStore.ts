@@ -4,8 +4,8 @@ import { usePretState } from './pretStore';
 import { cashNow } from '@/components/Pret/cashClock';
 import { whenDate } from './countStore';
 import {
+  BAG_KIND_LABEL,
   CASH_SHOPS,
-  CHARITY_RECORDED_VALUE,
   HISTORY_CHANGE,
   POS_EVENT_LABEL,
   TO_GBP,
@@ -130,11 +130,12 @@ export type CashCount = {
   category?: string;
   /** Set when the count answers a Support Centre request. */
   requestId?: string;
-  /** Pret: every cash action is signed off by the manager on duty; the handover count by both managers. */
+  /** Pret: every cash action is signed off by the manager on duty with their password; the handover count is counted by both managers and signed by the outgoing one. */
   managerSigned?: boolean;
-  /** Pret paperwork: X-read before a skim or spot check, Z-read at till close. */
-  xRead?: boolean;
-  zRead?: boolean;
+  /** Pret: who else was there for a count of a till. Named by the manager, not signed in. */
+  witness?: string;
+  /** Pret: the float counted in the till, kept apart from the takings. A skim leaves it in the till. */
+  tillFloat?: number;
   /** Till close: float put back and the till slip filled in. */
   restocked?: boolean;
   /** Till close: the time the count came in from the Tellermate. */
@@ -152,17 +153,25 @@ export type CashCount = {
   fromTill?: string;
 };
 
-/** Notes and coins win when both were entered; otherwise the typed total. */
+/**
+ * Notes and coins win when both were entered; otherwise the typed total.
+ * A till count's float is part of what was counted; a skim's float stays in
+ * the till, so a skim is only what was taken out.
+ */
 export function countedOf(c: CashCount): Partial<Record<Tender, number>> {
   const out: Partial<Record<Tender, number>> = {};
   const coinages = new Set([...Object.keys(c.qty), ...Object.keys(c.totals ?? {})]) as Set<Coinage>;
   for (const k of coinages) {
-    const byNote = totalOf(c.qty[k], k);
+    const byNote = round2(totalOf(c.qty[k], k));
     out[k] = byNote > 0 ? byNote : round2(c.totals?.[k] ?? 0);
   }
+  if (c.tillFloat && c.kind !== 'skim') out.GBP = round2((out.GBP ?? 0) + c.tillFloat);
   if (c.vouchers) out.VOUCHER = c.vouchers;
   return out;
 }
+
+/** Sterling in the till when it was counted: for a skim, what was taken out plus the float left in. */
+export const tillCountGbp = (c: CashCount) => round2((countedOf(c).GBP ?? 0) + (c.kind === 'skim' ? c.tillFloat ?? 0 : 0));
 
 export const tillsOf = (c: CashCount): string[] => (c.tills?.length ? c.tills : c.till ? [c.till] : []);
 
@@ -304,6 +313,13 @@ export function expectedForCount(count: CashCount, counts: CashCount[], rules: C
   return expectedTills(shop, tills, minuteOf(count.when), counts, rules, now);
 }
 
+/** Pret: the cash the X-read says the till held when it was skimmed. Compare with `tillCountGbp`. */
+export function skimExpected(count: CashCount, counts: CashCount[], rules: CashRules, now = cashNow()): Expected | null {
+  const shop = cashShop(count.siteId);
+  if (!shop || count.kind !== 'skim' || count.tillFloat === undefined || !count.till) return null;
+  return expectedTills(shop, [count.till], minuteOf(count.when), counts, rules, now);
+}
+
 export type Tolerance = 'ok' | 'flag' | 'reason';
 
 export function toleranceOf(variance: number, rules: CashRules): Tolerance {
@@ -334,6 +350,9 @@ export type Correction = {
   by: string;
   when: string;
   approvedBy?: string;
+  /** A sealed bag swapped for a new one, or its number fixed. Always goes to Audit. */
+  kind?: 'replaced-bag';
+  passwordSigned?: boolean;
 };
 
 export function corrected<T extends string | number>(recordId: string, field: string, original: T, corrections: Correction[]): T {
@@ -408,49 +427,49 @@ function seedCounts(): CashCount[] {
       id: `seed-${siteId}-${kind}-${time}`, siteId, when: at(0, time), kind, qty: { GBP: safeQty(round2(cashShop(siteId)!.safeFloat + off)) },
       countedBy, checkedBy, managerSigned: true,
     });
-  /** A skim of about 80% of the cash the till has taken by then, in £20 notes, so the till never goes below its float. */
-  const skim = (siteId: string, till: string, time: string, countedBy: string, bagNo: string, slipNo: string) => {
+  /** A skim after an X-read: everything above the float comes out, so the till is back to its float. */
+  const skim = (siteId: string, till: string, time: string, countedBy: string, witness: string, bagNo: string, slipNo: string) => {
     const shop = cashShop(siteId)!;
-    const event = posEvents(shop).find(e => e.code === 910 && e.till === till && e.minute <= hm(time));
+    const event = posEvents(shop).find(e => e.kind === 'x-read' && e.till === till && e.minute <= hm(time));
     const taken = cashSalesUpTo(shop, shop.tills.indexOf(till), 0, hm(time), ['GBP']).GBP ?? 0;
-    const notes = Math.max(1, Math.floor((taken * 0.8) / 20));
     out.push({
-      id: `seed-${siteId}-skim-${till}-${time}`, siteId, when: at(0, time), kind: 'skim', till, qty: { GBP: { n20: notes } }, countedBy,
-      managerSigned: true, xRead: true, bagNo, slipNo, posEvent: event ? `${POS_EVENT_LABEL[910]} at ${hmLabel(event.minute)}` : undefined,
+      id: `seed-${siteId}-skim-${till}-${time}`, siteId, when: at(0, time), kind: 'skim', till, qty: { GBP: breakdown(taken, 'GBP', 20) }, countedBy,
+      managerSigned: true, witness, tillFloat: shopRules(shop).tillFloat, bagNo, slipNo,
+      posEvent: event ? `${POS_EVENT_LABEL['x-read']} at ${hmLabel(event.minute)}` : undefined,
     });
   };
   /** A till count that lands `off` away from the expected cash, worked out from the seeded sales. */
-  const spot = (siteId: string, till: string, time: string, off: number, countedBy: string) => {
+  const spot = (siteId: string, till: string, time: string, off: number, countedBy: string, witness: string) => {
     const shop = cashShop(siteId)!;
     const rules = shopRules(shop);
     const i = shop.tills.indexOf(till);
     const sales = cashSalesUpTo(shop, i, 0, hm(time), rules.tenders);
     const skims = out.filter(c => c.siteId === siteId && c.till === till && c.kind === 'skim' && hm(c.when.slice(-5)) < hm(time));
-    const skimmed = skims.reduce((s, c) => s + 20 * (c.qty.GBP?.n20 ?? 0), 0);
+    const skimmed = skims.reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0);
     const gbp = round2(rules.tillFloat + (sales.GBP ?? 0) - skimmed + off);
     const qty: CashCount['qty'] = { GBP: breakdown(gbp, 'GBP', 20) };
     if (sales.EUR) qty.EUR = breakdown(sales.EUR, 'EUR', 20);
     if (sales.USD) qty.USD = breakdown(sales.USD, 'USD', 20);
     out.push({
       id: `seed-${siteId}-spot-${till}-${time}`, siteId, when: at(0, time), kind: 'spot-check', till, qty, vouchers: sales.VOUCHER, countedBy,
-      managerSigned: true, xRead: true,
+      managerSigned: true, witness,
     });
   };
 
   safe('fitzroy-kings-cross', '05:45', 'safe-float', -1.5, 'Priya Shah');
-  spot('fitzroy-kings-cross', 'Till 2', '10:30', -0.4, 'Priya Shah');
-  skim('fitzroy-kings-cross', 'Till 1', '11:30', 'Priya Shah', '48812', '637204');
+  spot('fitzroy-kings-cross', 'Till 2', '10:30', -0.4, 'Priya Shah', 'Ade Okoro');
+  skim('fitzroy-kings-cross', 'Till 1', '11:30', 'Priya Shah', 'Lena Novak', '48812', '637204');
 
   safe('fitzroy-heathrow', '04:45', 'safe-float', 0, 'Marta Silva');
-  spot('fitzroy-heathrow', 'Till 4', '07:30', -2.1, 'Marta Silva');
-  skim('fitzroy-heathrow', 'Till 1', '08:10', 'Marta Silva', '45120', '628841');
+  spot('fitzroy-heathrow', 'Till 4', '07:30', -2.1, 'Marta Silva', 'Raj Patel');
+  skim('fitzroy-heathrow', 'Till 1', '08:10', 'Marta Silva', 'Raj Patel', '45120', '628841');
   safe('fitzroy-heathrow', '08:30', 'handover', -0.8, 'Raj Patel', 'Chloe Dunn');
-  skim('fitzroy-heathrow', 'Till 2', '12:05', 'Chloe Dunn', '45133', '628902');
+  skim('fitzroy-heathrow', 'Till 2', '12:05', 'Chloe Dunn', 'Kofi Mensah', '45133', '628902');
   safe('fitzroy-heathrow', '12:35', 'handover', 0, 'Chloe Dunn', 'Kofi Mensah');
 
   // Victoria Hub is the walkthrough's shop: the presenter does its opening safe count live.
-  skim('fitzroy-espresso', 'Till 1', '09:40', 'Tom Bailey', '47309', '655318');
-  spot('fitzroy-espresso', 'Till 3', '10:20', 1.1, 'Grace Lin');
+  skim('fitzroy-espresso', 'Till 1', '09:40', 'Tom Bailey', 'Femi Adebayo', '47309', '655318');
+  spot('fitzroy-espresso', 'Till 3', '10:20', 1.1, 'Grace Lin', 'Femi Adebayo');
 
   safe('fitzroy-islington', '07:10', 'safe-float', 0, 'Jo Evans');
   return out;
@@ -472,7 +491,8 @@ const SEED_CHANGE_ORDERS: ChangeOrder[] = [
 const SEED_CORRECTIONS: Correction[] = [
   {
     id: 'corr-hub-1', recordId: 'close-fitzroy-espresso|-4', field: 'bagNo-0', label: 'Inner bag number',
-    from: '', to: '', reason: 'Typed the bag number wrong. Corrected from the bag seal.', by: 'Tom Bailey', when: 'd-4@20:05',
+    from: '', to: '', reason: 'Typed the number wrong. Corrected from the bag seal.', by: 'Tom Bailey', when: 'd-4@20:05',
+    kind: 'replaced-bag', passwordSigned: true,
   },
 ];
 const SEED_RULE_CHANGES: RuleChange[] = [
@@ -535,7 +555,36 @@ export function allCollections(siteId: string, stored: Collection[]): Collection
   );
 }
 
-export type BagView = Bag & { shownBagNo: string; collectedBy?: Collection };
+/** Where a bag's number and slip are stored, so they can be replaced without losing the original. */
+export type BagTarget = { recordId: string; bagField: string; slipField: string; bagNo: string; slipNo?: string; what: string; value: number };
+
+export type BagView = Bag & {
+  shownBagNo: string;
+  shownSlipNo?: string;
+  collectedBy?: Collection;
+  target: BagTarget;
+  /** The latest replacement, if the bag has been replaced. */
+  replaced?: Correction;
+};
+
+export const lastReplacement = (recordId: string, bagField: string, corrections: Correction[]) =>
+  corrections.filter(c => c.recordId === recordId && c.field === bagField && c.kind === 'replaced-bag').at(-1);
+
+function bagView(b: Bag, recordId: string, bagField: string, slipField: string, corrections: Correction[], colls: Collection[]): BagView {
+  const shownBagNo = bagLabel(corrected(recordId, bagField, b.bagNo, corrections));
+  const shownSlipNo = b.slipNo === undefined ? undefined : corrected(recordId, slipField, b.slipNo, corrections);
+  return {
+    ...b,
+    shownBagNo,
+    shownSlipNo,
+    collectedBy: colls.find(x => x.bagNos.includes(b.bagNo)),
+    target: {
+      recordId, bagField, slipField, bagNo: shownBagNo, slipNo: shownSlipNo, value: b.value,
+      what: `${BAG_KIND_LABEL[b.kind]}${b.till ? `, ${b.till}` : ''}`,
+    },
+    replaced: lastReplacement(recordId, bagField, corrections),
+  };
+}
 
 /** Skims, charity and change paybacks recorded during the walkthrough, each in its own bag. */
 export function bagsFromCounts(siteId: string, counts: CashCount[], now = cashNow()): Bag[] {
@@ -543,7 +592,7 @@ export function bagsFromCounts(siteId: string, counts: CashCount[], now = cashNo
     .filter(c => c.siteId === siteId && c.bagNo && BANKING_KINDS[c.kind] && whenDate(c.when) <= now)
     .map(c => ({
       bagNo: c.bagNo!, siteId, day: dayOf(c.when, now), kind: BANKING_KINDS[c.kind]!, banking: 1,
-      value: c.kind === 'charity' ? CHARITY_RECORDED_VALUE : countedOf(c).GBP ?? 0, closeId: c.id, slipNo: c.slipNo, till: c.till,
+      value: countedOf(c).GBP ?? 0, closeId: c.id, slipNo: c.slipNo, till: c.till,
     }));
 }
 
@@ -553,19 +602,16 @@ export function allBags(
   const colls = allCollections(siteId, collections);
   const fromCloses = allCloses(siteId, closes, now).flatMap(c => {
     const bags = bagsFromClose(c);
-    return bags.map(b => ({
-      ...b,
-      value: corrected(c.id, b.kind === 'charity' ? 'charityValue' : `bankValue-${b.banking - 1}`, b.value, corrections),
-      shownBagNo: bagLabel(corrected(c.id, b.kind === 'charity' ? 'charityBagNo' : `bagNo-${b.banking - 1}`, b.bagNo, corrections)),
-      collectedBy: colls.find(x => x.bagNos.includes(b.bagNo)),
-    }));
+    return bags.map(b => {
+      const charity = b.kind === 'charity';
+      const value = corrected(c.id, charity ? 'charityValue' : `bankValue-${b.banking - 1}`, b.value, corrections);
+      return bagView({ ...b, value }, c.id, charity ? 'charityBagNo' : `bagNo-${b.banking - 1}`, charity ? 'charitySlip' : `slipNo-${b.banking - 1}`, corrections, colls);
+    });
   });
-  const fromCounts = bagsFromCounts(siteId, counts, now).map(b => ({
-    ...b,
-    value: b.kind === 'charity' ? b.value : corrected(b.closeId, 'counted', b.value, corrections),
-    shownBagNo: b.bagNo,
-    collectedBy: colls.find(x => x.bagNos.includes(b.bagNo)),
-  }));
+  const fromCounts = bagsFromCounts(siteId, counts, now).map(b => {
+    const value = b.kind === 'charity' ? b.value : corrected(b.closeId, 'counted', b.value, corrections);
+    return bagView({ ...b, value }, b.closeId, 'bagNo', 'slipNo', corrections, colls);
+  });
   return [...fromCloses, ...fromCounts].sort((a, b) => a.day - b.day);
 }
 
@@ -680,20 +726,20 @@ export function cashTasksFor(
   shop.handovers.forEach((time, i) => {
     const due = hm(time) + 30;
     tasks.push({
-      id: `handover-${i + 1}`, label: `Handover safe count at ${time}`, detail: 'Both managers count the safe and sign it off',
+      id: `handover-${i + 1}`, label: `Handover safe count at ${time}`, detail: 'Both managers count the safe. You sign it off with your password',
       status: statusOf(!!handovers[i], due, m), due, href: countHref('handover'), required: true, ...doneInfo(handovers[i]),
     });
   });
 
-  // Each End of Shift (910) the till sends starts a skim of that till.
+  // Each X-read run on a till starts a skim of that till.
   const skims = today.filter(c => c.kind === 'skim');
   const usedSkims = new Set<string>();
-  for (const e of posEvents(shop).filter(x => x.code === 910 && x.minute <= m)) {
+  for (const e of posEvents(shop).filter(x => x.kind === 'x-read' && x.minute <= m)) {
     const done = skims.find(c => c.till === e.till && minuteOf(c.when) >= e.minute && !usedSkims.has(c.id));
     if (done) usedSkims.add(done.id);
     tasks.push({
       id: `skim-${e.till}-${e.minute}`, label: `Skim ${e.till}`,
-      detail: `${e.till} sent ${POS_EVENT_LABEL[910]} at ${hmLabel(e.minute)}. X-read, then bank it.`,
+      detail: `${POS_EVENT_LABEL['x-read']} run on ${e.till} at ${hmLabel(e.minute)}. Count it with a witness and bank it.`,
       status: statusOf(!!done, e.minute + 30, m), due: e.minute + 30, href: countHref('skim', e.till), required: false, ...doneInfo(done),
     });
   }
@@ -711,14 +757,14 @@ export function cashTasksFor(
     });
   }
 
-  // Each till's End of Day (909) starts its close.
+  // Closing a till on Micros takes its last X-read and starts its close.
   const cashOuts = today.filter(c => c.kind === 'cash-out');
-  for (const e of posEvents(shop).filter(x => x.code === 909)) {
+  for (const e of posEvents(shop).filter(x => x.kind === 'till-closed')) {
     const c = cashOuts.find(x => tillsOf(x).includes(e.till));
     const sent = e.minute <= m;
     tasks.push({
       id: `cash-out-${e.till}`, label: `Close ${e.till}`,
-      detail: sent ? `${POS_EVENT_LABEL[909]} at ${hmLabel(e.minute)}. Z-read, Tellermate, reconcile.` : `Starts when the till sends ${POS_EVENT_LABEL[909]}`,
+      detail: sent ? `${POS_EVENT_LABEL['till-closed']} at ${hmLabel(e.minute)}. Tellermate, reconcile, restock.` : 'Starts when the till is closed on Micros',
       status: c ? 'done' : sent ? statusOf(false, e.minute + 20, m) : 'later', due: e.minute + 20,
       href: countHref('cash-out', e.till), required: true, ...doneInfo(c),
     });
@@ -806,7 +852,7 @@ export type CashAlert = { id: string; siteId: string; rule: string; detail: stri
 export const ALERT_RULES = {
   noSale: 'Five or more drawer opens without a sale at one till within an hour',
   refunds: 'Refunds over £40 at a shop in a day',
-  variance: 'Day variance over £10 at close',
+  variance: 'Day variance over £15 at close',
   bags: 'Bags in the safe for three days or more',
   streak: 'Cash short by more than £5 three days or more in a row',
 } as const;

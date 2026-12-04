@@ -1,4 +1,5 @@
-import type { CashAudience } from './cashOperators';
+import { usePretState } from './pretStore';
+import { useCashAudience, type CashAudience } from './cashOperators';
 
 /**
  * Cash set-up: one engine, a set-up per type of operator.
@@ -48,10 +49,15 @@ export const STAGES: Stage[] = [
         help: 'Note and coin gives a breakdown for the safe. A typed total is faster when only the number matters.',
         options: ['Note and coin', 'Typed total', 'Either'], value: { pret: 'Note and coin', pub: 'Either', dunkin: 'Typed total' }, pretRef: 'CAS-005',
       },
-      { id: 'skims', kind: 'switch', label: 'Skims and spot checks', help: 'Take cash out of a till during the day and count a till at any time.', use: on('pret', 'pub', 'dunkin'), pretRef: 'CAS-005' },
-      { id: 'pin-sign-off', kind: 'switch', label: 'Manager on duty signs off', help: 'The manager on duty is named on every count, banking and handover.', use: on('pret'), pretRef: 'CAS-004' },
-      { id: 'two-person', kind: 'switch', label: 'Two managers at handover', help: 'The outgoing and incoming managers both count the safe and sign it off.', use: on('pret'), pretRef: 'CAS-001' },
-      { id: 'till-close', kind: 'switch', label: 'Till close from the till', help: 'End of Day on the till starts the Z-read, the Tellermate count, the reconciliation and the key indicators.', use: on('pret'), pretRef: 'CAS-005' },
+      { id: 'skims', kind: 'switch', label: 'Skims and spot checks', help: 'An X-read on the till starts a skim. Count any till at any time.', use: on('pret', 'pub', 'dunkin'), pretRef: 'CAS-005' },
+      { id: 'pin-sign-off', kind: 'switch', label: 'Manager on duty signs off with their password', help: 'The manager on duty re-enters their password on every count, banking and handover.', use: on('pret'), pretRef: 'CAS-004' },
+      {
+        id: 'witness', kind: 'switch', label: 'A witness at till counts and collections', help: 'The manager names who else was there. The witness does not sign in.',
+        use: { pret: 'ask', pub: 'off', dunkin: 'off' }, ask: { pret: 'On in the prototype. Pret said on 2 December they would confirm whether a witness is needed, as managers find the sign-offs too many.' },
+      },
+      { id: 'two-person', kind: 'switch', label: 'Two managers at handover', help: 'The outgoing and incoming managers both count the safe. The outgoing manager names the incoming one and signs it off.', use: on('pret'), pretRef: 'CAS-001' },
+      { id: 'till-close', kind: 'switch', label: 'Till close from the till', help: 'Closing a till on Micros starts the Tellermate count, the reconciliation against its X-read and the key indicators. One Z-read at shop close gives every till\u2019s total.', use: on('pret'), pretRef: 'CAS-005' },
+      { id: 'till-float', kind: 'switch', label: 'Till float counted apart', help: 'A field for the float, so the takings are counted on their own.', use: on('pret'), pretRef: 'CAS-007' },
       { id: 'handovers', kind: 'switch', label: 'Shift handovers', help: 'Count the tills when a new shift takes over. Any number a day.', use: on('pret'), pretRef: 'CAS-001' },
       { id: 'safe-float', kind: 'switch', label: 'Safe float count', help: 'Count the change float in the safe by note and coin.', use: on('pret', 'pub'), pretRef: 'CAS-007' },
       {
@@ -66,10 +72,15 @@ export const STAGES: Stage[] = [
     title: 'During the day',
     description: 'Cash that moves between opening and close.',
     steps: [
+      {
+        id: 'today-view', kind: 'choice', label: 'What Cash today shows',
+        help: 'Tasks lists what is due and when, from the rota and the till. Actions lists everything a manager can do, with no times or statuses. Dunkin\u2019s one-screen close has its own Today.',
+        options: ['Tasks', 'Actions'], value: { pret: 'Tasks', pub: 'Tasks', dunkin: 'Actions' },
+      },
       { id: 'till-activity', kind: 'switch', label: 'Till activity', help: 'Voids, refunds, discounts, giveaways and drawer opens from the till.', use: on('pret', 'pub', 'dunkin'), pretRef: 'CAS-014' },
       {
         id: 'paid-outs', kind: 'switch', label: 'Paid outs from the till', help: 'The till records the paid out. The manager only says what it was for, on any day.',
-        use: { pret: 'ask', pub: 'on', dunkin: 'on' }, ask: { pret: 'Ask Natalia whether Pret\u2019s tills record paid outs at all.' },
+        use: { pret: 'off', pub: 'on', dunkin: 'on' },
       },
       { id: 'transfers', kind: 'switch', label: 'Move cash between tills', help: 'Logs who moved how much, so both tills stay right.', use: on('pub') },
       { id: 'change-in', kind: 'switch', label: 'Order and receive change', help: 'Order change and add it to the safe when it arrives.', use: on('pret', 'pub'), pretRef: 'CAS-007' },
@@ -137,6 +148,24 @@ export const STAGES: Stage[] = [
 ];
 
 export const ALL_STEPS = STAGES.flatMap(s => s.steps);
+
+/** Changes from each starting set-up, keyed by step id. */
+export type SetupOverrides = Partial<Record<CashAudience, Record<string, string>>>;
+
+/** One set-up value for the chosen customer, with any change made on the Set-up page. */
+export function useSetupValue(id: string): [string, (v: string) => void] {
+  const [audience] = useCashAudience();
+  const [overrides, setOverrides] = usePretState<SetupOverrides>('cash-setup-overrides', {});
+  const step = ALL_STEPS.find(s => s.id === id);
+  const base = !step ? '' : step.kind === 'switch' ? step.use[audience] : step.value[audience];
+  const set = (v: string) => setOverrides(prev => {
+    const mine = { ...(prev[audience] ?? {}) };
+    if (v === base) delete mine[id];
+    else mine[id] = v;
+    return { ...prev, [audience]: mine };
+  });
+  return [overrides[audience]?.[id] ?? base, set];
+}
 
 /** How many optional switches a set-up has on, out of all of them. */
 export function stepsOn(a: CashAudience) {

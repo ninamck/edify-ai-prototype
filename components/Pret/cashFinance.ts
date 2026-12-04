@@ -17,7 +17,7 @@ export type MatchStatus = 'matched' | 'investigate' | 'small' | 'no-data' | 'in-
 
 export const MATCH_LABEL: Record<MatchStatus, string> = {
   matched: 'Matched',
-  investigate: 'Contact the shop',
+  investigate: 'Sent to Audit',
   small: 'Under the threshold',
   'no-data': 'Not in NetSuite',
   'in-transit': 'With Loomis',
@@ -53,9 +53,7 @@ function bankLines(shop: CashShop, bags: BagView[], collections: Collection[], n
   for (const b of collected) {
     const landedDay = dayOf(b.collectedBy!.when, now) + 1;
     if (landedDay > 0) continue;
-    // Charity is recorded as £1; the bank counts the coins.
-    const amount = b.kind === 'charity' ? round2(14 + (Number(b.bagNo) % 23)) : b.value;
-    out.set(b.bagNo, { bagNo: b.bagNo, amount, landedDay });
+    out.set(b.bagNo, { bagNo: b.bagNo, amount: b.value, landedDay });
   }
   const short = BANK_SHORT[shop.siteId];
   if (short) {
@@ -103,26 +101,16 @@ export function matchRowsFor(
 
 // ── Next steps, from Pret's OTC map ────────────────────────────────
 
-export type FinanceStepId = 'contacted' | 'report-matches' | 'asked-float' | 'found' | 'internal-audit' | 'otc-manager' | 'incident';
+export type FinanceStepId = 'otc-manager' | 'incident';
 
 export const FINANCE_STEP_LABEL: Record<FinanceStepId, string> = {
-  contacted: 'Contacted the shop, pulled the till report and banking slip',
-  'report-matches': 'Till report matches the banking: OTC manager told',
-  'asked-float': 'No match: shop asked to count the float',
-  found: 'Found: the shop banks it in the next banking',
-  'internal-audit': 'Not found: passed to internal audit',
   'otc-manager': 'Passed to the OTC manager, no further action',
   incident: 'Incident raised with the data team',
 };
 
+/** £50 or more out goes to Audit automatically (2 December workshop), so Finance has no step to take on it. */
 export function nextSteps(status: MatchStatus, done: FinanceStepId[]): FinanceStepId[] {
   const last = done.at(-1);
-  if (status === 'investigate') {
-    if (!last) return ['contacted'];
-    if (last === 'contacted') return ['report-matches', 'asked-float'];
-    if (last === 'asked-float') return ['found', 'internal-audit'];
-    return [];
-  }
   if (status === 'small') return last ? [] : ['otc-manager'];
   if (status === 'no-data') return last ? [] : ['incident'];
   return [];

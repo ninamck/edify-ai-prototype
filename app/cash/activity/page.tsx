@@ -13,13 +13,14 @@ import {
 import { activityFor, nowMinute, tillDataTo } from '@/components/Pret/cashStore';
 
 const SALES: TillEventType[] = ['sale', 'delivery'];
-const GROUPS: { label: string; types: TillEventType[] }[] = [
-  { label: 'At the till', types: ['no-sale', 'void', 'refund'] },
-  { label: 'Discounts', types: ['discount-staff', 'discount-customer', 'joy'] },
-  { label: 'Cash', types: ['paid-out', 'skim', 'cash-out'] },
+type Tab = 'all' | 'sales' | 'deliveries' | 'exceptions' | 'cash';
+const TABS: { id: Tab; label: string; types?: TillEventType[] }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'sales', label: 'Sales', types: ['sale'] },
+  { id: 'deliveries', label: 'Deliveries', types: ['delivery'] },
+  { id: 'exceptions', label: 'Exceptions', types: ['no-sale', 'void', 'refund', 'discount-staff', 'discount-customer', 'joy'] },
+  { id: 'cash', label: 'Cash', types: ['paid-out', 'skim', 'cash-out'] },
 ];
-type View = 'all' | 'sales' | 'exceptions';
-const VIEW_LABEL: Record<View, string> = { all: 'All transactions', sales: 'Sales and deliveries', exceptions: 'Exceptions only' };
 const PAGE = 200;
 const timeInput = { ...ui.input, minHeight: 44, width: 120 };
 const td1 = { ...ui.td, whiteSpace: 'nowrap' as const };
@@ -31,7 +32,7 @@ export default function CashActivityPage() {
   const { shop } = cash;
   const [range, setRange] = useState<DayRange>(TODAY);
   const [till, setTill] = useState('all');
-  const [view, setView] = useState<View>('all');
+  const [tab, setTab] = useState<Tab>('all');
   const [type, setType] = useState<'all' | TillEventType>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -49,9 +50,8 @@ export default function CashActivityPage() {
   const inWindow = all.filter(
     e => (till === 'all' || e.till === till) && (!from || e.minute >= hm(from)) && (!to || e.minute <= hm(to)),
   );
-  const shown = inWindow.filter(e =>
-    type !== 'all' ? e.type === type : view === 'sales' ? isSale(e) : view === 'exceptions' ? !isSale(e) : true,
-  );
+  const tabTypes = TABS.find(t => t.id === tab)?.types;
+  const shown = inWindow.filter(e => (type !== 'all' ? e.type === type : !tabTypes || tabTypes.includes(e.type)));
   const page = shown.slice(0, limit);
   const narrow = <T,>(set: (v: T) => void) => (v: T) => { set(v); setLimit(PAGE); };
 
@@ -62,39 +62,55 @@ export default function CashActivityPage() {
       ...shown.map(e => [shop.name, dayDate(e.day, now).toLocaleDateString('en-GB'), hmLabel(e.minute), e.till, TILL_EVENT_LABEL[e.type], e.item ?? '', e.paidBy ?? '', e.value.toFixed(2), e.login]),
     ]);
 
-  const tile = (t: TillEventType) => {
-    const es = inWindow.filter(e => e.type === t);
+  const valueOf = (es: TillEvent[]) => money(round2(es.reduce((s, e) => s + e.value, 0)));
+  const tabTile = (t: (typeof TABS)[number]) => {
+    const es = t.types ? inWindow.filter(e => t.types!.includes(e.type)) : inWindow;
+    const on = tab === t.id;
+    return (
+      <button
+        key={t.id}
+        type="button"
+        aria-pressed={on}
+        onClick={() => { setTab(t.id); setType('all'); setLimit(PAGE); }}
+        style={{
+          display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 44, borderRadius: 10, cursor: 'pointer',
+          textAlign: 'left', fontFamily: 'inherit', background: '#ffffff', color: 'var(--color-text-primary)',
+          padding: on ? '9px 11px' : '10px 12px',
+          border: on ? '2px solid var(--color-text-primary)' : '1px solid var(--color-border-subtle)',
+        }}
+      >
+        <span style={{ fontSize: 12.5, fontWeight: 700, color: on ? 'var(--color-text-primary)' : 'var(--color-text-secondary)' }}>{t.label}</span>
+        <span style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{es.length.toLocaleString('en-GB')}</span>
+        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{t.id === 'all' ? '\u00a0' : valueOf(es)}</span>
+      </button>
+    );
+  };
+  const chip = (t: 'all' | TillEventType) => {
+    const es = t === 'all' ? [] : inWindow.filter(e => e.type === t);
     const on = type === t;
     return (
       <button
         key={t}
         type="button"
         aria-pressed={on}
-        onClick={() => { setType(on ? 'all' : t); setView('all'); setLimit(PAGE); }}
+        onClick={() => { setType(t); setLimit(PAGE); }}
         style={{
-          display: 'grid', gridTemplateColumns: '1fr auto 96px', alignItems: 'center', gap: 12, minHeight: 44, padding: '0 8px',
-          border: 'none', borderRadius: 8, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 13,
-          color: es.length ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-          background: on ? 'var(--color-accent-active)' : 'transparent',
-          ...(on ? { color: 'var(--color-text-on-active)' } : {}),
+          minHeight: 44, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap',
+          display: 'inline-flex', alignItems: 'center', gap: 6,
+          border: `1px solid ${on ? 'var(--color-accent-active)' : 'var(--color-border)'}`,
+          background: on ? 'var(--color-accent-active)' : '#ffffff',
+          color: on ? 'var(--color-text-on-active)' : 'var(--color-text-primary)',
         }}
       >
-        <span style={{ fontWeight: on ? 700 : 500 }}>{TILL_EVENT_LABEL[t]}</span>
-        <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{es.length.toLocaleString('en-GB')}</span>
-        <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-          {t === 'no-sale' ? '' : money(round2(es.reduce((s, e) => s + e.value, 0)))}
-        </span>
+        <span style={{ fontWeight: 600 }}>{t === 'all' ? `All ${TABS.find(x => x.id === tab)?.label.toLowerCase()}` : TILL_EVENT_LABEL[t]}</span>
+        {t !== 'all' && (
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {es.length.toLocaleString('en-GB')}{t === 'no-sale' ? '' : ` \u00b7 ${valueOf(es)}`}
+          </span>
+        )}
       </button>
     );
   };
-  const group = (label: string, types: TillEventType[], wide = false) => (
-    <div key={label} style={{ background: '#ffffff', padding: '12px 10px', display: 'flex', flexDirection: 'column', ...(wide ? { gridColumn: '1 / -1' } : {}) }}>
-      <span style={{ ...ui.fieldLabel, padding: '0 8px 4px' }}>{label}</span>
-      {wide ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', columnGap: 24 }}>{types.map(tile)}</div>
-      ) : types.map(tile)}
-    </div>
-  );
 
   return (
     <div style={ui.page}>
@@ -111,10 +127,6 @@ export default function CashActivityPage() {
           now={now}
           presets={[{ label: 'Today', range: TODAY }, { label: 'Yesterday', range: { lo: -1, hi: -1 } }, { label: 'Last 7 days', range: { lo: -6, hi: 0 } }]}
         />
-        <StyledSelect aria-label="Show" width={200} height={44} value={type === 'all' ? view : 'all'}
-          onChange={e => { setView(e.target.value as View); setType('all'); setLimit(PAGE); }}>
-          {(Object.keys(VIEW_LABEL) as View[]).map(v => <option key={v} value={v}>{VIEW_LABEL[v]}</option>)}
-        </StyledSelect>
         <StyledSelect aria-label="Till" width={130} height={44} value={till} onChange={e => narrow(setTill)(e.target.value)}>
           <option value="all">All tills</option>
           {shop.tills.map(t => <option key={t} value={t}>{t}</option>)}
@@ -125,22 +137,16 @@ export default function CashActivityPage() {
         <button type="button" style={{ ...control, marginLeft: 'auto' }} onClick={exportCsv}>Export CSV</button>
       </div>
 
-      <div role="group" aria-label="Show one type" style={{
-        ...ui.card, padding: 0, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-        gap: 1, background: 'var(--color-border-subtle)',
-      }}>
-        {group('Sales', SALES, true)}
-        {GROUPS.map(g => group(g.label, g.types))}
-      </div>
-
-      {type !== 'all' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13 }}>Showing <strong>{TILL_EVENT_LABEL[type]}</strong> only</span>
-          <button type="button" style={control} onClick={() => { setType('all'); setLimit(PAGE); }}>Show all</button>
-        </div>
-      )}
-
       <section style={ui.card} aria-label="Transactions">
+        <div role="group" aria-label="Show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+          {TABS.map(tabTile)}
+        </div>
+        {tabTypes && tabTypes.length > 1 && (
+          <div role="group" aria-label={`${TABS.find(t => t.id === tab)?.label} by type`} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {chip('all')}
+            {tabTypes.map(chip)}
+          </div>
+        )}
         {shown.length === 0 ? (
           <p style={ui.muted}>No results.</p>
         ) : (

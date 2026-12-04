@@ -28,6 +28,7 @@ import {
 import { resetPretWalkthrough, useWalkthroughMode } from '@/components/Pret/pretStore';
 import { CASH_AUDIENCE_LABEL, useCashAudience, type CashAudience } from '@/components/Pret/cashOperators';
 import { CASH_CLOCKS, useCashClock } from '@/components/Pret/cashClock';
+import { useSetupValue } from '@/components/Pret/cashSetup';
 
 const USER_ORDER: ActingUserId[] = ['u-manager', 'u-sam', 'u-jordan', 'u-reese'];
 
@@ -251,6 +252,7 @@ function PanelBody({ extraSection }: { extraSection?: ReactNode }) {
         <>
           <PretWalkthroughSection />
           <CashAudienceSection />
+          <CashTodayViewSection />
           <CashClockSection />
           <div>
             <div style={sectionLabelStyle}>Guest feedback</div>
@@ -537,6 +539,26 @@ function CashAudienceSection() {
       <div style={hintStyle}>
         Pub adds the Anglian Country Inns features, such as cash in and out, bank runs and the statement of trade. Dunkin is
         Kyle&apos;s set-up: one end of day screen and bank deposits with a slip photo. Reset keeps this setting.
+      </div>
+    </div>
+  );
+}
+
+function CashTodayViewSection() {
+  const [view, setView] = useSetupValue('today-view');
+  return (
+    <div>
+      <div style={sectionLabelStyle}>Cash today</div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {['Tasks', 'Actions'].map(v => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} style={pillOptionStyle(view === v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <div style={hintStyle}>
+        Tasks lists what is due and when. Actions lists everything a manager can do, with no times. Saved per Cash feature
+        set, and also on the Cash set-up page. Dunkin has its own Today. Reset keeps this setting.
       </div>
     </div>
   );

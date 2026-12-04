@@ -6,13 +6,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as ui from '../supportCentreUi';
 import { useCashShop } from './useCashShop';
-import { Notice, SignOff, VarianceText, signed, type Signature } from './CashUi';
+import { Notice, SignOff, VarianceText, usePasswordSignOff, type Signature } from './CashUi';
 import {
-  BAG_KIND_LABEL, POS_EVENT_LABEL, cardSalesForDay, cashSalesUpTo, hm, hmLabel, money, posEvents, round2, summariseEvents, tillEvents,
-  wasteForDay, type BankingLine, type DayClose,
+  BAG_KIND_LABEL, POS_EVENT_LABEL, cardSalesForDay, cashSalesUpTo, hm, hmLabel, money, posEvents, round2, signedMoney, summariseEvents,
+  tillEvents, wasteForDay, zReadAt, type BankingLine, type DayClose,
 } from '../cashFixtures';
 import {
-  allBags, cashTasksFor, corrected, countedOf, expectedForCount, minuteOf, newId, tillDataTo, tillsOf, todaysCounts, toleranceOf,
+  allBags, cashTasksFor, corrected, countedOf, expectedForCount, minuteOf, newId, nowMinute, tillDataTo, tillsOf, todaysCounts, toleranceOf,
 } from '../cashStore';
 
 type Line = { bagNo: string; slipNo: string; value: string };
@@ -24,9 +24,10 @@ export default function PretClose() {
   const router = useRouter();
   const { shop, rules } = cash;
   const [lines, setLines] = useState<Line[]>([{ bagNo: '', slipNo: '', value: '' }]);
-  const [sign, setSign] = useState<Signature>({ name: '' });
+  const sign: Signature = { name: cash.me.name };
   const [auditNote, setAuditNote] = useState('');
   const [tried, setTried] = useState(false);
+  const { ask, dialog } = usePasswordSignOff();
   if (!shop) return null;
 
   const now = cashNow();
@@ -42,9 +43,9 @@ export default function PretClose() {
   });
   const notClosed = shop.tills.filter(t => !tillCloses.some(r => tillsOf(r.count).includes(t)));
   const variance = round2(tillCloses.reduce((s, t) => s + t.counted - t.expected, 0));
-  const bankTotal = round2(tillCloses.reduce((s, t) => s + Math.max(0, t.counted - rules.tillFloat * tillsOf(t.count).length), 0));
+  const floatOf = (c: (typeof tillCloses)[number]['count']) => c.tillFloat ?? rules.tillFloat * tillsOf(c).length;
+  const bankTotal = round2(tillCloses.reduce((s, t) => s + Math.max(0, t.counted - floatOf(t.count)), 0));
   const bankExpected = round2(tillCloses.reduce((s, t) => s + Math.max(0, t.expected - rules.tillFloat * tillsOf(t.count).length), 0));
-
   const skims = today.filter(c => c.kind === 'skim');
   const skimsOpen = tasks.filter(t => t.id.startsWith('skim-') && t.status !== 'done');
   const safeOpen = tasks.filter(t => (t.id === 'safe-float' || t.id === 'safe-close' || t.id.startsWith('handover-')) && t.status !== 'done');
@@ -69,18 +70,28 @@ export default function PretClose() {
   const summary = summariseEvents(events);
   const cancels = events.filter(e => e.type === 'cancel');
   const waste = wasteForDay(shop, 0);
-  const lastEndOfDay = posEvents(shop).filter(e => e.code === 909).at(-1);
+  const lastTillClosed = posEvents(shop).filter(e => e.kind === 'till-closed').at(-1);
+
+  // One Z-read after the last till closes gives every till's cash for the day; skims and till takings should add up to it.
+  const zAt = zReadAt(shop);
+  const zDone = nowMinute(now) >= zAt;
+  const zCash = round2(shop.tills.reduce((s, _, i) => s + (cashSalesUpTo(shop, i, 0, hm(shop.close), ['GBP']).GBP ?? 0), 0));
+  const skimmed = round2(skims.reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0));
+  const takenOut = round2(skimmed + bankTotal);
+  const zDiff = round2(takenOut - zCash);
 
   const sections: Section[] = [
     {
-      id: 'sales', label: 'Sales', done: m >= hm(shop.close),
-      detail: m >= hm(shop.close) ? `Till data complete to ${shop.close}. Cash ${money(takingsCash)}, card ${money(takingsCard)}.` : `Till data runs to ${hmLabel(m)}. The rest arrives in a few minutes.`,
+      id: 'z-read', label: 'Z-read', done: zDone,
+      detail: zDone
+        ? `${POS_EVENT_LABEL['z-read']} at ${hmLabel(zAt)}: cash ${money(zCash)}, card ${money(cardSalesForDay(shop, 0, zCash))}. Skims and till takings come to ${money(takenOut)}${zDiff ? `, ${signedMoney(zDiff)} against it` : ', matching it'}.`
+        : `Runs once, after every till is closed on Micros, at about ${hmLabel(zAt)}. It sends each till's total for the day.`,
     },
     {
       id: 'tills', label: 'Tills', done: notClosed.length === 0,
       detail: notClosed.length
-        ? `${notClosed.join(', ')} not closed yet.${lastEndOfDay && lastEndOfDay.minute > m ? ` The last ${POS_EVENT_LABEL[909]} is due at ${hmLabel(lastEndOfDay.minute)}.` : ''}`
-        : `All ${shop.tills.length} closed with a Z-read, counted and reconciled.`,
+        ? `${notClosed.join(', ')} not closed yet.${lastTillClosed && lastTillClosed.minute > m ? ` The last till closes on Micros at ${hmLabel(lastTillClosed.minute)}.` : ''}`
+        : `All ${shop.tills.length} closed on Micros, counted and reconciled against their X-reads.`,
       fix: notClosed.length ? { href: `/cash/count?kind=cash-out&till=${encodeURIComponent(notClosed[0])}`, text: `Close ${notClosed[0]}` } : undefined,
     },
     {
@@ -118,11 +129,13 @@ export default function PretClose() {
   if (!bankingDone) problems.push('Every bag needs an inner bag number and a paying-in slip number.');
   if (lineValues.some(v => v < 0)) problems.push('Bag values are more than the cash to bank.');
   if (incomplete.length && auditNote.trim().length < 4) problems.push('Say what is missing and why. It goes to Audit.');
-  if (!signed(sign)) problems.push('Choose the manager on duty.');
-
   const save = () => {
     setTried(true);
     if (problems.length) return;
+    ask({ action: 'Close the day', signers: [sign.name], onSigned: commit });
+  };
+
+  const commit = () => {
     const id = newId('close');
     const banking: BankingLine[] = lines.map((l, i) => ({ bagNo: l.bagNo, slipNo: l.slipNo, value: lineValues[i], kind: 'takings' }));
     const record: DayClose = {
@@ -308,7 +321,7 @@ export default function PretClose() {
             </label>
           </>
         )}
-        <SignOff id="close-sign" value={sign} onChange={setSign} people={shop.team} />
+        <SignOff name={sign.name} />
         {tried && problems.length > 0 && (
           <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
             {problems.map(p => <div key={p}>{p}</div>)}
@@ -318,6 +331,7 @@ export default function PretClose() {
           {incomplete.length ? 'Report to Audit and close' : 'Authorise and close the day'}
         </button>
       </section>
+      {dialog}
     </div>
   );
 }

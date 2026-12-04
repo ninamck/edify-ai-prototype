@@ -6,6 +6,7 @@
  */
 
 import { cashNow } from './cashClock';
+import { readPretState } from './pretStore';
 
 // ── Money ──────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ export const CASH_SHOPS: CashShop[] = [
   {
     siteId: 'fitzroy-espresso', name: 'Pret Victoria Hub', profile: 'high-street', tills: tills(4),
     open: '06:30', close: '19:00', handovers: ['14:30'], tillDataLagMin: 6,
-    team: ['Tom Bailey', 'Grace Lin', 'Femi Adebayo'], cashPerTill: 260, tillFloat: 100, safeFloat: 400,
+    team: ['Tom Bailey', 'Grace Lin', 'Femi Adebayo'], cashPerTill: 260, tillFloat: 150, safeFloat: 400,
   },
   {
     siteId: 'fitzroy-islington', name: 'Islington', profile: 'high-street', tills: tills(2),
@@ -185,14 +186,14 @@ export type IncompleteClose = 'block' | 'flag';
 export type CashRules = {
   tillFloat: number;
   safeFloat: number;
-  /** Most cash the safe should hold before Support Centre wants it collected. */
+  /** Most cash the safe may hold. Over it, Edify asks Loomis for an extra collection. */
   safeLimit: number;
   spotChecksPerWeek: number;
   /** Variance that shows as flagged. */
   flagAt: number;
   /** Variance that needs a comment before saving. Ops and Audit are told. */
   reasonAt: number;
-  /** Finance follows up a shop's banking that is this far out from the bank in a day. */
+  /** A shop's banking this far out from the bank in a day goes to Audit automatically. */
   financeAt: number;
   /** Two managers count and sign the handover safe count. Other counts take the manager on duty. */
   dualConfirm: boolean;
@@ -206,23 +207,24 @@ export type CashRules = {
   changeCutOff: string;
 };
 
+/** From the 2 December workshop: a comment over £15 (the October maps say £10), Audit over £50 at the bank, £7,000 most in a safe. */
 const PRET_PROCESS = {
-  spotChecksPerWeek: 2, flagAt: 10, reasonAt: 10, financeAt: 50, dualConfirm: true, incompleteClose: 'flag' as const,
-  charityEveryDays: 14, changeCutOff: '11:00',
+  spotChecksPerWeek: 2, flagAt: 10, reasonAt: 15, financeAt: 50, dualConfirm: true, incompleteClose: 'flag' as const,
+  charityEveryDays: 14, changeCutOff: '11:00', safeLimit: 7000,
 };
 
-/** Defaults by shop type. Floats come from the shop, see shopRules. */
+/** Defaults by shop type, each one changeable per type or per shop. Floats come from the shop, see shopRules. */
 export const PROFILE_RULES: Record<ShopProfile, CashRules> = {
   airport: {
-    ...PRET_PROCESS, tillFloat: 150, safeFloat: 600, safeLimit: 6000, collectionDays: [1, 3, 5], maxOuterBag: 7000,
+    ...PRET_PROCESS, tillFloat: 150, safeFloat: 600, collectionDays: [1, 3, 5], maxOuterBag: 7000,
     tenders: ['GBP', 'EUR', 'USD', 'VOUCHER'],
   },
   station: {
-    ...PRET_PROCESS, tillFloat: 100, safeFloat: 400, safeLimit: 3500, collectionDays: [2, 5], maxOuterBag: 5000,
+    ...PRET_PROCESS, tillFloat: 150, safeFloat: 400, collectionDays: [2, 5], maxOuterBag: 5000,
     tenders: ['GBP'],
   },
   'high-street': {
-    ...PRET_PROCESS, tillFloat: 100, safeFloat: 400, safeLimit: 3500, collectionDays: [2, 5], maxOuterBag: 5000,
+    ...PRET_PROCESS, tillFloat: 150, safeFloat: 400, collectionDays: [2, 5], maxOuterBag: 5000,
     tenders: ['GBP'],
   },
 };
@@ -234,12 +236,12 @@ export function shopRules(shop: CashShop): CashRules {
 export const RULE_LABEL: Record<keyof CashRules, string> = {
   tillFloat: 'Till float',
   safeFloat: 'Safe float',
-  safeLimit: 'Safe limit',
+  safeLimit: 'Safe limit, extra collection requested over',
   spotChecksPerWeek: 'Spot checks a week, at least',
   flagAt: 'Flag variance over',
   reasonAt: 'Comment needed, Ops and Audit told, over',
-  financeAt: 'Finance follows up a day over',
-  dualConfirm: 'Two managers sign the handover safe count',
+  financeAt: 'Sent to Audit when the bank is out by',
+  dualConfirm: 'Both managers count at a handover',
   incompleteClose: 'Closing with sections incomplete',
   collectionDays: 'Loomis days',
   maxOuterBag: 'Most value in one outer bag',
@@ -336,12 +338,17 @@ export function otherTenders(shop: CashShop, tillIndex: number, day: number, min
 
 // ── Events the till sends ──────────────────────────────────────────
 
-/** Oracle POS events: End of Shift (tender 910) starts a skim, End of Day (909) starts the till close. */
-export type PosEvent = { till: string; minute: number; code: 909 | 910 };
+/**
+ * What Micros sends. An X-read on a till starts a skim of it. Closing a till
+ * takes its last X-read and starts the till close. One Z-read, once the shop
+ * shuts, sends every till's total for the day.
+ */
+export type PosEventKind = 'x-read' | 'till-closed' | 'z-read';
+export type PosEvent = { till: string; minute: number; kind: PosEventKind };
 
-export const POS_EVENT_LABEL: Record<PosEvent['code'], string> = { 909: 'End of Day (909)', 910: 'End of Shift (910)' };
+export const POS_EVENT_LABEL: Record<PosEventKind, string> = { 'x-read': 'X-read', 'till-closed': 'Closed on Micros', 'z-read': 'Z-read' };
 
-const END_OF_SHIFT: Record<string, [string, string][]> = {
+const X_READS: Record<string, [string, string][]> = {
   'fitzroy-kings-cross': [['Till 1', '11:25'], ['Till 2', '15:10']],
   'fitzroy-heathrow': [['Till 1', '08:05'], ['Till 2', '12:00'], ['Till 3', '15:40']],
   'fitzroy-espresso': [['Till 1', '09:35'], ['Till 2', '13:50']],
@@ -350,10 +357,13 @@ const END_OF_SHIFT: Record<string, [string, string][]> = {
 
 /** Today's till events, in time order. */
 export function posEvents(shop: CashShop): PosEvent[] {
-  const shifts = (END_OF_SHIFT[shop.siteId] ?? []).map(([till, time]) => ({ till, minute: hm(time), code: 910 as const }));
-  const days = shop.tills.map((till, i) => ({ till, minute: hm(shop.close) + 2 + i * 4, code: 909 as const }));
-  return [...shifts, ...days].sort((a, b) => a.minute - b.minute);
+  const reads = (X_READS[shop.siteId] ?? []).map(([till, time]): PosEvent => ({ till, minute: hm(time), kind: 'x-read' }));
+  const closed = shop.tills.map((till, i): PosEvent => ({ till, minute: zReadAt(shop) - (shop.tills.length - i) * 4 + 2, kind: 'till-closed' }));
+  return [...reads, ...closed, { till: '', minute: zReadAt(shop), kind: 'z-read' as const }].sort((a, b) => a.minute - b.minute);
 }
+
+/** The Z-read runs a couple of minutes after the last till is closed. */
+export const zReadAt = (shop: CashShop) => hm(shop.close) + shop.tills.length * 4;
 
 // ── Till activity ──────────────────────────────────────────────────
 
@@ -409,13 +419,20 @@ const EVENT_MIX: [TillEventType, number, number, number, number][] = [
 
 const eventCache = new Map<string, TillEvent[]>();
 
+/** Pret doesn't do petty cash, so its tills never pay out. The pub and Dunkin set-ups do. */
+export function tillsPayOut(): boolean {
+  const audience = readPretState<string>('cash-audience', 'pret');
+  return audience === 'pub' || audience === 'dunkin' || audience === 'operators';
+}
+
 /**
  * Till activity for one shop and day. Today's skims and cash-outs come from
  * the counts the shop records, so this only generates them for past days.
  */
 export function tillEvents(shop: CashShop, day: number): TillEvent[] {
   const key = `${shop.siteId}|${day}`;
-  const cached = eventCache.get(key);
+  const payOuts = tillsPayOut();
+  const cached = eventCache.get(`${key}|${payOuts}`);
   if (cached) return cached;
   const r = rng(`${key}|events`);
   const open = hm(shop.open);
@@ -442,7 +459,7 @@ export function tillEvents(shop: CashShop, day: number): TillEvent[] {
   }
   // Paid outs keyed on the till, on their own random stream so the other events stay put.
   const rp = rng(`${key}|paid-outs`);
-  const paidOuts = 1 + Math.floor(rp() * 3) + (shop.tills.length > 3 ? 1 : 0);
+  const paidOuts = payOuts ? 1 + Math.floor(rp() * 3) + (shop.tills.length > 3 ? 1 : 0) : 0;
   for (let i = 0; i < paidOuts; i += 1) {
     push({
       till: shop.tills[Math.floor(rp() * shop.tills.length)],
@@ -473,7 +490,7 @@ export function tillEvents(shop: CashShop, day: number): TillEvent[] {
     });
   }
   out.sort((a, b) => a.minute - b.minute);
-  eventCache.set(key, out);
+  eventCache.set(`${key}|${payOuts}`, out);
   return out;
 }
 
@@ -626,8 +643,8 @@ const LAST_CHARITY_DAY: Record<string, number> = {
 
 export const lastCharityDay = (siteId: string) => LAST_CHARITY_DAY[siteId] ?? -14;
 
-/** Charity is banked as £1 whatever the box holds; the bank counts the coins. */
-export const CHARITY_RECORDED_VALUE = 1;
+/** Demo value of a fortnight's charity box, the same figure the shop records and the bank counts. */
+export const charityBoxValue = (bagNo: string) => round2(14 + (Number(bagNo) % 23));
 export const CHARITY_NAME = 'Pret Foundation';
 
 /** Change Loomis delivered in the last fortnight, and the notes the shop banked back for it. */
@@ -671,7 +688,8 @@ const MISSING: Record<string, { missing: string[]; reason: string }> = {
 const closeCache = new Map<string, DayClose[]>();
 
 export function historyCloses(shop: CashShop): DayClose[] {
-  const cached = closeCache.get(shop.siteId);
+  const cacheKey = `${shop.siteId}|${tillsPayOut()}`;
+  const cached = closeCache.get(cacheKey);
   if (cached) return cached;
   const rules = shopRules(shop);
   const out: DayClose[] = [];
@@ -725,11 +743,11 @@ export function historyCloses(shop: CashShop): DayClose[] {
         ...(change ? [line('payback', change.payback)] : []),
       ],
       charity: charityDay
-        ? { value: CHARITY_RECORDED_VALUE, slipNo: slipNumber(shop.siteId, day, 'charity'), bagNo: bagNumber(shop.siteId, day, 'charity') }
+        ? { value: charityBoxValue(bagNumber(shop.siteId, day, 'charity')), slipNo: slipNumber(shop.siteId, day, 'charity'), bagNo: bagNumber(shop.siteId, day, 'charity') }
         : undefined,
     });
   }
-  closeCache.set(shop.siteId, out);
+  closeCache.set(cacheKey, out);
   return out;
 }
 
@@ -822,7 +840,8 @@ export function lastCollectionDay(rules: CashRules, now = cashNow()): number | u
 const collectionCache = new Map<string, Collection[]>();
 
 export function historyCollections(shop: CashShop): Collection[] {
-  const cached = collectionCache.get(shop.siteId);
+  const cacheKey = `${shop.siteId}|${tillsPayOut()}`;
+  const cached = collectionCache.get(cacheKey);
   if (cached) return cached;
   const rules = shopRules(shop);
   const bags = historyCloses(shop).flatMap(bagsFromClose);
@@ -862,7 +881,7 @@ export function historyCollections(shop: CashShop): Collection[] {
     const theirs = historyCollections(cashShop(twin)!).find(c => c.id === `coll-${twin}|${day}`);
     if (theirs) last.reference = theirs.reference;
   }
-  collectionCache.set(shop.siteId, out);
+  collectionCache.set(cacheKey, out);
   return out;
 }
 
@@ -876,9 +895,9 @@ export type PastSafeCount = {
   reason?: string;
 };
 
-/** Victoria two days ago: the handover count came up £15 short and was balanced from a till at close. */
+/** Victoria two days ago: the handover count came up £20 short and was balanced from a till at close. */
 const SAFE_SHORT: Record<string, { off: number; reason: string }> = {
-  'fitzroy-espresso|-2|1': { off: -15, reason: 'Recounted, still £15 short. Balanced the safe from Till 2 at close. Audit told.' },
+  'fitzroy-espresso|-2|1': { off: -20, reason: 'Recounted, still £20 short. Balanced the safe from Till 2 at close. Audit told.' },
 };
 
 export function historySafeCounts(shop: CashShop): PastSafeCount[] {

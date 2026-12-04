@@ -6,12 +6,11 @@ import { useState, type CSSProperties } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import * as ui from '../supportCentreUi';
 import { useCashShop } from './useCashShop';
-import { Notice, SignOff, signed, type Signature } from './CashUi';
+import { Notice, SignOff, usePasswordSignOff, type Signature } from './CashUi';
 import { DENOMS, WEEKDAY, at, hm, money, round2, type CashShop } from '../cashFixtures';
 import { CHANGE_BAGS, changeOrderValue, countedOf, dayOf, newId, nowMinute, type CashCount, type ChangeOrder } from '../cashStore';
 import { whenLabel } from '../countStore';
-
-const NO_SIGNATURE: Signature = { name: '' };
+import { personFor } from '../people';
 
 /** Earliest Loomis delivery an order placed now can make: order by the cut-off the day before. */
 function nextDelivery(days: number[], cutOff: string, now: Date): number {
@@ -201,8 +200,9 @@ function ReceiveCard({ order, shop, onSave }: { order: ChangeOrder; shop: CashSh
   const [bags, setBags] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState(String(changeOrderValue(order)));
   const [note, setNote] = useState('');
-  const [sign, setSign] = useState<Signature>(NO_SIGNATURE);
+  const sign: Signature = { name: personFor(shop.siteId).name };
   const [tried, setTried] = useState(false);
+  const { ask, dialog } = usePasswordSignOff();
   const now = cashNow();
   const counted = Object.fromEntries(CHANGE_BAGS.map(b => [b.id, Math.max(0, Math.floor(Number(bags[b.id]) || 0))]));
   const value = bagsValue(counted);
@@ -214,15 +214,18 @@ function ReceiveCard({ order, shop, onSave }: { order: ChangeOrder; shop: CashSh
   if (value <= 0) problems.push('Count the bags that arrived.');
   if (receiptValue <= 0) problems.push('Enter the total on the Loomis receipt.');
   if (differs && note.trim().length < 4) problems.push('Say what is different from the receipt. Audit is told.');
-  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
-    onSave({
-      id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'change-in', qty: { GBP: bagsToQty(counted) },
-      countedBy: sign.name, managerSigned: true, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
-    }, `${money(value)} of change received${differs ? ` against a receipt for ${money(receiptValue)}. Audit is told` : ''}. The safe expects ${money(value)} more until the payback is banked.`);
+    ask({
+      action: 'Change received',
+      signers: [sign.name],
+      onSigned: () => onSave({
+        id: newId('count'), siteId: shop.siteId, when: now.toISOString(), kind: 'change-in', qty: { GBP: bagsToQty(counted) },
+        countedBy: sign.name, managerSigned: true, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
+      }, `${money(value)} of change received${differs ? ` against a receipt for ${money(receiptValue)}. Audit is told` : ''}. The safe expects ${money(value)} more until the payback is banked.`),
+    });
   };
 
   return (
@@ -258,13 +261,14 @@ function ReceiveCard({ order, shop, onSave }: { order: ChangeOrder; shop: CashSh
           </label>
         </>
       )}
-      <SignOff id={`receive-${order.id}`} value={sign} onChange={setSign} people={shop.team} />
+      <SignOff name={sign.name} />
       {tried && problems.length > 0 && (
         <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
           {problems.map(p => <div key={p}>{p}</div>)}
         </div>
       )}
       <button type="button" style={{ ...ui.primaryBtn, alignSelf: 'flex-start' }} onClick={save}>Authorise and record change received</button>
+      {dialog}
     </div>
   );
 }
@@ -274,23 +278,27 @@ function PaybackCard({ order, received, shop, onSave }: { order: ChangeOrder; re
   const [value, setValue] = useState(String(receivedValue));
   const [bagNo, setBagNo] = useState('');
   const [slipNo, setSlipNo] = useState('');
-  const [sign, setSign] = useState<Signature>(NO_SIGNATURE);
+  const sign: Signature = { name: personFor(shop.siteId).name };
   const [tried, setTried] = useState(false);
+  const { ask, dialog } = usePasswordSignOff();
   const amount = round2(Number(value) || 0);
 
   const problems: string[] = [];
   if (amount <= 0) problems.push('Enter the notes going back.');
   if (!/^\d{5,}$/.test(bagNo)) problems.push('Enter the inner bag number from the bag seal.');
   if (!/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
-  if (!signed(sign)) problems.push('Choose the manager on duty.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
-    onSave({
-      id: newId('count'), siteId: shop.siteId, when: cashNow().toISOString(), kind: 'payback', qty: {}, totals: { GBP: amount },
-      countedBy: sign.name, managerSigned: true, orderId: order.id, bagNo, slipNo,
-    }, `Change payback of ${money(amount)} banked in bag ${bagNo}. It goes with the next Loomis collection.`);
+    ask({
+      action: 'Change payback',
+      signers: [sign.name],
+      onSigned: () => onSave({
+        id: newId('count'), siteId: shop.siteId, when: cashNow().toISOString(), kind: 'payback', qty: {}, totals: { GBP: amount },
+        countedBy: sign.name, managerSigned: true, orderId: order.id, bagNo, slipNo,
+      }, `Change payback of ${money(amount)} banked in bag ${bagNo}. It goes with the next Loomis collection.`),
+    });
   };
 
   return (
@@ -315,13 +323,14 @@ function PaybackCard({ order, received, shop, onSave }: { order: ChangeOrder; re
       {amount > 0 && amount !== receivedValue && (
         <Notice tone="warn">{money(Math.abs(round2(amount - receivedValue)))} different from the change received. Finance checks paybacks against the Loomis debit every week.</Notice>
       )}
-      <SignOff id={`payback-${order.id}`} value={sign} onChange={setSign} people={shop.team} />
+      <SignOff name={sign.name} />
       {tried && problems.length > 0 && (
         <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
           {problems.map(p => <div key={p}>{p}</div>)}
         </div>
       )}
       <button type="button" style={{ ...ui.primaryBtn, alignSelf: 'flex-start' }} onClick={save}>Authorise and bank the payback</button>
+      {dialog}
     </div>
   );
 }
