@@ -261,11 +261,6 @@ export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
             key={cleanSlot}
             benchName={hotBenchName}
             nextAt={cleanSlot + BENCH_CLEAN_EVERY < PRET_HOT_SERVICE_END_MIN ? cleanSlot + BENCH_CLEAN_EVERY : null}
-            then={
-              toMake.length > 0
-                ? `Back to the hot line, ${toMake.length} item${toMake.length === 1 ? '' : 's'} to make`
-                : 'Back to the hot line'
-            }
             onDone={finishClean}
           />
         )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { BrushCleaning, CheckCircle2 } from 'lucide-react';
 import { BENCH_CLEAN_EVERY, BENCH_CLEAN_MINUTES } from '@/components/Pret/kitchenTv/kitchenTvData';
 import { hm } from '@/components/Pret/dayplan/planner';
 
@@ -37,8 +37,8 @@ export default function BenchCleanTakeover({
   initialSeconds?: number;
   /** Start of the next clean in minutes, or null when this is the last one. */
   nextAt: number | null;
-  /** What the bench goes back to afterwards. */
-  then: string;
+  /** What the bench goes back to afterwards. Leave out to show only the next clean. */
+  then?: string;
   onDone: () => void;
 }) {
   const total = BENCH_CLEAN_MINUTES * 60;
@@ -79,36 +79,22 @@ export default function BenchCleanTakeover({
       }}
     >
       <div style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-            <span
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 999,
-                background: '#6990F2',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Sparkles size={22} color="#020817" strokeWidth={2.2} aria-hidden />
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              {benchName}
-            </span>
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span
             style={{
-              fontSize: 13,
-              fontWeight: 700,
-              padding: '6px 14px',
+              width: 44,
+              height: 44,
               borderRadius: 999,
-              border: '1.5px solid rgba(255,255,255,0.7)',
-              whiteSpace: 'nowrap',
+              background: '#6990F2',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Every {BENCH_CLEAN_EVERY} minutes
+            <BrushCleaning size={22} color="#020817" strokeWidth={2.2} aria-hidden />
+          </span>
+          <span style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            {benchName}
           </span>
         </div>
 
@@ -157,20 +143,20 @@ export default function BenchCleanTakeover({
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 10,
-            minHeight: 60,
-            padding: '16px 24px',
-            borderRadius: 14,
+            gap: 12,
+            minHeight: 76,
+            padding: '20px 28px',
+            borderRadius: 16,
             border: 'none',
             background: '#ffffff',
             color: 'var(--color-bg-nav)',
-            fontSize: 18,
+            fontSize: 22,
             fontWeight: 800,
             fontFamily: 'var(--font-primary)',
             cursor: 'pointer',
           }}
         >
-          <CheckCircle2 size={20} aria-hidden /> My bench is clean
+          <CheckCircle2 size={24} aria-hidden /> My bench is clean
         </button>
 
         <div
@@ -186,10 +172,14 @@ export default function BenchCleanTakeover({
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#C7D5FA', flexShrink: 0 }}>
-            Then
+            {then ? 'Then' : 'Next clean'}
           </span>
           <span style={{ fontSize: 16, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {then} · {nextAt != null ? `next bench clean ${hm(nextAt)}` : 'last bench clean today'}
+            {then
+              ? `${then} · ${nextAt != null ? `next bench clean ${hm(nextAt)}` : 'last bench clean today'}`
+              : nextAt != null
+                ? hm(nextAt)
+                : 'Last bench clean today'}
           </span>
         </div>
       </div>
