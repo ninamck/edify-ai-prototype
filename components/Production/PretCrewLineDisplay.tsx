@@ -26,7 +26,7 @@
  * make counts, and no Edify/Quinn recommendation strip.
  */
 
-import { useState, createContext, useContext } from 'react';
+import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Pause,
@@ -46,6 +46,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Check,
+  Sparkles,
 } from 'lucide-react';
 import {
   usePretHotLoop,
@@ -53,9 +54,11 @@ import {
   type HotHeldDisplay,
   type UpcomingBatch,
 } from './pretHotLoopStore';
-import { PRET_HOT_ITEMS } from './pretHotFixtures';
+import { PRET_HOT_ITEMS, PRET_HOT_SERVICE_END_MIN } from './pretHotFixtures';
 import QtyStepper, { getStepperValueStyle } from './QtyStepper';
-import type { SiteId, RecipeId } from './fixtures';
+import BenchCleanTakeover from './BenchCleanTakeover';
+import { BENCH_CLEAN_EVERY } from '@/components/Pret/kitchenTv/kitchenTvData';
+import { benchesAt, type SiteId, type RecipeId } from './fixtures';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Theme — one palette object per mode, read through context. Accent meaning is
@@ -161,8 +164,39 @@ const PALETTES: Record<Mode, Palette> = {
 const ThemeContext = createContext<Palette>(PALETTES.light);
 const useTheme = () => useContext(ThemeContext);
 
-export default function PretCrewLineDisplay({ siteId: _siteId }: { siteId: SiteId }) {
+export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
   const loop = usePretHotLoop();
+  const hotBenchName = useMemo(
+    () => benchesAt(siteId).find(b => b.primaryMode === 'increment')?.name ?? 'Hot bench',
+    [siteId],
+  );
+  // Bench clean on the hot line's own clock, as it reaches each half hour.
+  // Auto-play stops while the bench is cleaned and picks up again after.
+  const [cleanSlot, setCleanSlot] = useState<number | null>(null);
+  const lastSlotRef = useRef(Math.floor(loop.nowMin / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY);
+  const resumeAfterClean = useRef(false);
+  const startClean = (slot: number) => {
+    if (loop.playing) {
+      loop.togglePlay();
+      resumeAfterClean.current = true;
+    }
+    setCleanSlot(slot);
+  };
+  const finishClean = () => {
+    setCleanSlot(null);
+    if (resumeAfterClean.current) {
+      resumeAfterClean.current = false;
+      loop.togglePlay();
+    }
+  };
+  useEffect(() => {
+    const slot = Math.floor(loop.nowMin / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+    if (slot === lastSlotRef.current) return;
+    const forward = slot > lastSlotRef.current;
+    lastSlotRef.current = slot;
+    if (forward && slot < PRET_HOT_SERVICE_END_MIN) startClean(slot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loop.nowMin]);
   const [fullscreen, setFullscreen] = useState(false);
   const [mode, setMode] = useState<Mode>('light');
   // Crew overrides for "make this many" — keyed by recipe, tap-to-edit.
@@ -222,6 +256,20 @@ export default function PretCrewLineDisplay({ siteId: _siteId }: { siteId: SiteI
           fontFamily: 'var(--font-primary)',
         }}
       >
+        {cleanSlot != null && (
+          <BenchCleanTakeover
+            key={cleanSlot}
+            benchName={hotBenchName}
+            nextAt={cleanSlot + BENCH_CLEAN_EVERY < PRET_HOT_SERVICE_END_MIN ? cleanSlot + BENCH_CLEAN_EVERY : null}
+            then={
+              toMake.length > 0
+                ? `Back to the hot line, ${toMake.length} item${toMake.length === 1 ? '' : 's'} to make`
+                : 'Back to the hot line'
+            }
+            onDone={finishClean}
+          />
+        )}
+
         {/* Header */}
         <div
           style={{
@@ -267,6 +315,7 @@ export default function PretCrewLineDisplay({ siteId: _siteId }: { siteId: SiteI
             onNextBatch={loop.stepToNextBatch}
             onTogglePlay={loop.togglePlay}
             onReset={loop.reset}
+            onBenchClean={() => startClean(Math.floor(loop.nowMin / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY)}
             fullscreen={fullscreen}
             onToggleFullscreen={() => setFullscreen(f => !f)}
           />
@@ -1231,6 +1280,7 @@ function DemoMenu({
   onNextBatch,
   onTogglePlay,
   onReset,
+  onBenchClean,
   fullscreen,
   onToggleFullscreen,
 }: {
@@ -1242,6 +1292,7 @@ function DemoMenu({
   onNextBatch: () => void;
   onTogglePlay: () => void;
   onReset: () => void;
+  onBenchClean: () => void;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
 }) {
@@ -1288,6 +1339,15 @@ function DemoMenu({
               label={playing ? 'Pause auto-play' : 'Auto-play'}
               disabled={atEnd}
               onClick={onTogglePlay}
+            />
+            <MenuItem
+              icon={<Sparkles size={15} />}
+              label="Bench clean now"
+              disabled={atEnd}
+              onClick={() => {
+                setOpen(false);
+                onBenchClean();
+              }}
             />
 
             <MenuDivider />

@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
+import BenchCleanTakeover, { benchCleanSlotAt, nowInMinutes } from './BenchCleanTakeover';
+import { BENCH_CLEAN_EVERY, BENCH_CLEAN_MINUTES } from '@/components/Pret/kitchenTv/kitchenTvData';
 import {
   benchesAt,
   PRET_INGREDIENT_USAGE,
@@ -274,6 +276,9 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   const [paused, setPaused] = useState(false);
   const [pdfPage, setPdfPage] = useState(1);
   const pdfPageCount = 3;
+  // Bench clean takeover. `slot` is null for a clean started from the demo button.
+  const [benchClean, setBenchClean] = useState<{ slot: number | null; seconds: number; nextAt: number } | null>(null);
+  const [cleanedSlot, setCleanedSlot] = useState<number | null>(null);
 
   // Live sidebar width — the modal's left edge tracks this so the rail
   // remains visible whether the sidebar is expanded (240px) or
@@ -309,6 +314,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     setTimerSeconds(150);
     setPaused(false);
     setPdfPage(1);
+    setBenchClean(null);
   }, [open]);
 
   // Escape closes the modal; matches the rest of the app's modal pattern.
@@ -337,12 +343,12 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   // paused and only after a bench/run has been picked. Lives on the
   // same effect so we can clean it up on close / unmount.
   useEffect(() => {
-    if (!open || !selectedBenchId || !selectedRunId || paused) return;
+    if (!open || !selectedBenchId || !selectedRunId || paused || benchClean) return;
     const id = window.setInterval(() => {
       setTimerSeconds(s => Math.max(0, s - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [open, selectedBenchId, selectedRunId, paused]);
+  }, [open, selectedBenchId, selectedRunId, paused, benchClean]);
 
   const selectedBench: Bench | null = useMemo(
     () => benches.find(b => b.id === selectedBenchId) ?? null,
@@ -387,6 +393,32 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   const currentStep = stepRecipes[stepIndex] ?? null;
   const completedCount = completedIds.size;
   const progressPct = totalRecipes === 0 ? 0 : Math.round((completedCount / totalRecipes) * 100);
+
+  // Same rule as the kitchen TV: on the hour and half hour, whoever is
+  // mid-run stops for the bench clean. Picker and empty states are left alone.
+  const working = open && !hotMode && totalRecipes > 0;
+  useEffect(() => {
+    if (!working || benchClean) return;
+    const check = () => {
+      const now = nowInMinutes();
+      const slot = benchCleanSlotAt(now);
+      if (slot == null || slot === cleanedSlot) return;
+      setBenchClean({ slot, seconds: (slot + BENCH_CLEAN_MINUTES - now) * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+    };
+    check();
+    const id = window.setInterval(check, 1000);
+    return () => window.clearInterval(id);
+  }, [working, benchClean, cleanedSlot]);
+
+  function startDemoClean() {
+    const slot = Math.floor(nowInMinutes() / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+    setBenchClean({ slot: null, seconds: BENCH_CLEAN_MINUTES * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+  }
+
+  function finishClean() {
+    if (benchClean?.slot != null) setCleanedSlot(benchClean.slot);
+    setBenchClean(null);
+  }
 
   function startStepper(benchId: string, runId: string) {
     setSelectedBenchId(benchId);
@@ -507,16 +539,28 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                     }
                   : null
             }
+            onDemoBenchClean={working && !benchClean ? startDemoClean : null}
           />
 
           <div
             style={{
+              position: 'relative',
               flex: 1,
               minHeight: 0,
               padding: hotMode ? 0 : '12px 16px 16px',
               display: 'flex',
             }}
           >
+            {benchClean && working && selectedBench && currentStep && (
+              <BenchCleanTakeover
+                key={benchClean.slot ?? 'demo'}
+                benchName={selectedBench.name}
+                initialSeconds={benchClean.seconds}
+                nextAt={benchClean.nextAt}
+                then={`Back to ${currentStep.line.recipe.name}, recipe ${stepIndex + 1} of ${totalRecipes}`}
+                onDone={finishClean}
+              />
+            )}
             {hotMode ? (
               <PretCrewLineDisplay siteId={siteId} />
             ) : !selectedBenchId || !selectedRunId ? (
@@ -571,11 +615,14 @@ function StepperTopBar({
   date,
   onClose,
   onChangeSelection,
+  onDemoBenchClean,
 }: {
   subtitle: string;
   date: string;
   onClose: () => void;
   onChangeSelection: (() => void) | null;
+  /** Demo only: start a bench clean now instead of waiting for the half hour. */
+  onDemoBenchClean: (() => void) | null;
 }) {
   return (
     <div
@@ -616,6 +663,30 @@ function StepperTopBar({
       </div>
 
       <div style={{ flex: 1 }} />
+
+      {onDemoBenchClean && (
+        <button
+          type="button"
+          onClick={onDemoBenchClean}
+          title="Demo only: start the 30-minute bench clean now"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 14px',
+            borderRadius: 10,
+            background: 'transparent',
+            color: '#ffffff',
+            border: '1.5px dashed rgba(255,255,255,0.6)',
+            fontSize: 12,
+            fontWeight: 700,
+            fontFamily: 'var(--font-primary)',
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={13} /> Demo: bench clean
+        </button>
+      )}
 
       <DatePill date={date} />
 
