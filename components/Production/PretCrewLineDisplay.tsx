@@ -56,9 +56,9 @@ import {
 } from './pretHotLoopStore';
 import { PRET_HOT_ITEMS, PRET_HOT_SERVICE_END_MIN } from './pretHotFixtures';
 import QtyStepper, { getStepperValueStyle } from './QtyStepper';
-import BenchCleanTakeover from './BenchCleanTakeover';
+import BenchCleanTakeover, { logBenchClean, type BenchCleanStatus } from './BenchCleanTakeover';
 import { BENCH_CLEAN_EVERY } from '@/components/Pret/kitchenTv/kitchenTvData';
-import { benchesAt, type SiteId, type RecipeId } from './fixtures';
+import { benchesAt, DEMO_TODAY, type SiteId, type RecipeId } from './fixtures';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Theme — one palette object per mode, read through context. Accent meaning is
@@ -182,7 +182,8 @@ export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
     }
     setCleanSlot(slot);
   };
-  const finishClean = () => {
+  const finishClean = (status: BenchCleanStatus) => {
+    if (cleanSlot != null) logBenchClean({ siteId, bench: hotBenchName, date: DEMO_TODAY, dueAt: cleanSlot, status });
     setCleanSlot(null);
     if (resumeAfterClean.current) {
       resumeAfterClean.current = false;
@@ -261,7 +262,8 @@ export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
             key={cleanSlot}
             benchName={hotBenchName}
             nextAt={cleanSlot + BENCH_CLEAN_EVERY < PRET_HOT_SERVICE_END_MIN ? cleanSlot + BENCH_CLEAN_EVERY : null}
-            onDone={finishClean}
+            onDone={() => finishClean('cleaned')}
+            onMissed={() => finishClean('not-cleaned')}
           />
         )}
 

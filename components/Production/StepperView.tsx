@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
-import BenchCleanTakeover, { benchCleanSlotAt, nowInMinutes } from './BenchCleanTakeover';
+import BenchCleanTakeover, { benchCleanSlotAt, logBenchClean, nowInMinutes, type BenchCleanStatus } from './BenchCleanTakeover';
 import { BENCH_CLEAN_EVERY, BENCH_CLEAN_MINUTES } from '@/components/Pret/kitchenTv/kitchenTvData';
 import {
   benchesAt,
@@ -277,7 +277,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   const [pdfPage, setPdfPage] = useState(1);
   const pdfPageCount = 3;
   // Bench clean takeover. `slot` is null for a clean started from the demo button.
-  const [benchClean, setBenchClean] = useState<{ slot: number | null; seconds: number; nextAt: number } | null>(null);
+  const [benchClean, setBenchClean] = useState<{ slot: number | null; dueAt: number; seconds: number; nextAt: number } | null>(null);
   const [cleanedSlot, setCleanedSlot] = useState<number | null>(null);
 
   // Live sidebar width — the modal's left edge tracks this so the rail
@@ -403,7 +403,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
       const now = nowInMinutes();
       const slot = benchCleanSlotAt(now);
       if (slot == null || slot === cleanedSlot) return;
-      setBenchClean({ slot, seconds: (slot + BENCH_CLEAN_MINUTES - now) * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+      setBenchClean({ slot, dueAt: slot, seconds: (slot + BENCH_CLEAN_MINUTES - now) * 60, nextAt: slot + BENCH_CLEAN_EVERY });
     };
     check();
     const id = window.setInterval(check, 1000);
@@ -411,12 +411,15 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   }, [working, benchClean, cleanedSlot]);
 
   function startDemoClean() {
-    const slot = Math.floor(nowInMinutes() / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
-    setBenchClean({ slot: null, seconds: BENCH_CLEAN_MINUTES * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+    const now = nowInMinutes();
+    const slot = Math.floor(now / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
+    setBenchClean({ slot: null, dueAt: Math.floor(now), seconds: BENCH_CLEAN_MINUTES * 60, nextAt: slot + BENCH_CLEAN_EVERY });
   }
 
-  function finishClean() {
-    if (benchClean?.slot != null) setCleanedSlot(benchClean.slot);
+  function finishClean(status: BenchCleanStatus) {
+    if (!benchClean) return;
+    if (selectedBench) logBenchClean({ siteId, bench: selectedBench.name, date, dueAt: benchClean.dueAt, status });
+    if (benchClean.slot != null) setCleanedSlot(benchClean.slot);
     setBenchClean(null);
   }
 
@@ -558,7 +561,8 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                 initialSeconds={benchClean.seconds}
                 nextAt={benchClean.nextAt}
                 then={`Back to ${currentStep.line.recipe.name}, recipe ${stepIndex + 1} of ${totalRecipes}`}
-                onDone={finishClean}
+                onDone={() => finishClean('cleaned')}
+                onMissed={() => finishClean('not-cleaned')}
               />
             )}
             {hotMode ? (
