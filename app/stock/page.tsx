@@ -40,7 +40,6 @@ import {
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
 import { productIdOf, useCountTasks, useSubmittedCounts, type SubmittedCount } from '@/components/Pret/countStore';
 import { personFor } from '@/components/Pret/people';
-import { LatestCountPanel } from '@/components/Pret/CountPanels';
 import WasteLogPicker from '@/components/Waste/WasteLogPicker';
 import WasteLogCard from '@/components/Waste/WasteLogCard';
 import { WASTE_REASONS, type WasteReasonId } from '@/components/Waste/wasteData';
@@ -854,12 +853,6 @@ function StockPageInner() {
                 {postedCount.lines === 1 ? 'The line shows' : postedCount.lines === 2 ? 'Both lines show' : `All ${postedCount.lines} lines show`} the counted figure in Live levels now, marked updating until Edify adds {postedCount.lines === 1 ? 'it' : 'them'}, {landsBy(fresh)}.
               </p>
             )}
-            <LatestCountPanel
-              records={activeSiteHistory}
-              submitted={siteSubmitted}
-              onSignOff={id => setSubmittedCounts(prev => prev.map(r => (r.id === id ? { ...r, signedOff: { by: personFor(activeSiteId).name, at: new Date().toISOString() } } : r)))}
-              onOpen={id => setActiveTarget({ kind: 'continue', recordId: id })}
-            />
             <StocktakeList
               history={activeSiteHistory}
               siteName={activeSite.siteName}
@@ -868,6 +861,7 @@ function StockPageInner() {
               totalItemCount={activeSiteItems.length}
               availableLocations={availableLocations}
               estimatedStockValue={siteEstimatedStockValue}
+              hideSummary
               groups={siteGroups.filter(g => !g.id.startsWith('task-'))}
               allItems={activeSiteItems}
               onStart={target => setActiveTarget(target)}

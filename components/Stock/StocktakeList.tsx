@@ -67,6 +67,8 @@ interface Props {
    *  aggregated mode it's the same sum across every site in the
    *  estate. Powers the leading summary tile. */
   estimatedStockValue: number;
+  /** Leaves out the stock value, last full count and open reviews tiles. Pret shops don't use them. */
+  hideSummary?: boolean;
   /** Saved item groups for this site — fixture defaults plus anything
    *  the operator's added. Each becomes its own scope button. */
   groups: ItemGroup[];
@@ -102,6 +104,7 @@ export default function StocktakeList({
   totalItemCount,
   availableLocations,
   estimatedStockValue,
+  hideSummary,
   groups,
   allItems,
   onStart,
@@ -147,7 +150,7 @@ export default function StocktakeList({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Summary strip */}
-      <div
+      {!hideSummary && <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
@@ -178,7 +181,7 @@ export default function StocktakeList({
           meta={openReviews > 0 ? 'Investigate variances' : 'All clear'}
           tone={openReviews > 0 ? 'var(--color-warning)' : undefined}
         />
-      </div>
+      </div>}
 
       {/* Open stocktake row (if any) — always the first card, accent
           treatment so it reads as the next action. Suppressed in
