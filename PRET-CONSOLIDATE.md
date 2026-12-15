@@ -46,7 +46,7 @@ Sheet: Pret_Edify_Requirements_1_1_Edify_draft_response, Work Packages tab. The 
 | CNT-005 | Support Centre pushes a count, stock check or recall check; it lands on To do and opens into the count | Confirm task types on walk |
 | CNT-010, CNT-011 | Submit lands in review; recount prompt at 25% and 2 units | Add the threshold decided on the walk |
 | CNT-013, INV-024 | Tracker per shop: done, to do, overdue, what each count found, monthly sign-off | None |
-| INV-011 | Top 10 variances by value on each shop's Stock, top 40 option | Confirm value or quantity on walk |
+| INV-011 | Not shown: taken off Stock on 15 December. Each count in the count list shows its variances and net £ | Confirm with Pret that the count list is enough |
 | INV-013, INV-028 | "Estimated now" vs "Last counted", with movements since and the next step | None |
 | INV-018, CNT-008 | Units table: BFL pack, count unit, recipe unit for all 357 products | Add the owner once Natalia confirms |
 | ORD-012, ORD-022 | Pack change flagged with its effect; "Use the new pack" | Confirm on walk: Support Centre accepts, or applies on the date |
