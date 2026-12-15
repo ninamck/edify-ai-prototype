@@ -40,7 +40,7 @@ import {
 import { ESTATE_SITES } from '@/components/Stock/fixtures';
 import { productIdOf, useCountTasks, useSubmittedCounts, type SubmittedCount } from '@/components/Pret/countStore';
 import { personFor } from '@/components/Pret/people';
-import { CountTasksPanel, LatestCountPanel } from '@/components/Pret/CountPanels';
+import { LatestCountPanel } from '@/components/Pret/CountPanels';
 import WasteLogPicker from '@/components/Waste/WasteLogPicker';
 import WasteLogCard from '@/components/Waste/WasteLogCard';
 import { WASTE_REASONS, type WasteReasonId } from '@/components/Waste/wasteData';
@@ -854,10 +854,6 @@ function StockPageInner() {
                 {postedCount.lines === 1 ? 'The line shows' : postedCount.lines === 2 ? 'Both lines show' : `All ${postedCount.lines} lines show`} the counted figure in Live levels now, marked updating until Edify adds {postedCount.lines === 1 ? 'it' : 'them'}, {landsBy(fresh)}.
               </p>
             )}
-            <CountTasksPanel
-              tasks={siteTasks}
-              onStart={task => setActiveTarget({ kind: 'group', groupId: task.id, groupName: task.title })}
-            />
             <LatestCountPanel
               records={activeSiteHistory}
               submitted={siteSubmitted}

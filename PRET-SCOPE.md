@@ -297,9 +297,8 @@ Notes:
 
 On **Stock** (`/stock`) as King's Cross.
 
-1. **Counts to do** lists what's still open, and the last count's result.
-2. **Biggest differences from the last count** shows the top 10 by value, with **Show top 40** and **Review it**. After the monthly full count it shows **Sign off full count**, then "Signed off by…".
-3. On **Live levels**, open Bread - Fosters Bloomer. The drawer reads like "Estimated now: 10.5 loaves. Last counted: 6.3 loaves on Monday at 07:10. Since then: 5.3 delivered, 1.1 sold or used" (the figures change each time the demo loads), with the next step tied to confidence ("Low confidence: count before ordering").
+1. **Biggest differences from the last count** shows the top 10 by value, with **Show top 40** and **Review it**. After the monthly full count it shows **Sign off full count**, then "Signed off by…". Counts still to do live on the day plan, not here.
+2. On **Live levels**, open Bread - Fosters Bloomer. The drawer reads like "Estimated now: 10.5 loaves. Last counted: 6.3 loaves on Monday at 07:10. Since then: 5.3 delivered, 1.1 sold or used" (the figures change each time the demo loads), with the next step tied to confidence ("Low confidence: count before ordering").
 
 Decisions on the walk:
 
