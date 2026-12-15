@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarClock, ChevronRight, Package, TrendingUp, type LucideIcon } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -73,40 +73,55 @@ function forecastLine(siteIds: string[]): BriefLine {
   return { icon: TrendingUp, text: `Forecast ${formatCurrency(total)} today${prod.length > 1 ? `, ${prod.length} shops` : ''}`, tag: 'Why?', href: '/forecast' };
 }
 
+export type StatusTone = 'good' | 'warn' | 'bad' | 'neutral';
+
+const DOT: Record<StatusTone, string> = { good: 'var(--color-success)', warn: '#B45309', bad: 'var(--color-error)', neutral: 'var(--color-text-muted)' };
+
+/** A state as words with a small coloured dot, so late things stand out without a wall of coloured pills. */
+export function Status({ tone, children, strong }: { tone: StatusTone; children: ReactNode; strong?: boolean }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: strong ? 600 : 500, color: 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
+      <span aria-hidden style={{ width: 8, height: 8, borderRadius: 99, background: DOT[tone], flexShrink: 0 }} />
+      {children}
+    </span>
+  );
+}
+
 function Row({ line }: { line: BriefLine }) {
   const Icon = line.icon;
+  const late = line.tone === 'bad';
   return (
     <li>
-      <Link href={line.href} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', textDecoration: 'none', color: 'var(--color-text-primary)', minHeight: 24 }}>
-        <Icon size={16} aria-hidden style={{ flexShrink: 0, color: line.tone === 'bad' ? 'var(--color-error)' : 'var(--color-text-secondary)' }} />
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{line.text}</span>
-        {line.tag && <span style={ui.pill(line.tone === 'bad' ? 'bad' : 'neutral')}>{line.tag}</span>}
+      <Link href={line.href} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', textDecoration: 'none', color: 'var(--color-text-primary)', minHeight: 24 }}>
+        <Icon size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--color-text-secondary)' }} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: late ? 600 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{line.text}</span>
+        {line.tag && (late
+          ? <Status tone="bad">{line.tag}</Status>
+          : <span style={{ fontSize: 12.5, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{line.tag}</span>)}
         <ChevronRight size={14} aria-hidden style={{ flexShrink: 0, color: 'var(--color-text-secondary)' }} />
       </Link>
     </li>
   );
 }
 
-/** Short lists of one-line links. Each group only shows when it has something in it. */
-export function BriefCard({ groups }: { groups: { title: string; lines: BriefLine[] }[] }) {
-  const shown = groups.filter(g => g.lines.length);
-  if (!shown.length) return null;
+function BriefSection({ id, title, lede, lines, quiet }: { id: string; title: string; lede: string; lines: BriefLine[]; quiet?: boolean }) {
+  if (!lines.length) return null;
   return (
-    <section aria-label="Briefing" style={{ ...ui.card, gap: 8, padding: '12px 16px 6px' }}>
-      {shown.map(g => (
-        <div key={g.title}>
-          <h2 style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary)' }}>{g.title}</h2>
-          <ul className="row-list" style={ui.rowList}>
-            {g.lines.map((l, k) => <Row key={k} line={l} />)}
-          </ul>
-        </div>
-      ))}
+    <section aria-labelledby={id} style={{ ...ui.card, gap: 4, ...(quiet ? { background: 'transparent' } : {}) }}>
+      <h2 id={id} style={quiet ? { ...ui.h2, fontSize: 14, color: 'var(--color-text-secondary)' } : ui.h2}>
+        {title}
+        {!quiet && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'var(--color-bg-hover)', verticalAlign: 'middle' }}>{lines.length}</span>}
+      </h2>
+      <p style={ui.muted}>{lede}</p>
+      <ul className="row-list" style={{ ...ui.rowList, marginTop: 4 }}>
+        {lines.map((l, k) => <Row key={k} line={l} />)}
+      </ul>
     </section>
   );
 }
 
-/** The Support Centre's briefing: only the exceptions across the estate. */
-export function EstateBriefing() {
+/** The Support Centre's briefing: the exceptions across the estate, and what starts soon. */
+function useEstateBrief(): { needs: BriefLine[]; coming: BriefLine[] } {
   const [now] = useState(() => new Date());
   const store = useChecklistStore();
   const [sent] = useSentTasks();
@@ -136,5 +151,15 @@ export function EstateBriefing() {
     });
   }
 
-  return <BriefCard groups={[{ title: 'Needs you', lines: needs }, { title: 'Heads up', lines: [...starting, forecastLine(siteIds)] }]} />;
+  return { needs, coming: [...starting, forecastLine(siteIds)] };
+}
+
+export function EstateNeedsYou() {
+  const { needs } = useEstateBrief();
+  return <BriefSection id="needs-you" title="Needs you" lede="Late at one or more shops. Open one to chase it." lines={needs} />;
+}
+
+export function EstateComingUp() {
+  const { coming } = useEstateBrief();
+  return <BriefSection id="coming-up" title="Coming up" lede="Changes starting soon and today's forecast. Nothing to do." lines={coming} quiet />;
 }

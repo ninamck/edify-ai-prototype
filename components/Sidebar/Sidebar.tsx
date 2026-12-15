@@ -412,7 +412,7 @@ export default function Sidebar() {
               icon={Building2}
               compact={compact}
               active={is('/support-centre') && !is('/support-centre/briefing')}
-              onClick={() => router.push('/support-centre/counts')}
+              onClick={() => router.push('/support-centre/tasks')}
             />
           </NavGroup>
         )}

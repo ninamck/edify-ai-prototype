@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type CSSProperties } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -12,9 +13,9 @@ import {
   cancelTask, changeTaskDue, materialiseSchedules, nudgeTask, progressOf, scheduleLabel, useSentTasks, useTaskSchedules,
   type SentTask,
 } from '@/components/Pret/tasks/taskStore';
-import { firstName, shopName, TASK_SHOPS } from '@/components/Pret/tasks/teams';
+import { firstName, shopName } from '@/components/Pret/tasks/teams';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
-import { EstateBriefing } from '@/components/Pret/tasks/TaskBriefing';
+import { EstateComingUp, EstateNeedsYou, Status } from '@/components/Pret/tasks/TaskBriefing';
 import { LiftedRecalls, LiveRecalls } from '@/components/Pret/recall/RecallDesk';
 
 type RecordState = { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean };
@@ -38,9 +39,24 @@ function localInput(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const linkBtn: CSSProperties = {
+  padding: '6px 0',
+  minHeight: 32,
+  border: 'none',
+  background: 'none',
+  font: 'inherit',
+  fontSize: 13,
+  fontWeight: 600,
+  color: 'var(--color-accent-deep)',
+  textDecoration: 'underline',
+  textUnderlineOffset: 3,
+  cursor: 'pointer',
+};
+
 function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; records: ChecklistInstance[]; open: boolean; onToggle: () => void; now: number }) {
   const actions = useCorrectiveActions();
   const [due, setDue] = useState(() => localInput(whenDate(task.dueAt)));
+  const [changingDue, setChangingDue] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const rows = task.deliveries.map(d => ({ d, record: records.find(r => r.id === d.instanceId) }));
   const states = rows.map(r => stateOf(r.record, now));
@@ -52,86 +68,76 @@ function TaskCard({ task, records, open, onToggle, now }: { task: SentTask; reco
 
   return (
     <li id={`task-${task.id}`} style={{ padding: '14px 0' }}>
-      <button type="button" onClick={onToggle} aria-expanded={open} style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 12, width: '100%', alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>
+      <button type="button" onClick={onToggle} aria-expanded={open} style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 16, width: '100%', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <ChevronDown size={16} aria-hidden style={{ flexShrink: 0, transform: open ? 'none' : 'rotate(-90deg)', color: 'var(--color-text-secondary)' }} />
             {task.title} {cancelled && <span style={ui.pill('neutral')}>Cancelled</span>}
           </p>
-          {task.why && <p style={{ ...ui.muted, marginTop: 3, color: 'var(--color-text-primary)' }}>{task.why}</p>}
+          {task.why && <p style={{ ...ui.muted, marginTop: 4, marginLeft: 22, fontSize: 13 }}>{task.why}</p>}
         </div>
-        <div style={{ textAlign: 'right', flexShrink: 0, minWidth: 150 }}>
-          <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{done} of {rows.length} shops done</p>
-          {overdue > 0 && !cancelled && <p style={{ ...ui.muted, color: 'var(--color-error)', fontWeight: 600 }}>{overdue} overdue</p>}
+        <div style={{ flex: '0 0 170px', marginLeft: 'auto' }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{done} of {rows.length} shops done</p>
           <div aria-hidden style={{ marginTop: 6, height: 6, borderRadius: 99, background: 'var(--color-bg-hover)', overflow: 'hidden' }}>
             <div style={{ width: `${rows.length ? (done / rows.length) * 100 : 0}%`, height: '100%', background: 'var(--color-success)' }} />
           </div>
+          {overdue > 0 && !cancelled && <div style={{ marginTop: 6 }}><Status tone="bad">{overdue} overdue</Status></div>}
         </div>
       </button>
 
       {open && (
-        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <table style={ui.table}>
-            <thead>
-              <tr>
-                <th style={ui.th}>Shop</th>
-                <th style={ui.th}>Who</th>
-                <th style={ui.th}>Progress</th>
-                <th style={ui.th}>Corrective actions</th>
-                <th style={ui.th}><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ d, record }, k) => {
-                const s = states[k];
-                const raised = record ? actions.filter(a => a.sourceInstanceId === record.id) : [];
-                return (
-                  <tr key={d.siteId}>
-                    <td style={ui.td}><strong>{shopName(d.siteId)}</strong></td>
-                    <td style={ui.td}>
-                      {d.assignee ?? (d.assigneeRole ? `The ${d.assigneeRole.toLowerCase()}` : 'Whoever is on shift')}
-                      {d.note && <div style={ui.muted}>{d.note}</div>}
-                    </td>
-                    <td style={ui.td}>
-                      <span style={ui.pill(s.tone)}>{s.label}</span>
-                      {record?.nudgedAt && !s.done && <div style={{ ...ui.muted, marginTop: 4 }}>Reminder sent {time(record.nudgedAt)}</div>}
-                    </td>
-                    <td style={ui.td}>
-                      {raised.length ? raised.map(a => (
-                        <Link key={a.id} href={`/checklists/actions/${a.id}`} style={{ display: 'block', fontSize: 12.5 }}>{a.questionText}</Link>
-                      )) : <span style={ui.muted}>None</span>}
-                    </td>
-                    <td style={{ ...ui.td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      {s.done && record && <Link href={`/checklists/history/${record.id}`} style={{ ...ui.ghostBtn, textDecoration: 'none', display: 'inline-block' }}>See answers</Link>}
-                      {!s.done && !cancelled && (
-                        <button type="button" style={ui.ghostBtn} onClick={() => nudgeTask(task, [d.siteId])}>Send a reminder</button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div style={{ marginTop: 12, marginLeft: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <ul style={{ ...ui.rowList, borderTop: '1px solid var(--color-border-subtle)' }} aria-label={`Shops on ${task.title}`}>
+            {rows.map(({ d, record }, k) => {
+              const s = states[k];
+              const raised = record ? actions.filter(a => a.sourceInstanceId === record.id) : [];
+              return (
+                <li key={d.siteId} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderBottom: '1px solid var(--color-border-subtle)' }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>{shopName(d.siteId)}</p>
+                    <p style={ui.muted}>{d.assignee ?? (d.assigneeRole ? `The ${d.assigneeRole.toLowerCase()}` : 'Whoever is on shift')}</p>
+                    {d.note && <p style={{ ...ui.muted, marginTop: 2 }}>{d.note}</p>}
+                  </div>
+                  <div style={{ flex: '1 1 180px' }}>
+                    <Status tone={s.tone} strong={s.overdue}>{s.label}</Status>
+                    {record?.nudgedAt && !s.done && <p style={{ ...ui.muted, marginTop: 3 }}>Reminder sent {time(record.nudgedAt)}</p>}
+                    {raised.map(a => (
+                      <Link key={a.id} href={`/checklists/actions/${a.id}`} style={{ display: 'block', marginTop: 3, fontSize: 12.5 }}>Corrective action: {a.questionText}</Link>
+                    ))}
+                  </div>
+                  <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+                    {s.done && record && <Link href={`/checklists/history/${record.id}`} style={linkBtn}>See answers</Link>}
+                    {!s.done && !cancelled && (
+                      <button type="button" style={linkBtn} onClick={() => nudgeTask(task, [d.siteId])} aria-label={`Send ${shopName(d.siteId)} a reminder`}>Remind</button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
           {!cancelled && notDone.length > 0 && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="button" style={ui.primaryBtn} onClick={() => nudgeTask(task, notDone)}>
                 Remind the {notDone.length} {notDone.length === 1 ? 'shop' : 'shops'} not done
               </button>
-              <label style={ui.field}>
-                <span style={ui.fieldLabel}>Change when it&rsquo;s due</span>
-                <span style={{ display: 'flex', gap: 6 }}>
-                  <input type="datetime-local" value={due} onChange={e => setDue(e.target.value)} style={ui.input} />
-                  <button type="button" style={ui.ghostBtn} onClick={() => changeTaskDue(task, new Date(due).toISOString())}>Save</button>
-                </span>
-              </label>
-              {confirmCancel ? (
+              {changingDue ? (
                 <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <span style={ui.muted}>Take it off every shop&rsquo;s list? Done ones stay in history.</span>
-                  <button type="button" style={{ ...ui.ghostBtn, color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }} onClick={() => cancelTask(task)}>Cancel the task</button>
-                  <button type="button" style={ui.ghostBtn} onClick={() => setConfirmCancel(false)}>Keep it</button>
+                  <input type="datetime-local" aria-label="New due time" value={due} onChange={e => setDue(e.target.value)} style={ui.input} />
+                  <button type="button" style={ui.ghostBtn} onClick={() => { changeTaskDue(task, new Date(due).toISOString()); setChangingDue(false); }}>Save</button>
+                  <button type="button" style={linkBtn} onClick={() => setChangingDue(false)}>Never mind</button>
                 </span>
               ) : (
-                <button type="button" style={ui.ghostBtn} onClick={() => setConfirmCancel(true)}>Cancel the task</button>
+                <button type="button" style={linkBtn} onClick={() => setChangingDue(true)}>Change when it&rsquo;s due</button>
+              )}
+              {confirmCancel ? (
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={ui.muted}>Take it off every shop&rsquo;s list? Done ones stay in history.</span>
+                  <button type="button" style={{ ...ui.ghostBtn, color: 'var(--color-error)', borderColor: 'var(--color-error-border)' }} onClick={() => cancelTask(task)}>Cancel the task</button>
+                  <button type="button" style={linkBtn} onClick={() => setConfirmCancel(false)}>Keep it</button>
+                </span>
+              ) : (
+                <button type="button" style={{ ...linkBtn, color: 'var(--color-text-secondary)' }} onClick={() => setConfirmCancel(true)}>Cancel the task</button>
               )}
             </div>
           )}
@@ -183,16 +189,20 @@ function TasksPage() {
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div>
           <h1 style={ui.h1}>Tasks</h1>
+          <p style={ui.lede}>What you&rsquo;ve sent to shops and how it&rsquo;s going. Anything late is at the top.</p>
         </div>
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>Send a task</button>
       </header>
 
       <LiveRecalls />
 
-      <EstateBriefing />
+      <EstateNeedsYou />
 
-      <section style={ui.card} aria-label="Sent tasks">
-        <h2 style={ui.h2}>Sent</h2>
+      <section style={ui.card} aria-labelledby="sent-tasks">
+        <div>
+          <h2 id="sent-tasks" style={ui.h2}>Sent tasks</h2>
+          <p style={{ ...ui.muted, marginTop: 2 }}>Open one to see each shop and chase the ones not done.</p>
+        </div>
         {sent.length ? (
           <ul className="row-list" style={ui.rowList}>
             {sent.map(t => (
@@ -204,35 +214,36 @@ function TasksPage() {
         )}
       </section>
 
-      <section id="today" style={ui.card} aria-label="Today's scheduled checklists">
-        <h2 style={ui.h2}>Today&rsquo;s scheduled checklists</h2>
-        <table style={ui.table}>
-          <thead>
-            <tr>
-              <th style={ui.th}>Checklist</th>
-              {TASK_SHOPS.map(s => <th key={s.siteId} style={ui.th}>{s.short}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {todays.map(({ s, states }) => (
-              <tr key={s.id}>
-                <td style={ui.td}>
-                  <strong>{states[0].r.templateName}</strong>
-                  <div style={ui.muted}>{scheduleLabel(s)}</div>
-                </td>
-                {TASK_SHOPS.map(shop => {
-                  const hit = states.find(x => x.r.siteId === shop.siteId);
-                  return (
-                    <td key={shop.siteId} style={ui.td}>
-                      {hit ? <span style={ui.pill(hit.s.tone)}>{hit.s.done ? 'Done' : hit.s.label}</span> : <span style={ui.muted}>Not today</span>}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section id="today" style={ui.card} aria-labelledby="todays-checklists">
+        <div>
+          <h2 id="todays-checklists" style={ui.h2}>Today&rsquo;s checklists</h2>
+          <p style={{ ...ui.muted, marginTop: 2 }}>The checklists every shop does on a schedule. Only shops that are behind are named.</p>
+        </div>
+        <ul className="row-list" style={ui.rowList}>
+          {todays.map(({ s, states }) => {
+            const behind = states.filter(x => !x.s.done);
+            const tone = behind.some(x => x.s.overdue) ? 'bad' : behind.length ? 'warn' : 'good';
+            return (
+              <li key={s.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', padding: '11px 0' }}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>{states[0].r.templateName}</p>
+                  <p style={ui.muted}>{scheduleLabel(s)}</p>
+                </div>
+                <div style={{ flex: '1 1 220px' }}>
+                  <Status tone={tone} strong={tone === 'bad'}>
+                    {behind.length ? `${states.length - behind.length} of ${states.length} shops done` : `Done at all ${states.length} shops`}
+                  </Status>
+                  {behind.map(x => (
+                    <p key={x.r.id} style={{ ...ui.muted, marginTop: 3 }}>{shopName(x.r.siteId ?? '')}: {x.s.label.charAt(0).toLowerCase() + x.s.label.slice(1)}</p>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
+
+      <EstateComingUp />
 
       <LiftedRecalls />
 
