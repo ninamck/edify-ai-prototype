@@ -1,5 +1,6 @@
 'use client';
 
+import { cashNow } from '@/components/Pret/cashClock';
 import { Fragment, useState, type ReactNode } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { dayLabel, money, round2, signedMoney } from '@/components/Pret/cashFixtures';
@@ -18,7 +19,7 @@ export function PaidOutState({ r }: { r: LedgerRow }) {
 /** A Dunkin shop's closed days: Oracle's cash due, the deposit, the difference, paid outs and where the cash is. */
 export default function DunkinDays({ rows, closeDetail }: { rows: LedgerRow[]; closeDetail: (r: LedgerRow) => ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
-  const now = new Date();
+  const now = cashNow();
   if (rows.length === 0) return <p style={ui.muted}>No days closed in this period.</p>;
   return (
     <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Days table, scrolls sideways">

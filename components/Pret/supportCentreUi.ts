@@ -103,6 +103,20 @@ export const ghostBtn: CSSProperties = {
   fontFamily: 'var(--font-primary)',
   whiteSpace: 'nowrap',
 };
+/** Tertiary: words only, for repeated row actions. */
+export const textBtn: CSSProperties = {
+  padding: '0 6px',
+  minHeight: 44,
+  margin: '-6px 0',
+  border: 'none',
+  background: 'transparent',
+  color: 'var(--color-accent-active)',
+  fontSize: 13,
+  fontWeight: 700,
+  cursor: 'pointer',
+  fontFamily: 'var(--font-primary)',
+  whiteSpace: 'nowrap',
+};
 
 const PILL: Record<string, { bg: string; fg: string; border: string }> = {
   'hub-makes': { bg: 'var(--color-bg-hover)', fg: 'var(--color-text-primary)', border: 'var(--color-border)' },

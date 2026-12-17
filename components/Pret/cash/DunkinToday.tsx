@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Check } from 'lucide-react';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '../supportCentreUi';
 import { useCashShop } from './useCashShop';
 import { Notice, Stat } from './CashUi';
@@ -38,7 +39,7 @@ export default function DunkinToday() {
   const { shop, rules } = cash;
   if (!shop || !progress) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const dataTo = Math.max(0, tillDataTo(shop, now));
   const summary = paidOutSummary(paidOutsFor(shop, notes, now));
   const { sales, paidOut, paidIn, due } = dunkinCashDue(shop, progress.todays, dataTo);

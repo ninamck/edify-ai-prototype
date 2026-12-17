@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow, useCashClock } from '@/components/Pret/cashClock';
 import { Suspense, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -61,6 +62,7 @@ function OverviewForSetUp() {
 }
 
 function CashOverview() {
+  useCashClock();
   const router = useRouter();
   const params = useSearchParams();
   const [counts] = useCashCounts();
@@ -77,9 +79,10 @@ function CashOverview() {
   const pub = useOperatorCash();
   const dunkin = useDunkinCash();
   const operators = pub || dunkin;
+  const pret = !operators;
   const nameOf = useShopName();
   const typeOf = (s: CashShop) => (dunkin ? shopCaption(s.siteId, 'dunkin', PROFILE_LABEL[s.profile]) : PROFILE_LABEL[s.profile]);
-  const now = new Date();
+  const now = cashNow();
   const selected = params.get('shop');
   const dayParam = params.get('day');
   const selectedDay = dayParam !== null && /^-?\d+$/.test(dayParam) ? Number(dayParam) : undefined;
@@ -92,13 +95,13 @@ function CashOverview() {
     const exposure = exposureFor(shop.siteId, data, now);
     const deposit = depositStatus(shop, data, now);
     const alerts = [
-      ...alertsFor(shop, data, now, { operators }).filter(a => !dunkin || a.rule !== ALERT_RULES.bags),
+      ...alertsFor(shop, data, now).filter(a => !dunkin || a.rule !== ALERT_RULES.bags),
       ...(operators ? depositAlerts(shop, collections, landings, now, s => nameOf(s.siteId, s.name)) : []),
       ...(dunkin && deposit.late ? [{
         id: `missed-${shop.siteId}`, siteId: shop.siteId, rule: DEPOSIT_RULES.missed, day: 0, severity: 'bad' as const,
         detail: `Last deposit ${deposit.last ? dayPhrase(-(deposit.sinceLast ?? 0), now) : 'never'}. ${money(deposit.waitingValue)} waiting. ${shop.team[0]} was reminded at 09:00.`,
       }] : []),
-      ...paidOutAlerts(shop, notes, now),
+      ...(operators ? paidOutAlerts(shop, notes, now) : []),
     ].sort((a, b) => b.day - a.day);
     const overdue = dunkin ? [] : tasks.filter(t => t.status === 'overdue');
     const handoversDue = tasks.filter(t => t.id.startsWith('handover-') && !t.id.includes('extra') && t.due <= nowMinute(now));
@@ -111,7 +114,7 @@ function CashOverview() {
     const fourWeeks = paidOutSummary(paidOutsFor(shop, notes, now, -27));
     const { last: lastDeposit, sinceLast: sinceDeposit, late: depositLate } = deposit;
     const flags = [
-      !dunkin && exposure.total > exposure.limit && `Safe ${money(round2(exposure.total - exposure.limit))} over limit`,
+      !dunkin && exposure.total > exposure.limit && `Safe ${money(round2(exposure.total - exposure.limit))} over limit${pret ? ', extra collection requested' : ''}`,
       !dunkin && exposure.oldestDay !== undefined && exposure.oldestDay <= -3 && `Bag waiting ${-exposure.oldestDay} days`,
       dunkin && depositLate && `No deposit for ${sinceDeposit} days`,
       operators && alerts.some(a => a.rule === DEPOSIT_RULES.missingAtBank) && 'Deposit missing at bank',
@@ -119,7 +122,7 @@ function CashOverview() {
       !dunkin && handoversDone.length < handoversDue.length && 'Handover count missed',
       lag > STALE_AFTER && `Till data ${lag} min late`,
       material.length > 0 && `${plural(material.length, 'variance', 'variances')} over ${money(rules.reasonAt)}`,
-      paidOutOpen.late.length > 0 && `${plural(paidOutOpen.late.length, 'paid out', 'paid outs')} not explained`,
+      operators && paidOutOpen.late.length > 0 && `${plural(paidOutOpen.late.length, 'paid out', 'paid outs')} not explained`,
     ].filter(Boolean) as string[];
     return {
       shop, rules, tasks, exposure, alerts, overdue, handoversDue, handoversDone, lag, week, material, flags,
@@ -221,7 +224,7 @@ function CashOverview() {
                     <th style={ui.thNum}>Bags waiting</th>
                   </>
                 )}
-                <th style={ui.thNum}>Paid outs, 7 days</th>
+                {operators && <th style={ui.thNum}>Paid outs, 7 days</th>}
                 {dunkin && <th style={ui.thNum}>Explained, 4 weeks</th>}
                 <th style={ui.thNum}>Variance, 7 days</th>
                 <th style={ui.th}><span className="sr-only">Actions</span></th>
@@ -271,10 +274,12 @@ function CashOverview() {
                         </td>
                       </>
                     )}
-                    <td style={ui.tdNum}>
-                      {money(round2(r.paidOuts.reduce((s, p) => s + p.value, 0)))}
-                      <div style={ui.muted}>{r.paidOutOpen.open.length ? `${r.paidOutOpen.open.length} to explain` : 'All explained'}</div>
-                    </td>
+                    {operators && (
+                      <td style={ui.tdNum}>
+                        {money(round2(r.paidOuts.reduce((s, p) => s + p.value, 0)))}
+                        <div style={ui.muted}>{r.paidOutOpen.open.length ? `${r.paidOutOpen.open.length} to explain` : 'All explained'}</div>
+                      </td>
+                    )}
                     {dunkin && (
                       <td style={ui.tdNum}>
                         {share(r.fourWeeks) < 0.8 ? <span style={ui.pill('warn')}>{pct(r.fourWeeks.explained, r.fourWeeks.total)}</span> : pct(r.fourWeeks.explained, r.fourWeeks.total)}
@@ -362,7 +367,7 @@ function ShopDay({
 }) {
   const { shop, rules, tasks, exposure } = row;
   const router = useRouter();
-  const now = new Date();
+  const now = cashNow();
   const [note, setNote] = useState('');
   const today = todaysCounts(counts, shop.siteId, now);
   const shopCloses = allCloses(shop.siteId, closes, now);
@@ -453,7 +458,7 @@ function ShopDay({
                       </td>
                       <td style={ui.tdNum}>{money(gbp)}</td>
                       <td style={ui.td}>
-                        {exp ? <VarianceText variance={round2(gbp - (exp.amounts.GBP ?? 0))} rules={rules} provisional={exp.provisional} /> : <span style={ui.muted}>–</span>}
+                        {exp ? <VarianceText variance={round2(gbp - (exp.amounts.GBP ?? 0))} rules={rules} provisional={exp.provisional} explained={!!c.reason} /> : <span style={ui.muted}>–</span>}
                       </td>
                     </tr>
                   );

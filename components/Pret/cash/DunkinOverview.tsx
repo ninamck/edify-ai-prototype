@@ -1,5 +1,6 @@
 'use client';
 
+import { cashNow } from '@/components/Pret/cashClock';
 import { Fragment, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -130,7 +131,7 @@ export default function DunkinOverview() {
   const [shopFilter, setShopFilter] = useState<string | null>(null);
   const [lookOnly, setLookOnly] = useState(true);
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const now = new Date();
+  const now = cashNow();
 
   const all = CASH_SHOPS.map(s => {
     const shop = { ...s, name: nameOf(s.siteId, s.name) };

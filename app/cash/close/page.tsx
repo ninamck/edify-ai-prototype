@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -15,7 +16,8 @@ import {
   cashTasksFor, closeToday, corrected, countPlace, countedOf, expectedForCount, missingForClose, newId, tillDataTo,
   tillsOf, todaysCounts, toleranceOf,
 } from '@/components/Pret/cashStore';
-import { DECLARE_LABEL, openTabsFor, otherTendersFor, tabsTotal, useDunkinCash, useOperatorCash } from '@/components/Pret/cashOperators';
+import { DECLARE_LABEL, openTabsFor, otherTendersFor, tabsTotal, useDunkinCash, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
+import PretClose from '@/components/Pret/cash/PretClose';
 
 type Line = { bagNo: string; value: string };
 
@@ -33,6 +35,7 @@ export default function CashClosePage() {
   const [tried, setTried] = useState(false);
   const operators = useOperatorCash();
   const dunkin = useDunkinCash();
+  const pret = usePretProcess();
 
   if (!shop) return <NoShop />;
   if (dunkin) {
@@ -45,7 +48,7 @@ export default function CashClosePage() {
       </div>
     );
   }
-  const now = new Date();
+  const now = cashNow();
   const team = shop.team;
   const by = team.includes(byChoice) ? byChoice : team.includes(me.name) ? me.name : team[0];
 
@@ -62,6 +65,7 @@ export default function CashClosePage() {
       </div>
     );
   }
+  if (pret) return <PretClose />;
 
   const today = todaysCounts(cash.counts, shop.siteId, now);
   const dataTo = Math.min(hm(shop.close), Math.max(0, tillDataTo(shop, now)));

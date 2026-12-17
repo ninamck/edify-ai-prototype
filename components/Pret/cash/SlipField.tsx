@@ -1,6 +1,7 @@
 'use client';
 
 import * as ui from '../supportCentreUi';
+import { cashNow } from '@/components/Pret/cashClock';
 import { money, type Collection } from '../cashFixtures';
 
 /** The slip in a table: a thumbnail for new deposits, a marker for older ones. */
@@ -46,14 +47,14 @@ function sampleSlip(amount: number, reference: string, shop: string): string {
   g.font = '13px sans-serif';
   g.fillText(`Paid in by: ${shop}`, 22, 72);
   g.fillText(`Ref: ${reference || 'not written'}`, 22, 96);
-  g.fillText(`Date: ${new Date().toLocaleDateString('en-GB')}`, 22, 120);
+  g.fillText(`Date: ${cashNow().toLocaleDateString('en-GB')}`, 22, 120);
   g.font = 'bold 22px sans-serif';
   g.fillText(`Cash ${money(amount)}`, 22, 162);
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
 export default function SlipField({
-  id, value, onChange, amount, reference, shop, required,
+  id, value, onChange, amount, reference, shop, required, label = 'Photo of the bank slip',
 }: {
   id: string;
   value: string;
@@ -62,11 +63,12 @@ export default function SlipField({
   reference: string;
   shop: string;
   required?: boolean;
+  label?: string;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label style={ui.field} htmlFor={id}>
-        <span style={ui.fieldLabel}>Photo of the bank slip {required ? '(required)' : '(optional)'}</span>
+        <span style={ui.fieldLabel}>{label} {required ? '(required)' : '(optional)'}</span>
         <input
           id={id}
           type="file"
@@ -83,11 +85,11 @@ export default function SlipField({
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="Bank slip" style={{ width: 180, borderRadius: 8, border: '1px solid var(--color-border-subtle)' }} />
+            <img src={value} alt={label} style={{ width: 180, borderRadius: 8, border: '1px solid var(--color-border-subtle)' }} />
             <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange('')}>Remove photo</button>
           </>
         ) : (
-          <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample slip</button>
+          <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample photo</button>
         )}
       </div>
     </div>

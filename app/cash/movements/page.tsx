@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
@@ -52,7 +53,7 @@ export default function CashMovementsPage() {
   if (!operators) return <OperatorOnly />;
   if (!shop) return <NoShop />;
 
-  const now = new Date();
+  const now = cashNow();
   const countedBy = team.includes(countedChoice) ? countedChoice : team.includes(me.name) ? me.name : team[0] ?? '';
   const value = round2(Number(amount) || 0);
   const isTransfer = kind === 'transfer';

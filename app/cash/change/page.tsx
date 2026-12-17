@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -9,6 +10,8 @@ import { control } from '@/components/Pret/cash/DayRangePicker';
 import { WEEKDAY, at, money, round2 } from '@/components/Pret/cashFixtures';
 import { CHANGE_BAGS, changeOrderValue, dayOf, newId, type ChangeOrder } from '@/components/Pret/cashStore';
 import { whenLabel } from '@/components/Pret/countStore';
+import { usePretProcess } from '@/components/Pret/cashOperators';
+import PretChange from '@/components/Pret/cash/PretChange';
 
 /** Next collection day, as a day offset from today (1 at the earliest). */
 function nextCollectionDay(days: number[], now: Date): number {
@@ -26,16 +29,18 @@ export default function CashChangePage() {
   const [bags, setBags] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const pret = usePretProcess();
 
   if (!shop) return <NoShop />;
-  const now = new Date();
+  if (pret) return <PretChange />;
+  const now = cashNow();
   const deliverDay = nextCollectionDay(rules.collectionDays, now);
   const lines = CHANGE_BAGS.map(b => ({ ...b, qty: Math.max(0, Math.floor(Number(bags[b.id]) || 0)) }));
   const total = round2(lines.reduce((s, l) => s + l.qty * l.bagValue, 0));
   const open = cash.changeOrders.filter(o => o.siteId === shop.siteId && !o.receivedAt).sort((a, b) => dayOf(a.deliverOn, now) - dayOf(b.deliverOn, now));
 
   const receive = (o: ChangeOrder) => {
-    cash.setChangeOrders(prev => prev.map(x => (x.id === o.id ? { ...x, receivedAt: new Date().toISOString(), receivedBy: me.name } : x)));
+    cash.setChangeOrders(prev => prev.map(x => (x.id === o.id ? { ...x, receivedAt: cashNow().toISOString(), receivedBy: me.name } : x)));
     setNotice(`${money(changeOrderValue(o))} of change marked received.`);
   };
 

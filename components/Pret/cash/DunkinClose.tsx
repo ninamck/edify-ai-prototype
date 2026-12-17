@@ -1,5 +1,6 @@
 'use client';
 
+import { cashNow } from '@/components/Pret/cashClock';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
@@ -16,7 +17,7 @@ import {
 } from '../cashFixtures';
 import { allCollections, closeToday, dayOf, newId, tillDataTo, toleranceOf } from '../cashStore';
 import { depositStatus, dunkinCashDue } from '../cashOperators';
-import { useSetupValue, useShopBanking } from '../cashSetup';
+import { useSetupValueFor, useShopBanking } from '../cashSetup';
 import { paidOutsFor, usePaidOutNotes, type PaidOut, type PaidOutNote } from '../paidOuts';
 import { useShopName } from '../shopNames';
 
@@ -34,7 +35,7 @@ export function useDunkinCloseProgress() {
   const [notes] = usePaidOutNotes();
   const { shop, rules } = cash;
   if (!shop) return undefined;
-  const now = new Date();
+  const now = cashNow();
   const todays = paidOutsFor(shop, notes, now, 0);
   const close = closeToday(shop.siteId, cash.closes, now);
   const deposit = depositStatus(shop, { ...cash, rules }, now);
@@ -171,11 +172,11 @@ function CountStep({ todays, onBack, onSaved }: { todays: PaidOut[]; onBack: () 
   const [reason, setReason] = useState('');
   const [checkedBy, setCheckedBy] = useState('');
   const [tried, setTried] = useState(false);
-  const dualConfirm = useSetupValue('dunkin', 'two-person') === 'on';
+  const dualConfirm = useSetupValueFor('dunkin', 'two-person') === 'on';
   const { shop, rules, me } = cash;
   if (!shop) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const team = shop.team;
   const by = team.includes(me.name) ? me.name : team[0];
   const dataTo = Math.min(hm(shop.close), Math.max(0, tillDataTo(shop, now)));
@@ -349,7 +350,7 @@ function SlipStep({ onSaved, onNotToday }: { onSaved: () => void; onNotToday: ()
   const { shop, rules, me } = cash;
   if (!shop) return null;
 
-  const now = new Date();
+  const now = cashNow();
   const by = shop.team.includes(me.name) ? me.name : shop.team[0];
   const { bank, bagNeeded } = bankingFor(shop.siteId);
   const { waiting, waitingValue } = depositStatus(shop, { ...cash, rules }, now);
@@ -476,7 +477,7 @@ function Done({ todays, me, onSave, onDeposit }: { todays: PaidOut[]; me: string
   const cash = useCashShop();
   const { shop, rules } = cash;
   if (!shop) return null;
-  const now = new Date();
+  const now = cashNow();
   const close = closeToday(shop.siteId, cash.closes, now);
   if (!close) return null;
   const todayBag = close.banking[0]?.bagNo;

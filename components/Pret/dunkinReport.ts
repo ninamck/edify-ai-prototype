@@ -1,3 +1,4 @@
+import { cashNow } from '@/components/Pret/cashClock';
 import {
   eventsTotal, rng, round2, tillPaidIns, tillPaidOuts, type CashShop, type Collection, type DayClose,
 } from './cashFixtures';
@@ -178,7 +179,7 @@ export function dunkinLedger(
   notes: Record<string, PaidOutNote>,
   landings: Record<string, Landing>,
   fromDay: number,
-  now = new Date(),
+  now = cashNow(),
 ): LedgerRow[] {
   const bags = allBags(shop.siteId, data.closes, data.collections, data.corrections, now).filter(b => b.kind === 'takings');
   const paidOuts = paidOutsFor(shop, notes, now, fromDay);

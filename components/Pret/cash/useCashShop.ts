@@ -3,6 +3,7 @@
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { personFor } from '../people';
 import { cashShop } from '../cashFixtures';
+import { useCashClock } from '../cashClock';
 import {
   cashTasksFor,
   rulesFor,
@@ -22,6 +23,7 @@ export function useCashShop() {
   useCashAudience();
   const { activeSiteId } = useActiveSite();
   const shop = cashShop(activeSiteId);
+  useCashClock(shop ? { open: shop.open, close: shop.close } : null);
   const [counts, setCounts] = useCashCounts();
   const [closes, setCloses] = useCashCloses();
   const [collections, setCollections] = useCashCollections();

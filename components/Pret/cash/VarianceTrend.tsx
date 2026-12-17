@@ -1,6 +1,7 @@
 'use client';
 
 import * as ui from '../supportCentreUi';
+import { cashNow } from '@/components/Pret/cashClock';
 import { WEEKDAY, dayLabel, dayPhrase, money, round2, signedMoney, type CashRules, type DayClose } from '../cashFixtures';
 import { cancelsOut, shortStreaks } from '../cashStore';
 
@@ -13,7 +14,7 @@ const HEIGHT = 120;
  * and over-then-short pairs that cancel out, which usually mean a sale went
  * through on the wrong day.
  */
-export default function VarianceTrend({ closes, rules, now = new Date() }: { closes: DayClose[]; rules: CashRules; now?: Date }) {
+export default function VarianceTrend({ closes, rules, now = cashNow() }: { closes: DayClose[]; rules: CashRules; now?: Date }) {
   const days = [...closes].sort((a, b) => a.day - b.day);
   if (!days.length) return <p style={ui.muted}>No closed days yet.</p>;
 

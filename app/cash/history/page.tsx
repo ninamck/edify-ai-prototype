@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, Suspense, useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import { useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
@@ -30,9 +31,9 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'collections', label: 'Collections' },
   { id: 'variances', label: 'Variances' },
   { id: 'safe', label: 'Safe counts' },
-  { id: 'change', label: 'Change orders' },
+  { id: 'change', label: 'Change received' },
 ];
-const OPERATOR_VIEWS: { id: View; label: string }[] = [...VIEWS, { id: 'balance', label: 'Safe balance' }];
+const OPERATOR_VIEWS: { id: View; label: string }[] = [...VIEWS.slice(0, -1), { id: 'change', label: 'Change orders' }, { id: 'balance', label: 'Safe balance' }];
 const DUNKIN_VIEWS: { id: View; label: string }[] = [
   { id: 'bankings', label: 'Days' },
   { id: 'collections', label: 'Deposits' },
@@ -64,7 +65,7 @@ function CashHistory() {
   const [notes] = usePaidOutNotes();
 
   if (!shop) return <NoShop />;
-  const now = new Date();
+  const now = cashNow();
   const views = dunkin ? DUNKIN_VIEWS : operators ? OPERATOR_VIEWS : VIEWS;
   const shown: View = views.some(v => v.id === view) ? view : 'bankings';
   const { lo, hi } = range;
@@ -72,7 +73,7 @@ function CashHistory() {
   const periodLabel = rangeLabel(range, now);
 
   const closes = allCloses(shop.siteId, cash.closes, now).filter(c => inRange(c.day)).reverse();
-  const bags = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now);
+  const bags = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now, cash.counts);
   const collections = allCollections(shop.siteId, cash.collections).filter(c => inRange(dayOf(c.when, now))).reverse()
     .map(c => (dunkin ? asDeposit(c) : c));
   const today = todaysCounts(cash.counts, shop.siteId, now);
@@ -85,7 +86,7 @@ function CashHistory() {
       })),
     ),
     ...(dunkin ? [] : historySafeCounts(cashShop(shop.siteId)!)).map(s => ({
-      key: s.id, day: s.day, time: timeOf(s.when), what: COUNT_KIND_LABEL[s.kind], expected: s.expected, counted: s.counted, by: `${s.countedBy}, ${s.checkedBy}`,
+      key: s.id, day: s.day, time: timeOf(s.when), what: COUNT_KIND_LABEL[s.kind], expected: s.expected, counted: s.counted, by: [s.countedBy, s.checkedBy].filter(Boolean).join(', '),
     })),
     ...(dunkin ? [] : today).filter(c => c.kind !== 'skim' && c.kind !== 'cash-out').flatMap(c => {
       const exp = expectedForCount(c, cash.counts, rules, now);
@@ -100,12 +101,12 @@ function CashHistory() {
     .filter(r => inRange(r.day))
     .sort((a, b) => b.day - a.day || b.time.localeCompare(a.time));
   const variances = varRows.filter(r => round2(r.counted - r.expected) !== 0 && (!flaggedOnly || toleranceOf(r.counted - r.expected, rules) !== 'ok'));
-  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover);
+  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover || r.what === COUNT_KIND_LABEL['safe-close'] || r.what === COUNT_KIND_LABEL['safe-check']);
   const ledger = operators
     ? safeLedger(shop.siteId, { ...cash, rules }, Array.from({ length: hi - lo + 1 }, (_, i) => hi - i), now)
     : [];
   const trendCloses = allCloses(shop.siteId, cash.closes, now).filter(c => c.day > -HISTORY_DAYS);
-  const changeOrders = cash.changeOrders.filter(o => o.siteId === shop.siteId && inRange(dayOf(o.when, now))).reverse();
+  const changeOrders = cash.changeOrders.filter(o => o.siteId === shop.siteId && inRange(dayOf(banked ? o.when : o.receivedAt ?? o.when, now))).reverse();
   const bagsLabel = (bags: Record<string, number>) =>
     Object.entries(bags).map(([id, q]) => `${q} × ${CHANGE_BAGS.find(b => b.id === id)?.label ?? id}`).join(', ');
 
@@ -122,6 +123,9 @@ function CashHistory() {
           return [dayLabel(c.day, now), c.takingsCash.toFixed(2), b.filter(x => x.kind === 'takings').reduce((s, x) => s + x.value, 0).toFixed(2),
             b.map(x => x.shownBagNo).join(' '), (b.find(x => x.kind === 'charity')?.value ?? 0).toFixed(2), c.charity?.slipNo ?? '', c.variance.toFixed(2), c.by, c.checkedBy ?? ''];
         })]);
+    } else if (shown === 'change' && !banked) {
+      downloadCsv(`change-received-${shop.siteId}.csv`, [head, ['Received', 'Received by', 'Change', 'Value', 'Note'],
+        ...changeOrders.map(o => [whenLabel(o.receivedAt ?? o.when), o.receivedBy ?? o.by, bagsLabel(o.bags), changeOrderValue(o).toFixed(2), o.note ?? ''])]);
     } else if (shown === 'change') {
       downloadCsv(`change-orders-${shop.siteId}.csv`, [head, ['Ordered', 'Ordered by', 'Change', 'Value', 'Due', 'Received', 'Received by', 'Note'],
         ...changeOrders.map(o => [whenLabel(o.when), o.by, bagsLabel(o.bags), changeOrderValue(o).toFixed(2), whenLabel(o.deliverOn),
@@ -282,6 +286,13 @@ function CashHistory() {
                       <td style={ui.td}>
                         {c.handedOverBy}
                         {c.witnessedBy && <div style={ui.muted}>{dunkin ? 'Checked by' : 'Witness:'} {c.witnessedBy}</div>}
+                        {c.bagChecks && (
+                          <div style={ui.muted}>
+                            {c.bagChecks.every(b => b.matches)
+                              ? 'Every bag checked'
+                              : `${c.bagChecks.filter(b => !b.matches).length} did not match, sent to Audit`}
+                          </div>
+                        )}
                       </td>
                       {dunkin && <td style={ui.td}><SlipCell c={c} /></td>}
                       {banked && (
@@ -318,33 +329,38 @@ function CashHistory() {
         )}
 
         {shown === 'change' && (
-          changeOrders.length === 0 ? <p style={ui.muted}>No change ordered in this period.</p> : (
+          changeOrders.length === 0 ? <p style={ui.muted}>{banked ? 'No change ordered in this period.' : 'No change received in this period.'}</p> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={ui.table}>
                 <thead>
                   <tr>
-                    <th style={ui.th}>Ordered</th>
+                    <th style={ui.th}>{banked ? 'Ordered' : 'Received'}</th>
                     <th style={ui.th}>Change</th>
                     <th style={ui.thNum}>Value</th>
-                    <th style={ui.th}>Received</th>
+                    {banked && <th style={ui.th}>Received</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {changeOrders.map(o => (
                     <tr key={o.id}>
                       <td style={ui.td}>
-                        {whenLabel(o.when)}
-                        <div style={ui.muted}>{o.by}</div>
+                        {whenLabel(banked ? o.when : o.receivedAt ?? o.when)}
+                        <div style={ui.muted}>{banked ? o.by : o.receivedBy ?? o.by}</div>
                       </td>
                       <td style={ui.td}>
                         {bagsLabel(o.bags)}
+                        {(o.outerBag || o.innerBag) && (
+                          <div style={ui.muted}>{[o.outerBag && `Outer bag ${o.outerBag}`, o.innerBag && `inner bag ${o.innerBag}`].filter(Boolean).join(', ')}</div>
+                        )}
                         {o.note && <div style={ui.muted}>{o.note}</div>}
                       </td>
                       <td style={ui.tdNum}>{money(changeOrderValue(o))}</td>
-                      <td style={ui.td}>
-                        {o.receivedAt ? whenLabel(o.receivedAt) : <span style={ui.muted}>Not yet, due {whenLabel(o.deliverOn)}</span>}
-                        {o.receivedBy && <div style={ui.muted}>{o.receivedBy}</div>}
-                      </td>
+                      {banked && (
+                        <td style={ui.td}>
+                          {o.receivedAt ? whenLabel(o.receivedAt) : <span style={ui.muted}>Not yet, due {whenLabel(o.deliverOn)}</span>}
+                          {o.receivedBy && <div style={ui.muted}>{o.receivedBy}</div>}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

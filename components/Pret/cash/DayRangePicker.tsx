@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { dayDate } from '../cashFixtures';
 
@@ -11,10 +12,10 @@ const short = (day: number, now: Date) => dayDate(day, now).toLocaleDateString('
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const offsetOf = (d: Date, now: Date) => Math.round((startOfDay(d).getTime() - startOfDay(now).getTime()) / 86_400_000);
 
-export const rangeLabel = ({ lo, hi }: DayRange, now = new Date()) => (lo === hi ? short(lo, now) : `${short(lo, now)} to ${short(hi, now)}`);
+export const rangeLabel = ({ lo, hi }: DayRange, now = cashNow()) => (lo === hi ? short(lo, now) : `${short(lo, now)} to ${short(hi, now)}`);
 
 /** Pick a run of days from what the shop has on record. First click starts the range, the second ends it. */
-export default function DayRangePicker({ value, onChange, min, max = 0, presets, now = new Date() }: {
+export default function DayRangePicker({ value, onChange, min, max = 0, presets, now = cashNow() }: {
   value: DayRange;
   onChange: (v: DayRange) => void;
   min: number;

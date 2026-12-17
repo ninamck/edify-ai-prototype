@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import { NoShop, OperatorOnly, downloadCsv } from '@/components/Pret/cash/CashUi';
@@ -24,7 +25,7 @@ export default function CashStatementPage() {
   if (!operators) return <OperatorOnly />;
   if (!shop) return <NoShop />;
 
-  const now = new Date();
+  const now = cashNow();
   const { lo, hi } = range;
   const days = allCloses(shop.siteId, cash.closes, now)
     .filter(c => c.day >= lo && c.day <= hi)

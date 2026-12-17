@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '../supportCentreUi';
 import { dayLabel, hmLabel, money } from '../cashFixtures';
 import { PAID_OUT_FOR } from '../cashOperators';
@@ -45,7 +46,7 @@ export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; 
             style={{ ...ui.primaryBtn, minHeight: 44, opacity: ok ? 1 : 0.5, cursor: ok ? 'pointer' : 'not-allowed' }}
             disabled={!ok}
             onClick={() => {
-              const next = { category, note: note.trim() || undefined, receipt, by: me, when: new Date().toISOString() };
+              const next = { category, note: note.trim() || undefined, receipt, by: me, when: cashNow().toISOString() };
               const prev = p.explained;
               const changed = prev && (prev.category !== next.category || (prev.note ?? '') !== (next.note ?? '') || prev.receipt !== next.receipt);
               const history = prev ? [...(prev.history ?? []), ...(changed ? [{ ...prev, history: undefined }] : [])] : [];
