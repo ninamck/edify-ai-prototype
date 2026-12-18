@@ -65,9 +65,6 @@ export default function CashCharityPage() {
           Every {rules.charityEveryDays} days. Last banked {dayPhrase(last, now)}.{' '}
           {doneToday ? 'Done today.' : due <= 0 ? 'Due now.' : `Next due ${dayPhrase(due, now)}.`}
         </p>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
-          Record it below as a charity paid in, with the bagged coins as one total. You don&apos;t count them coin by coin; the bank counts them too.
-        </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <label style={{ ...ui.field, flex: '1 1 160px' }}>
             <span style={ui.fieldLabel}>Coin-only bag number</span>

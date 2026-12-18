@@ -39,10 +39,22 @@ export const TO_GBP: Record<Tender, number> = { GBP: 1, EUR: 0.86, USD: 0.79, VO
 
 export const round2 = (v: number) => Math.round(v * 100) / 100;
 
+/** The demo's figures are sterling; the Dunkin set-up shows the same numbers in dollars. */
+export type HomeCurrency = 'GBP' | 'USD';
+let home: HomeCurrency = 'GBP';
+
+/** Set while rendering, by the screens that know the cash set-up, before any amounts render. */
+export function setHomeCurrency(c: HomeCurrency) {
+  home = c;
+}
+
+export const homeCurrency = () => home;
+
 export function money(value: number, tender: Tender = 'GBP'): string {
   const v = round2(value);
   const body = Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${v < 0 ? '−' : ''}${SYMBOL[tender]}${body}`;
+  const symbol = tender === 'GBP' || tender === 'VOUCHER' ? SYMBOL[home] : SYMBOL[tender];
+  return `${v < 0 ? '−' : ''}${symbol}${body}`;
 }
 
 export function signedMoney(value: number, tender: Tender = 'GBP'): string {
@@ -138,6 +150,8 @@ export type CashShop = {
   name: string;
   profile: ShopProfile;
   tills: string[];
+  /** Tills set up on Micros with no cash drawer. They take card only and hold no float. */
+  noDrawer?: string[];
   open: string;
   close: string;
   /** Shift changes on the rota. Each one needs a handover count of the safe. */
@@ -161,12 +175,12 @@ export const CASH_SHOPS: CashShop[] = [
     team: ['Priya Shah', 'Ade Okoro', 'Lena Novak'], cashPerTill: 340, tillFloat: 120, safeFloat: 450,
   },
   {
-    siteId: 'fitzroy-heathrow', name: 'Heathrow T5', profile: 'airport', tills: tills(5),
+    siteId: 'fitzroy-heathrow', name: 'Heathrow T5', profile: 'airport', tills: tills(5), noDrawer: ['Till 5'],
     open: '04:30', close: '22:00', handovers: ['08:30', '12:30', '16:30', '20:30'], tillDataLagMin: 4,
     team: ['Marta Silva', 'Raj Patel', 'Chloe Dunn', 'Kofi Mensah'], cashPerTill: 410, tillFloat: 150, safeFloat: 600,
   },
   {
-    siteId: 'fitzroy-espresso', name: 'Pret Victoria Hub', profile: 'high-street', tills: tills(4),
+    siteId: 'fitzroy-espresso', name: 'Pret Victoria Hub', profile: 'high-street', tills: tills(4), noDrawer: ['Till 4'],
     open: '06:30', close: '19:00', handovers: ['14:30'], tillDataLagMin: 6,
     team: ['Tom Bailey', 'Grace Lin', 'Femi Adebayo'], cashPerTill: 260, tillFloat: 150, safeFloat: 400,
   },
@@ -177,9 +191,22 @@ export const CASH_SHOPS: CashShop[] = [
   },
 ];
 
-export function cashShop(siteId: string): CashShop | undefined {
-  return CASH_SHOPS.find(s => s.siteId === siteId);
+/** Dunkin's stores run one till each. */
+const ONE_TILL_SHOPS: CashShop[] = CASH_SHOPS.map(s => ({ ...s, tills: tills(1), noDrawer: undefined }));
+let oneTill = false;
+
+/** Set while rendering, alongside the currency, by the screens that know the cash set-up. */
+export function setOneTill(on: boolean) {
+  oneTill = on;
 }
+
+export function cashShop(siteId: string): CashShop | undefined {
+  return (oneTill ? ONE_TILL_SHOPS : CASH_SHOPS).find(s => s.siteId === siteId);
+}
+
+export const hasDrawer = (shop: CashShop, till: string) => !shop.noDrawer?.includes(till);
+/** Tills that hold cash: the ones a manager can skim or spot check. */
+export const drawerTills = (shop: CashShop) => shop.tills.filter(t => hasDrawer(shop, t));
 
 export type IncompleteClose = 'block' | 'flag';
 
@@ -294,12 +321,24 @@ function dayFactor(shop: CashShop, day: number, till: number): number {
 
 const FOREIGN_PER_TILL: Partial<Record<Tender, number>> = { EUR: 22, USD: 14, VOUCHER: 8 };
 
+const tradeAt = (shop: CashShop, tillIndex: number, day: number, minute: number) =>
+  shop.cashPerTill * (1.2 - 0.1 * tillIndex) * dayFactor(shop, day, tillIndex) * tradedShare(shop, minute);
+
+/** A cash sale recorded today on a till with no drawer: the card button pressed as cash. */
+export const DRAWERLESS_CASH: Record<string, { till: string; time: string; value: number; login: string }> = {
+  'fitzroy-espresso': { till: 'Till 4', time: '11:42', value: 4.2, login: 'Femi Adebayo' },
+};
+
 /** Cash a till has taken by a minute of the day, net of voids and refunds. */
 export function cashSalesUpTo(shop: CashShop, tillIndex: number, day: number, minute: number, tenders: Tender[]): Partial<Record<Tender, number>> {
+  const till = shop.tills[tillIndex];
+  if (till && !hasDrawer(shop, till)) {
+    const slip = DRAWERLESS_CASH[shop.siteId];
+    return { GBP: day === 0 && slip?.till === till && minute >= hm(slip.time) ? slip.value : 0 };
+  }
   const share = tradedShare(shop, minute);
   const f = dayFactor(shop, day, tillIndex);
-  const tillShare = 1.2 - 0.1 * tillIndex;
-  const out: Partial<Record<Tender, number>> = { GBP: round2(shop.cashPerTill * tillShare * f * share) };
+  const out: Partial<Record<Tender, number>> = { GBP: round2(tradeAt(shop, tillIndex, day, minute)) };
   for (const t of tenders) {
     if (t === 'GBP') continue;
     // Tills give change in the coins the shop holds, so foreign cash lands on the smallest coin.
@@ -325,7 +364,7 @@ export const OTHER_TENDER_LABEL: Record<OtherTender, string> = {
 };
 
 export function otherTenders(shop: CashShop, tillIndex: number, day: number, minute: number): Record<OtherTender, number> {
-  const cash = cashSalesUpTo(shop, tillIndex, day, minute, ['GBP']).GBP ?? 0;
+  const cash = round2(tradeAt(shop, tillIndex, day, minute));
   const r = rng(`${shop.siteId}|${day}|${tillIndex}|tenders`);
   return {
     card: round2(cash * (9 + r() * 3)),
@@ -364,6 +403,9 @@ export function posEvents(shop: CashShop): PosEvent[] {
 
 /** The Z-read runs a couple of minutes after the last till is closed. */
 export const zReadAt = (shop: CashShop) => hm(shop.close) + shop.tills.length * 4;
+
+/** A closed till's figures take 2 to 3 minutes to reach Edify. */
+export const zReadLandsAt = (shop: CashShop, e: PosEvent) => e.minute + 2 + (shop.tills.indexOf(e.till) % 2);
 
 // ── Till activity ──────────────────────────────────────────────────
 
@@ -419,10 +461,12 @@ const EVENT_MIX: [TillEventType, number, number, number, number][] = [
 
 const eventCache = new Map<string, TillEvent[]>();
 
-/** Pret doesn't do petty cash, so its tills never pay out. The pub and Dunkin set-ups do. */
+/** Tills pay out where Set-up has paid outs on. Pret and Turtle Bay start with them off. */
 export function tillsPayOut(): boolean {
-  const audience = readPretState<string>('cash-audience', 'pret');
-  return audience === 'pub' || audience === 'dunkin' || audience === 'operators';
+  const stored = readPretState<string>('cash-audience', 'pret');
+  const audience = stored === 'operators' ? 'pub' : stored;
+  const set = readPretState<Record<string, Record<string, string> | undefined>>('cash-setup-overrides', {})[audience]?.['paid-outs'];
+  return set ? set === 'on' : audience === 'pub' || audience === 'dunkin';
 }
 
 /**
@@ -537,10 +581,18 @@ export function tillSales(shop: CashShop, day: number): TillEvent[] {
   };
   const out: TillEvent[] = [];
   shop.tills.forEach((till, i) => {
+    const drawer = hasDrawer(shop, till);
     const totals: Record<OtherTender | 'cash', number> = {
-      cash: cashSalesUpTo(shop, i, day, close, ['GBP']).GBP ?? 0,
+      cash: drawer ? cashSalesUpTo(shop, i, day, close, ['GBP']).GBP ?? 0 : 0,
       ...otherTenders(shop, i, day, close),
     };
+    const slip = DRAWERLESS_CASH[shop.siteId];
+    if (!drawer && day === 0 && slip?.till === till) {
+      out.push({
+        id: `${key}|s${i}-cash-slip`, siteId: shop.siteId, till, day, minute: hm(slip.time),
+        type: 'sale', value: slip.value, item: 'Flat white, Croissant', paidBy: 'Cash', login: slip.login,
+      });
+    }
     for (const [tender, paidBy, avg] of SALE_TENDERS) {
       const total = totals[tender];
       if (total <= 0) continue;
@@ -573,6 +625,27 @@ export function tillPaidOuts(shop: CashShop, day: number, opts: { till?: string;
 }
 
 export const eventsTotal = (events: TillEvent[]) => round2(events.reduce((s, e) => s + e.value, 0));
+
+/** Cash put in the drawer that wasn't a sale. Only the Dunkin set-up uses these, so they sit outside tillEvents. */
+export type PaidIn = { id: string; till: string; day: number; minute: number; value: number; reason: string; login: string };
+
+const PAID_IN_REASONS = ['Catering order paid in cash', 'Change back from a paid out'];
+
+export function tillPaidIns(shop: CashShop, day: number, opts: { upTo?: number } = {}): PaidIn[] {
+  const r = rng(`${shop.siteId}|${day}|paid-ins`);
+  const open = hm(shop.open);
+  const out: PaidIn[] =
+    shop.siteId === 'fitzroy-espresso' && day === 0
+      ? [{ id: `${shop.siteId}|${day}|in1`, till: shop.tills[0], day, minute: hm('07:20'), value: 38.5, reason: PAID_IN_REASONS[0], login: shop.team[0] }]
+      : r() < 0.35
+        ? [{
+          id: `${shop.siteId}|${day}|in1`, till: shop.tills[Math.floor(r() * shop.tills.length)], day,
+          minute: open + 60 + Math.floor(r() * (hm(shop.close) - open - 120)), value: round2(5 + r() * 40),
+          reason: PAID_IN_REASONS[Math.floor(r() * PAID_IN_REASONS.length)], login: shop.team[Math.floor(r() * shop.team.length)],
+        }]
+        : [];
+  return out.filter(p => opts.upTo === undefined || p.minute <= opts.upTo);
+}
 
 // ── History: closes, bags, collections, safe counts ────────────────
 
@@ -673,7 +746,7 @@ const SPECIAL_VARIANCE: Record<string, { variance: number; reason?: string }> = 
   'fitzroy-espresso|-6': { variance: -27.4, reason: 'Till 1 short. A £20 note was likely taken as a £10. Recounted with Grace, same result.' },
   'fitzroy-heathrow|-2': { variance: 21.6, reason: 'Euro change given in sterling at Till 1 during the morning rush.' },
   // A late cash sale that lands in the next day's till data: over one day, short the next.
-  'fitzroy-kings-cross|-5': { variance: 16.4, reason: 'A customer paid £16.40 in cash after Till 1 had closed on the till system.' },
+  'fitzroy-kings-cross|-5': { variance: 16.4, reason: 'A customer paid in cash after Till 1 had closed on the till system.' },
   'fitzroy-kings-cross|-4': { variance: -16.4, reason: "Yesterday's late cash sale came through on today's till data." },
   // Small shortfalls three days running: none needs a reason, together they're worth a look.
   'fitzroy-islington|-4': { variance: -6.2 },
@@ -818,7 +891,7 @@ const BAG_MISMATCH: Record<string, string> = {
 /** Islington's last deposit carries King's Cross's slip, the mix-up Kyle catches by hand. */
 const SAME_SLIP_AS: Record<string, string> = { 'fitzroy-islington': 'fitzroy-kings-cross' };
 
-function slipReference(siteId: string, day: number): string {
+export function slipReference(siteId: string, day: number): string {
   const d = dayDate(day);
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');

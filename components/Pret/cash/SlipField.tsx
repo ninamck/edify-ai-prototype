@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import * as ui from '../supportCentreUi';
 import { cashNow } from '@/components/Pret/cashClock';
 import { money, type Collection } from '../cashFixtures';
@@ -53,8 +54,76 @@ function sampleSlip(amount: number, reference: string, shop: string): string {
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
+/** A drawn till receipt, for demos on a laptop with no photo to hand. */
+function sampleReceipt(amount: number, what: string): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = 220;
+  canvas.height = 300;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#2b2b2b';
+  g.font = 'bold 15px monospace';
+  g.fillText('RECEIPT', 74, 34);
+  g.font = '12px monospace';
+  g.fillText(cashNow().toLocaleDateString('en-GB'), 66, 56);
+  g.fillText((what || 'Goods').slice(0, 24), 16, 110);
+  g.fillText('-'.repeat(26), 16, 200);
+  g.font = 'bold 14px monospace';
+  g.fillText(`TOTAL ${money(amount)}`, 16, 226);
+  g.font = '11px monospace';
+  g.fillText('PAID CASH', 16, 250);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** Attach a photo of a paid out's receipt. */
+export function ReceiptPhoto({ value, onChange, amount, what }: { value: string; onChange: (dataUrl: string) => void; amount: number; what: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  if (value) {
+    return (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <a href={value} target="_blank" rel="noreferrer" aria-label="Open the receipt photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={value} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border-subtle)', display: 'block' }} />
+        </a>
+        <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange('')}>Remove photo</button>
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => input.current?.click()}>Add receipt photo</button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        aria-hidden
+        tabIndex={-1}
+        onChange={async e => {
+          const file = e.target.files?.[0];
+          if (file) onChange(await thumbnail(file));
+        }}
+      />
+      <button type="button" style={ui.textBtn} onClick={() => onChange(sampleReceipt(amount, what))}>Demo: sample receipt</button>
+    </div>
+  );
+}
+
+/** A receipt thumbnail in a list. */
+export function ReceiptThumb({ src }: { src?: string }) {
+  if (!src) return null;
+  return (
+    <a href={src} target="_blank" rel="noreferrer" aria-label="Open the receipt photo" style={{ flexShrink: 0 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border-subtle)', display: 'block' }} />
+    </a>
+  );
+}
+
 export default function SlipField({
-  id, value, onChange, amount, reference, shop, required, label = 'Photo of the paying-in slip',
+  id, value, onChange, amount, reference, shop, required, label = 'Photo of the bank slip',
 }: {
   id: string;
   value: string;
@@ -86,10 +155,10 @@ export default function SlipField({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={value} alt={label} style={{ width: 180, borderRadius: 8, border: '1px solid var(--color-border-subtle)' }} />
-            <button type="button" style={ui.ghostBtn} onClick={() => onChange('')}>Remove photo</button>
+            <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange('')}>Remove photo</button>
           </>
         ) : (
-          <button type="button" style={ui.ghostBtn} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample photo</button>
+          <button type="button" style={{ ...ui.ghostBtn, minHeight: 44 }} onClick={() => onChange(sampleSlip(amount, reference, shop))}>Use a sample photo</button>
         )}
       </div>
     </div>

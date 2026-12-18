@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
 import { NoShop, Stat } from '@/components/Pret/cash/CashUi';
 import PaidOutRow from '@/components/Pret/cash/PaidOutRow';
+import AddPaidOut from '@/components/Pret/cash/AddPaidOut';
+import { cashNow } from '@/components/Pret/cashClock';
 import { money, round2 } from '@/components/Pret/cashFixtures';
+import { countedOf, dayOf } from '@/components/Pret/cashStore';
 import { paidOutSummary, paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
 
 export default function PaidOutsPage() {
@@ -15,15 +19,21 @@ export default function PaidOutsPage() {
   const { shop } = cash;
   if (!shop) return <NoShop />;
 
-  const rows = paidOutsFor(shop, notes);
+  const now = cashNow();
+  const rows = paidOutsFor(shop, notes, now);
   const summary = paidOutSummary(rows);
   const week = rows.filter(r => r.day >= -6);
   const listed = show === 'open' ? summary.open : rows;
+  const typed = cash.counts.filter(c => c.siteId === shop.siteId && c.kind === 'paid-out' && dayOf(c.when, now) >= -13).reverse();
+  const typedWeek = typed.filter(c => dayOf(c.when, now) >= -6);
+  const weekTotal = round2(week.reduce((s, r) => s + r.value, 0) + typedWeek.reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0));
+  const weekSub = `${week.length} from the tills${typedWeek.length ? `, ${typedWeek.length} added by hand` : ''}. Already taken off expected cash.`;
 
   return (
     <div style={ui.page}>
       <div>
-        <h1 style={ui.h1}>Paid outs</h1>
+        <Link href="/cash/today" style={{ ...ui.muted, textDecoration: 'none' }}>← Cash today</Link>
+        <h1 style={{ ...ui.h1, marginTop: 6 }}>Paid outs</h1>
       </div>
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -35,8 +45,8 @@ export default function PaidOutsPage() {
         />
         <Stat
           label="Paid out, last 7 days"
-          value={money(round2(week.reduce((s, r) => s + r.value, 0)))}
-          sub={`${week.length} from the tills. Already taken off expected cash.`}
+          value={money(weekTotal)}
+          sub={weekSub}
         />
       </div>
 
@@ -72,6 +82,14 @@ export default function PaidOutsPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section style={ui.card} aria-labelledby="missed-h">
+        <div>
+          <h2 id="missed-h" style={ui.h2}>Not on the till</h2>
+          <p style={ui.muted}>Cash someone took without ringing it through. Only add what isn&rsquo;t listed above. Last 14 days.</p>
+        </div>
+        <AddPaidOut shop={shop} me={cash.me.name} entries={typed} onAdd={c => cash.setCounts(prev => [...prev, c])} label="Add a paid out the till missed" />
       </section>
     </div>
   );

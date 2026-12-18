@@ -1,23 +1,20 @@
 import type { AreaRouteTab } from '@/components/TopBar/AreaTopBar';
 import type { CashAudience } from './cashOperators';
 
+/** Pages opened from Today's cards. They have no tab of their own, so Today stays lit. */
+const FROM_TODAY = ['/cash/count', '/cash/close', '/cash/end-of-day', '/cash/collection', '/cash/change', '/cash/charity', '/cash/movements', '/cash/paid-outs'];
+
 const T = {
-  today: { id: 'today', label: 'Today', href: '/cash/today' },
-  movements: { id: 'movements', label: 'Cash in and out', href: '/cash/movements' },
-  collection: { id: 'collection', label: 'Collection', href: '/cash/collection' },
-  paidOuts: { id: 'paid-outs', label: 'Paid outs', href: '/cash/paid-outs' },
-  change: { id: 'change', label: 'Order change', href: '/cash/change' },
-  pretChange: { id: 'change', label: 'Change', href: '/cash/change' },
+  today: { id: 'today', label: 'Today', href: '/cash/today', also: FROM_TODAY },
   activity: { id: 'activity', label: 'Till activity', href: '/cash/activity' },
   statement: { id: 'statement', label: 'Statement', href: '/cash/statement' },
   history: { id: 'history', label: 'History', href: '/cash/history' },
-  endOfDay: { id: 'end-of-day', label: 'End of day', href: '/cash/end-of-day' },
-  deposit: { id: 'collection', label: 'Bank deposit', href: '/cash/collection' },
   setup: { id: 'setup', label: 'Set-up', href: '/cash/setup' },
-} satisfies Record<string, AreaRouteTab>;
+} satisfies Record<string, AreaRouteTab & { also?: string[] }>;
 
 export const CASH_TABS: Record<CashAudience, AreaRouteTab[]> = {
-  pret: [T.today, T.collection, T.pretChange, T.activity, T.history, T.setup],
-  pub: [T.today, T.movements, T.collection, T.paidOuts, T.change, T.activity, T.statement, T.history, T.setup],
-  dunkin: [T.today, T.endOfDay, T.deposit, T.paidOuts, T.activity, T.history, T.setup],
+  pret: [T.today, T.activity, T.history, T.setup],
+  pub: [T.today, T.activity, T.statement, T.history, T.setup],
+  dunkin: [T.today, T.history, T.setup],
+  turtle: [T.today, T.activity, T.history, T.setup],
 };

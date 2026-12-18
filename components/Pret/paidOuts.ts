@@ -1,7 +1,6 @@
 'use client';
 
 import { usePretState } from './pretStore';
-import { cashNow } from '@/components/Pret/cashClock';
 import {
   HISTORY_DAYS, at, dayLabel, hmLabel, money, rng, round2, tillPaidOuts, type CashShop, type TillEvent,
 } from './cashFixtures';
@@ -13,7 +12,10 @@ import { PAID_OUT_FOR } from './cashOperators';
  * can do it any time: nothing locks once the day is closed or banked.
  */
 
-export type PaidOutNote = { category: string; note?: string; receipt: boolean; by: string; when: string };
+export type PaidOutEntry = { category: string; note?: string; receipt: boolean; photo?: string; by: string; when: string };
+
+/** The current explanation, with every earlier version kept, oldest first, so accounts can see what changed after the books were done. */
+export type PaidOutNote = PaidOutEntry & { history?: PaidOutEntry[] };
 
 export const usePaidOutNotes = () => usePretState<Record<string, PaidOutNote>>('cash-paid-out-notes', {});
 
@@ -37,7 +39,7 @@ function seededNote(e: TillEvent, shop: CashShop): PaidOutNote | undefined {
 }
 
 /** Paid outs for a shop, newest first, from `fromDay` to today. Today stops where the till data stops. */
-export function paidOutsFor(shop: CashShop, notes: Record<string, PaidOutNote>, now = cashNow(), fromDay = -(HISTORY_DAYS - 1)): PaidOut[] {
+export function paidOutsFor(shop: CashShop, notes: Record<string, PaidOutNote>, now = new Date(), fromDay = -(HISTORY_DAYS - 1)): PaidOut[] {
   const out: PaidOut[] = [];
   for (let day = 0; day >= fromDay; day -= 1) {
     const events = tillPaidOuts(shop, day, day === 0 ? { upTo: tillDataTo(shop, now) } : {});
@@ -60,7 +62,7 @@ export function paidOutSummary(rows: PaidOut[]) {
 
 export const PAID_OUT_RULE = 'Paid outs not explained after two days';
 
-export function paidOutAlerts(shop: CashShop, notes: Record<string, PaidOutNote>, now = cashNow()): CashAlert[] {
+export function paidOutAlerts(shop: CashShop, notes: Record<string, PaidOutNote>, now = new Date()): CashAlert[] {
   const { late } = paidOutSummary(paidOutsFor(shop, notes, now, -6));
   if (!late.length) return [];
   const oldest = late.reduce((a, b) => (a.day < b.day ? a : b));

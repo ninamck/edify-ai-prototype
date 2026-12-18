@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Fragment, Suspense, useState } from 'react';
 import { cashNow } from '@/components/Pret/cashClock';
 import { useSearchParams } from 'next/navigation';
@@ -9,16 +10,21 @@ import CloseSummary from '@/components/Pret/cash/CloseSummary';
 import { NoShop, VarianceText, downloadCsv } from '@/components/Pret/cash/CashUi';
 import { HISTORY_DAYS, cashShop, dayLabel, dayPhrase, historySafeCounts, money, round2 } from '@/components/Pret/cashFixtures';
 import {
-  CHANGE_BAGS, COUNT_KIND_LABEL, allBags, allCloses, allCollections, changeOrderValue, corrected, countPlace, countedOf, dayOf, expectedForCount,
+  CHANGE_BAGS, COUNT_KIND_LABEL, allBags, allCloses, allCollections, bagGbp, changeOrderValue, corrected, countPlace, countedOf, dayOf, expectedForCount,
+  exposureFor,
   timeOf, todaysCounts, toleranceOf,
 } from '@/components/Pret/cashStore';
 import VarianceTrend from '@/components/Pret/cash/VarianceTrend';
 import {
-  asDeposit, bankDifference, coveredDays, landingFor, safeLedger, useBankLandings, useDunkinCash, useOperatorCash,
+  asDeposit, bankDifference, coveredDays, landingFor, missingAtBank, safeLedger, useBankLandings, useDunkinCash, useOperatorCash,
 } from '@/components/Pret/cashOperators';
 import { SlipCell } from '@/components/Pret/cash/SlipField';
 import { whenLabel } from '@/components/Pret/countStore';
 import DayRangePicker, { control, rangeLabel, type DayRange } from '@/components/Pret/cash/DayRangePicker';
+import DunkinDays from '@/components/Pret/cash/DunkinDays';
+import { dunkinLedger } from '@/components/Pret/dunkinReport';
+import { usePaidOutNotes } from '@/components/Pret/paidOuts';
+import { useShopBanking } from '@/components/Pret/cashSetup';
 
 const LAST_7: DayRange = { lo: -6, hi: 0 };
 
@@ -28,9 +34,9 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'collections', label: 'Collections' },
   { id: 'variances', label: 'Variances' },
   { id: 'safe', label: 'Safe counts' },
-  { id: 'change', label: 'Change orders' },
+  { id: 'change', label: 'Change received' },
 ];
-const OPERATOR_VIEWS: { id: View; label: string }[] = [...VIEWS, { id: 'balance', label: 'Safe balance' }];
+const OPERATOR_VIEWS: { id: View; label: string }[] = [...VIEWS.slice(0, -1), { id: 'change', label: 'Change received' }, { id: 'balance', label: 'Safe balance' }];
 const DUNKIN_VIEWS: { id: View; label: string }[] = [
   { id: 'bankings', label: 'Days' },
   { id: 'collections', label: 'Deposits' },
@@ -59,6 +65,8 @@ function CashHistory() {
   const dunkin = useDunkinCash();
   const banked = operators || dunkin;
   const [landings, setLandings] = useBankLandings();
+  const [notes] = usePaidOutNotes();
+  const { collectorFor } = useShopBanking();
 
   if (!shop) return <NoShop />;
   const now = cashNow();
@@ -72,6 +80,9 @@ function CashHistory() {
   const bags = allBags(shop.siteId, cash.closes, cash.collections, cash.corrections, now, cash.counts);
   const collections = allCollections(shop.siteId, cash.collections).filter(c => inRange(dayOf(c.when, now))).reverse()
     .map(c => (dunkin ? asDeposit(c) : c));
+  const waiting = exposureFor(shop.siteId, { ...cash, rules }, now).bags.filter(b => !dunkin || b.kind === 'takings');
+  const waitingValue = round2(waiting.reduce((s, b) => s + bagGbp(b), 0));
+  const bagCount = `${waiting.length} ${waiting.length === 1 ? 'bag' : 'bags'}`;
   const today = todaysCounts(cash.counts, shop.siteId, now);
 
   const varRows: VarRow[] = [
@@ -97,12 +108,12 @@ function CashHistory() {
     .filter(r => inRange(r.day))
     .sort((a, b) => b.day - a.day || b.time.localeCompare(a.time));
   const variances = varRows.filter(r => round2(r.counted - r.expected) !== 0 && (!flaggedOnly || toleranceOf(r.counted - r.expected, rules) !== 'ok'));
-  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover || r.what === COUNT_KIND_LABEL['safe-close']);
+  const safeRows = varRows.filter(r => r.what === COUNT_KIND_LABEL['safe-float'] || r.what === COUNT_KIND_LABEL.handover || r.what === COUNT_KIND_LABEL['safe-close'] || r.what === COUNT_KIND_LABEL['safe-check']);
   const ledger = operators
     ? safeLedger(shop.siteId, { ...cash, rules }, Array.from({ length: hi - lo + 1 }, (_, i) => hi - i), now)
     : [];
   const trendCloses = allCloses(shop.siteId, cash.closes, now).filter(c => c.day > -HISTORY_DAYS);
-  const changeOrders = cash.changeOrders.filter(o => o.siteId === shop.siteId && inRange(dayOf(o.when, now))).reverse();
+  const changeOrders = cash.changeOrders.filter(o => o.siteId === shop.siteId && !!o.receivedAt && inRange(dayOf(o.receivedAt, now))).reverse();
   const bagsLabel = (bags: Record<string, number>) =>
     Object.entries(bags).map(([id, q]) => `${q} × ${CHANGE_BAGS.find(b => b.id === id)?.label ?? id}`).join(', ');
 
@@ -120,9 +131,8 @@ function CashHistory() {
             b.map(x => x.shownBagNo).join(' '), (b.find(x => x.kind === 'charity')?.value ?? 0).toFixed(2), c.charity?.slipNo ?? '', c.variance.toFixed(2), c.by, c.checkedBy ?? ''];
         })]);
     } else if (shown === 'change') {
-      downloadCsv(`change-orders-${shop.siteId}.csv`, [head, ['Ordered', 'Ordered by', 'Change', 'Value', 'Due', 'Received', 'Received by', 'Note'],
-        ...changeOrders.map(o => [whenLabel(o.when), o.by, bagsLabel(o.bags), changeOrderValue(o).toFixed(2), whenLabel(o.deliverOn),
-          o.receivedAt ? whenLabel(o.receivedAt) : 'Not yet', o.receivedBy ?? '', o.note ?? ''])]);
+      downloadCsv(`change-received-${shop.siteId}.csv`, [head, ['Received', 'Received by', 'Change', 'Value', 'Note'],
+        ...changeOrders.map(o => [whenLabel(o.receivedAt ?? o.when), o.receivedBy ?? o.by, bagsLabel(o.bags), changeOrderValue(o).toFixed(2), o.note ?? ''])]);
     } else if (shown === 'collections') {
       downloadCsv(`collections-${shop.siteId}.csv`, [head, ['When', 'Outer bag', 'Inner bags', 'Value', 'Collector', 'Company', 'Handed over by', 'Witnessed by',
         ...(banked ? ['Method', 'Reference', 'In the bank', 'Bank amount'] : [])],
@@ -165,7 +175,14 @@ function CashHistory() {
       </div>
 
       <section style={ui.card}>
-        {shown === 'bankings' && (
+        {shown === 'bankings' && dunkin && (
+          <DunkinDays
+            rows={dunkinLedger(cashShop(shop.siteId)!, cash, notes, landings, lo, now).filter(r => inRange(r.day)).reverse()}
+            closeDetail={r => <CloseSummary close={r.close} corrections={cash.corrections} onCorrect={x => cash.setCorrections(prev => [...prev, x])} team={shop.team} me={me.name} rules={rules} />}
+          />
+        )}
+
+        {shown === 'bankings' && !dunkin && (
           closes.length === 0 ? <p style={ui.muted}>No days closed in this period.</p> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={ui.table}>
@@ -233,6 +250,19 @@ function CashHistory() {
         )}
 
         {shown === 'collections' && (
+          <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <p style={{ margin: 0, fontSize: 14 }}>
+              {waiting.length
+                ? `${bagCount} ${dunkin ? 'waiting to be banked' : 'in the safe'}, ${money(waitingValue)}.`
+                : dunkin ? 'Nothing waiting to be banked.' : 'No bags in the safe.'}
+            </p>
+            <Link href="/cash/collection" style={{ ...ui.primaryBtn, minHeight: 44, padding: '0 20px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+              {!dunkin && collectorFor(shop.siteId) ? 'Record a collection' : 'Record a deposit'}
+            </Link>
+          </div>
+        )}
+
+        {shown === 'collections' && (
           collections.length === 0 ? <p style={ui.muted}>No collections in this period.</p> : (
             <table style={ui.table}>
               <thead>
@@ -290,7 +320,9 @@ function CashHistory() {
                             </>
                           ) : (
                             <>
-                              <span style={ui.pill('warn')}>Not landed</span>
+                              {missingAtBank(c, landings, now)
+                                ? <span style={ui.pill('warn')}>Missing at bank, {-dayOf(c.when, now)} days</span>
+                                : <span style={ui.pill('neutral')}>Waiting for the bank</span>}
                               <div className="no-print" style={{ marginTop: 4 }}>
                                 <button
                                   type="button"
@@ -313,33 +345,31 @@ function CashHistory() {
         )}
 
         {shown === 'change' && (
-          changeOrders.length === 0 ? <p style={ui.muted}>No change ordered in this period.</p> : (
+          changeOrders.length === 0 ? <p style={ui.muted}>No change received in this period.</p> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={ui.table}>
                 <thead>
                   <tr>
-                    <th style={ui.th}>Ordered</th>
+                    <th style={ui.th}>Received</th>
                     <th style={ui.th}>Change</th>
                     <th style={ui.thNum}>Value</th>
-                    <th style={ui.th}>Received</th>
                   </tr>
                 </thead>
                 <tbody>
                   {changeOrders.map(o => (
                     <tr key={o.id}>
                       <td style={ui.td}>
-                        {whenLabel(o.when)}
-                        <div style={ui.muted}>{o.by}</div>
+                        {whenLabel(o.receivedAt ?? o.when)}
+                        <div style={ui.muted}>{o.receivedBy ?? o.by}</div>
                       </td>
                       <td style={ui.td}>
                         {bagsLabel(o.bags)}
+                        {(o.outerBag || o.innerBag) && (
+                          <div style={ui.muted}>{[o.outerBag && `Outer bag ${o.outerBag}`, o.innerBag && `inner bag ${o.innerBag}`].filter(Boolean).join(', ')}</div>
+                        )}
                         {o.note && <div style={ui.muted}>{o.note}</div>}
                       </td>
                       <td style={ui.tdNum}>{money(changeOrderValue(o))}</td>
-                      <td style={ui.td}>
-                        {o.receivedAt ? whenLabel(o.receivedAt) : <span style={ui.muted}>Not yet, due {whenLabel(o.deliverOn)}</span>}
-                        {o.receivedBy && <div style={ui.muted}>{o.receivedBy}</div>}
-                      </td>
                     </tr>
                   ))}
                 </tbody>

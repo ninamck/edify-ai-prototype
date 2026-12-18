@@ -2,7 +2,8 @@
 
 import * as ui from '../supportCentreUi';
 import { BAG_KIND_LABEL, bagLabel, cashShop, money, round2, TENDER_LABEL, type CashRules, type DayClose, type Tender } from '../cashFixtures';
-import { corrected, type BagTarget, type Correction } from '../cashStore';
+import { allBags, corrected, useCashCounts, type BagTarget, type Correction } from '../cashStore';
+import { cashNow } from '../cashClock';
 import { declarationsFor, openTabsFor, tabsTotal, useCashAudience, useOperatorCash } from '../cashOperators';
 import { whenLabel } from '../countStore';
 import { Corrected, CorrectionControl, CorrectionTrail, VarianceText } from './CashUi';
@@ -22,6 +23,8 @@ export default function CloseSummary({
 }) {
   const operators = useOperatorCash();
   const pret = useCashAudience()[0] === 'pret';
+  const [counts] = useCashCounts();
+  const tillBags = pret ? allBags(close.siteId, [], [], corrections, cashNow(), counts).filter(b => b.kind === 'takings' && b.day === close.day) : [];
   const { open: replaceBag, dialog: replaceDialog } = useReplaceBag({ me, password: pret, onSave: corrs => corrs.forEach(c => onCorrect?.(c)) });
   const replace = (target: BagTarget) =>
     onCorrect ? (
@@ -128,6 +131,15 @@ export default function CloseSummary({
             </tr>
           </thead>
           <tbody>
+            {tillBags.map(b => (
+              <tr key={b.bagNo}>
+                <td style={ui.td}>{b.target.what}</td>
+                <td style={ui.td}>{b.shownBagNo}</td>
+                <td style={ui.td}>{b.shownSlipNo ?? <span style={ui.muted}>None</span>}</td>
+                <td style={ui.tdNum}>{money(b.value)}</td>
+                <td style={{ ...ui.td, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{replace(b.target)}</td>
+              </tr>
+            ))}
             {close.banking.map((b, i) => {
               const bagNo = val(`bagNo-${i}`, b.bagNo);
               const value = val(`bankValue-${i}`, b.value);

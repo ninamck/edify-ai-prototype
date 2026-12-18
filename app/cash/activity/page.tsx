@@ -13,11 +13,13 @@ import {
 import { activityFor, nowMinute, tillDataTo } from '@/components/Pret/cashStore';
 
 const SALES: TillEventType[] = ['sale', 'delivery'];
-type Tab = 'all' | 'sales' | 'deliveries' | 'exceptions' | 'cash';
-const TABS: { id: Tab; label: string; types?: TillEventType[] }[] = [
+const VOUCHER_TENDERS = ['Voucher', 'iCoupon'];
+type Tab = 'all' | 'sales' | 'deliveries' | 'vouchers' | 'exceptions' | 'cash';
+const TABS: { id: Tab; label: string; types?: TillEventType[]; match?: (e: TillEvent) => boolean }[] = [
   { id: 'all', label: 'All' },
   { id: 'sales', label: 'Sales', types: ['sale'] },
   { id: 'deliveries', label: 'Deliveries', types: ['delivery'] },
+  { id: 'vouchers', label: 'Vouchers', match: e => e.type === 'sale' && VOUCHER_TENDERS.includes(e.paidBy ?? '') },
   { id: 'exceptions', label: 'Exceptions', types: ['no-sale', 'void', 'refund', 'discount-staff', 'discount-customer', 'joy'] },
   { id: 'cash', label: 'Cash', types: ['paid-out', 'skim', 'cash-out'] },
 ];
@@ -26,6 +28,7 @@ const timeInput = { ...ui.input, minHeight: 44, width: 120 };
 const td1 = { ...ui.td, whiteSpace: 'nowrap' as const };
 const TODAY: DayRange = { lo: 0, hi: 0 };
 const isSale = (e: TillEvent) => SALES.includes(e.type);
+const inTab = (t: (typeof TABS)[number], e: TillEvent) => (t.match ? t.match(e) : !t.types || t.types.includes(e.type));
 
 export default function CashActivityPage() {
   const cash = useCashShop();
@@ -50,8 +53,9 @@ export default function CashActivityPage() {
   const inWindow = all.filter(
     e => (till === 'all' || e.till === till) && (!from || e.minute >= hm(from)) && (!to || e.minute <= hm(to)),
   );
-  const tabTypes = TABS.find(t => t.id === tab)?.types;
-  const shown = inWindow.filter(e => (type !== 'all' ? e.type === type : !tabTypes || tabTypes.includes(e.type)));
+  const tabDef = TABS.find(t => t.id === tab) ?? TABS[0];
+  const tabTypes = tabDef.types;
+  const shown = inWindow.filter(e => (type !== 'all' ? e.type === type : inTab(tabDef, e)));
   const page = shown.slice(0, limit);
   const narrow = <T,>(set: (v: T) => void) => (v: T) => { set(v); setLimit(PAGE); };
 
@@ -64,7 +68,7 @@ export default function CashActivityPage() {
 
   const valueOf = (es: TillEvent[]) => money(round2(es.reduce((s, e) => s + e.value, 0)));
   const tabTile = (t: (typeof TABS)[number]) => {
-    const es = t.types ? inWindow.filter(e => t.types!.includes(e.type)) : inWindow;
+    const es = inWindow.filter(e => inTab(t, e));
     const on = tab === t.id;
     return (
       <button

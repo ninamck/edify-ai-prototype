@@ -15,9 +15,13 @@ import {
   useChangeOrders,
   useRuleChanges,
 } from '../cashStore';
+import { useCashAudience } from '../cashOperators';
+import { useRuleOverrides } from '../cashSetup';
 
 /** Everything a shop cash screen needs for the shop the walkthrough is playing. */
 export function useCashShop() {
+  // Read for its side effect: it sets the currency this screen's amounts show in.
+  useCashAudience();
   const { activeSiteId } = useActiveSite();
   const shop = cashShop(activeSiteId);
   useCashClock(shop ? { open: shop.open, close: shop.close } : null);
@@ -28,7 +32,8 @@ export function useCashShop() {
   const [corrections, setCorrections] = useCashCorrections();
   const [ruleChanges] = useRuleChanges();
   const [requests] = useCashRequests();
-  const rules = rulesFor(activeSiteId, ruleChanges);
+  const ruleOverrides = useRuleOverrides();
+  const rules = { ...rulesFor(activeSiteId, ruleChanges), ...ruleOverrides };
   const me = personFor(activeSiteId);
   return {
     siteId: activeSiteId,

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { ChevronRight } from 'lucide-react';
 import * as ui from '@/components/Pret/supportCentreUi';
+import type { CashAudience } from '../cashOperators';
+import { SAFE_AT_CLOSE, SAFE_AT_HANDOVER, SAFE_AT_OPENING } from '../cashSetup';
 
 type Action = { label: string; href: string; note?: string };
 export type CardState = { value: string; sub: string; warn: boolean };
@@ -13,14 +15,14 @@ const WARN = { bg: 'var(--color-warning-light)', fg: 'var(--color-warning)', bor
 
 function ActionCard({ id, title, state, actions }: { id: string; title: string; state: CardState; actions: Action[] }) {
   const style: CSSProperties = {
-    ...ui.card, gap: 4, minWidth: 0,
+    ...ui.card, display: 'grid', gridRow: 'span 4', gridTemplateRows: 'subgrid', rowGap: 4, alignContent: 'start', minWidth: 0,
     ...(state.warn ? { background: WARN.bg, border: `1px solid ${WARN.border}` } : {}),
   };
   return (
     <section aria-labelledby={id} style={style}>
       <h2 id={id} style={ui.h2}>{title}</h2>
       <p style={{ margin: 0, fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: state.warn ? WARN.fg : 'var(--color-text-primary)' }}>{state.value}</p>
-      {state.sub && <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>{state.sub}</p>}
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>{state.sub}</p>
       <ul style={{ margin: 0, padding: '12px 0 0', listStyle: 'none' }}>
         {actions.map(a => (
           <li key={a.href} style={{ borderTop: hairline }}>
@@ -38,47 +40,56 @@ function ActionCard({ id, title, state, actions }: { id: string; title: string; 
   );
 }
 
+/** What Set-up switches on for the Today actions. */
+export type ActionSetup = { paidOuts: boolean; safeCounts: string[]; change: boolean; charity: boolean; collector: boolean };
+
+const SAFE_ACTIONS: [string, Action][] = [
+  [SAFE_AT_OPENING, { label: 'Opening safe count', href: '/cash/count?kind=safe-float' }],
+  [SAFE_AT_HANDOVER, { label: 'Handover safe count', href: '/cash/count?kind=handover' }],
+  [SAFE_AT_CLOSE, { label: 'Closing safe count', href: '/cash/count?kind=safe-close' }],
+];
+
 /** What the shop holds, with what the manager can do about each, and no times or statuses. */
-export default function CashActions({ pret, tills, safe, bags, paidOutsToExplain }: {
-  pret: boolean; tills: CardState; safe: CardState; bags: CardState; paidOutsToExplain?: number;
+export default function CashActions({ audience, tills, safe, bags, setup, paidOutsToExplain }: {
+  audience: CashAudience; tills: CardState; safe: CardState; bags: CardState; setup: ActionSetup; paidOutsToExplain?: number;
 }) {
-  const tillActions: Action[] = pret
-    ? [
+  const paidOuts: Action = { label: 'Paid outs', href: '/cash/paid-outs', note: paidOutsToExplain ? `${paidOutsToExplain} to explain` : undefined };
+  const tillActions: Record<CashAudience, Action[]> = {
+    pret: [
       { label: 'Skim a till', href: '/cash/count?kind=skim' },
       { label: 'Spot check', href: '/cash/count?kind=spot-check' },
       { label: 'Close a till', href: '/cash/count?kind=cash-out' },
-    ]
-    : [
+    ],
+    pub: [
       { label: 'Skim a till', href: '/cash/count?kind=skim' },
       { label: 'Spot check', href: '/cash/count?kind=spot-check' },
       { label: 'Early cash-out', href: '/cash/count?kind=cash-out' },
       { label: 'Cash in or out', href: '/cash/movements' },
-      { label: 'Paid outs', href: '/cash/paid-outs', note: paidOutsToExplain ? `${paidOutsToExplain} to explain` : undefined },
-    ];
-  const safeActions: Action[] = pret
-    ? [
-      { label: 'Opening safe count', href: '/cash/count?kind=safe-float' },
-      { label: 'Handover safe count', href: '/cash/count?kind=handover' },
-      { label: 'Closing safe count', href: '/cash/count?kind=safe-close' },
-    ]
-    : [
-      { label: 'Safe count', href: '/cash/count?kind=safe-float' },
-      { label: 'Handover count', href: '/cash/count?kind=handover' },
-    ];
-  const bankActions: Action[] = pret
-    ? [
-      { label: 'Record a collection', href: '/cash/collection' },
-      { label: 'Charity banking', href: '/cash/charity' },
-      { label: 'Change', href: '/cash/change' },
-    ]
-    : [
-      { label: 'Bank the takings', href: '/cash/collection' },
-      { label: 'Order change', href: '/cash/change' },
-    ];
+    ],
+    dunkin: [
+      { label: 'Skim the till', href: '/cash/count?kind=skim' },
+      { label: 'Spot check', href: '/cash/count?kind=spot-check' },
+      { label: 'Close the till', href: '/cash/count?kind=cash-out' },
+    ],
+    turtle: [
+      { label: 'Skim a till', href: '/cash/count?kind=skim' },
+      { label: 'Spot check', href: '/cash/count?kind=spot-check' },
+      { label: 'Close a till', href: '/cash/count?kind=cash-out' },
+    ],
+  };
+  const safeActions: Action[] = [
+    ...SAFE_ACTIONS.filter(([when]) => setup.safeCounts.includes(when)).map(([, a]) => a),
+    { label: 'Ad hoc safe count', href: '/cash/count?kind=safe-check' },
+  ];
+  const bankActions: Action[] = [
+    { label: setup.collector ? 'Record a collection' : 'Record a deposit', href: '/cash/collection' },
+    ...(setup.charity ? [{ label: 'Charity banking', href: '/cash/charity' }] : []),
+    ...(setup.change ? [{ label: 'Record change received', href: '/cash/change' }] : []),
+  ];
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-        <ActionCard id="tills-h" title="Tills" state={tills} actions={tillActions} />
+        <ActionCard id="tills-h" title={audience === 'dunkin' ? 'Till' : 'Tills'} state={tills} actions={setup.paidOuts ? [...tillActions[audience], paidOuts] : tillActions[audience]} />
         <ActionCard id="safe-h" title="Safe" state={safe} actions={safeActions} />
         <ActionCard id="banking-h" title="Banking" state={bags} actions={bankActions} />
       </div>

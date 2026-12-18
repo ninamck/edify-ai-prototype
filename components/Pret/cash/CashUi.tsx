@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { cashNow } from '@/components/Pret/cashClock';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import * as ui from '../supportCentreUi';
 import { money, signedMoney, type CashRules, type Tender } from '../cashFixtures';
 import {
@@ -20,13 +21,7 @@ export function NoShop() {
     <div style={ui.page}>
       <div style={ui.card}>
         <h1 style={ui.h1}>Choose a shop</h1>
-        <p style={ui.lede}>
-          Cash is recorded per shop. For all shops, go to the{' '}
-          <Link href="/support-centre/cash" style={{ color: 'var(--color-accent-active)', fontWeight: 700 }}>
-            Support Centre cash overview
-          </Link>
-          .
-        </p>
+        <p style={ui.lede}>Cash is recorded per shop. Pick one in the shop switcher.</p>
       </div>
     </div>
   );
@@ -268,6 +263,28 @@ export function Check({ id, label, checked, onChange }: { id: string; label: Rea
       <input id={id} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ width: 20, height: 20, margin: 0, accentColor: 'var(--color-accent-active)' }} />
       <span>{label}</span>
     </label>
+  );
+}
+
+/** A section that opens on tap. `defaultOpen` can change after load; once the user taps, their choice sticks. */
+export function Disclosure({ label, defaultOpen = false, children }: { label: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? defaultOpen;
+  const id = useId();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setChoice(!open)}
+        style={{ ...ui.textBtn, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start', fontSize: 14, fontWeight: 600 }}
+      >
+        <ChevronRight size={18} aria-hidden style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 120ms', flexShrink: 0 }} />
+        {label}
+      </button>
+      <div id={id} hidden={!open} style={{ display: open ? 'flex' : 'none', flexDirection: 'column', gap: 10 }}>{children}</div>
+    </div>
   );
 }
 

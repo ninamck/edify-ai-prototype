@@ -21,12 +21,11 @@ import {
   type CashCount,
   type CashMovementKind,
 } from '@/components/Pret/cashStore';
-import { PAID_IN_FOR, PAID_OUT_FOR, useOperatorCash } from '@/components/Pret/cashOperators';
+import { PAID_IN_FOR, useOperatorCash } from '@/components/Pret/cashOperators';
 
 const SAFE = 'safe';
 
 const KINDS: { id: CashMovementKind; label: string; how: string }[] = [
-  { id: 'paid-out', label: 'Paid out', how: 'Cash spent from the safe. Keep the receipt.' },
   { id: 'paid-in', label: 'Paid in', how: 'Cash added that is not a sale, such as tips or a float top-up.' },
   { id: 'transfer', label: 'Till to till', how: 'Cash moved between tills.' },
   { id: 'change-in', label: 'Change received', how: 'A change delivery into the safe.' },
@@ -39,7 +38,7 @@ export default function CashMovementsPage() {
   const { shop, rules, me } = cash;
   const team = shop?.team ?? [];
 
-  const [kind, setKind] = useState<CashMovementKind>('paid-out');
+  const [kind, setKind] = useState<CashMovementKind>('paid-in');
   const [from, setFrom] = useState(SAFE);
   const [to, setTo] = useState('');
   const [category, setCategory] = useState('');
@@ -57,11 +56,11 @@ export default function CashMovementsPage() {
   const countedBy = team.includes(countedChoice) ? countedChoice : team.includes(me.name) ? me.name : team[0] ?? '';
   const value = round2(Number(amount) || 0);
   const isTransfer = kind === 'transfer';
-  const fromTill = isTransfer ? (shop.tills.includes(from) ? from : shop.tills[0]) : from === SAFE || kind === 'change-in' || kind === 'paid-out' ? undefined : from;
+  const fromTill = isTransfer ? (shop.tills.includes(from) ? from : shop.tills[0]) : from === SAFE || kind === 'change-in' ? undefined : from;
   const toTill = isTransfer ? (shop.tills.includes(to) && to !== fromTill ? to : shop.tills.find(t => t !== fromTill)) : undefined;
-  const categories = kind === 'paid-out' ? PAID_OUT_FOR : kind === 'paid-in' ? PAID_IN_FOR : [];
+  const categories = kind === 'paid-in' ? PAID_IN_FOR : [];
   const pickedCategory = categories.includes(category) ? category : '';
-  const leaving = kind === 'paid-out' || isTransfer;
+  const leaving = isTransfer;
   const available = !leaving
     ? undefined
     : fromTill
@@ -70,7 +69,7 @@ export default function CashMovementsPage() {
 
   const problems: string[] = [];
   if (value <= 0) problems.push('Enter the amount.');
-  if (categories.length && !pickedCategory) problems.push(`Choose what the cash was ${kind === 'paid-out' ? 'for' : 'from'}.`);
+  if (categories.length && !pickedCategory) problems.push('Choose where the cash came from.');
   if (pickedCategory === 'Other' && note.trim().length < 4) problems.push('Add a note saying what it was for.');
   if (kind === 'change-in' && reference.trim().length < 3) problems.push('Enter the delivery reference.');
   if (isTransfer && !toTill) problems.push('Choose a different till.');
@@ -128,12 +127,10 @@ export default function CashMovementsPage() {
           </div>
           <p style={ui.muted}>
             {how}
-            {kind === 'paid-out' && (
-              <> Paid outs at a till come from the till data. <Link href="/cash/paid-outs" style={{ color: 'var(--color-accent-active)', fontWeight: 700 }}>Explain them in Paid outs</Link>.</>
-            )}
+            {' '}Spent cash on something? <Link href="/cash/paid-outs" style={{ color: 'var(--color-accent-active)', fontWeight: 700 }}>Add it in Paid outs</Link>.
           </p>
 
-          {kind !== 'change-in' && kind !== 'paid-out' && (
+          {kind !== 'change-in' && (
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <label style={{ ...ui.field, flex: '1 1 140px' }} htmlFor="move-from">
                 <span style={ui.fieldLabel}>{isTransfer ? 'From till' : 'Put into'}</span>
@@ -155,7 +152,7 @@ export default function CashMovementsPage() {
 
           {categories.length > 0 && (
             <label style={ui.field} htmlFor="move-category">
-              <span style={ui.fieldLabel}>{kind === 'paid-out' ? 'What for' : 'Where it came from'}</span>
+              <span style={ui.fieldLabel}>Where it came from</span>
               <select id="move-category" style={ui.input} value={pickedCategory} onChange={e => setCategory(e.target.value)}>
                 <option value="">Choose one</option>
                 {categories.map(c => <option key={c} value={c}>{c}</option>)}
