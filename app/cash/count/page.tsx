@@ -6,12 +6,12 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { useCashShop } from '@/components/Pret/cash/useCashShop';
-import { Check, NoShop, Notice, PersonSelect, SignOff, VarianceText, WitnessSelect, signed, usePasswordSignOff, type Signature } from '@/components/Pret/cash/CashUi';
+import { Check, Disclosure, NoShop, Notice, PersonSelect, SignOff, VarianceText, WitnessSelect, signed, usePasswordSignOff, type Signature } from '@/components/Pret/cash/CashUi';
 import RuleNote from '@/components/Pret/rules/RuleNote';
 import {
-  DENOMS, DRAWERLESS_CASH, OTHER_TENDER_LABEL, POS_EVENT_LABEL, TENDER_LABEL, PROFILE_LABEL, TO_GBP, cashSalesUpTo, drawerTills, eventsTotal,
-  hasDrawer, hmLabel, money, otherTenders, posEvents, round2, tillEvents, totalOf, zReadLandsAt,
-  type Coinage, type Denom, type OtherTender, type Tender, type TillEventType,
+  DENOMS, DRAWERLESS_CASH, OTHER_TENDER_LABEL, POS_EVENT_LABEL, TENDER_LABEL, PROFILE_LABEL, TO_GBP, cashSalesUpTo, drawerTills,
+  eventsTotal, hasDrawer, hmLabel, money, otherTenders, posEvents, round2, tillPaidOuts, totalOf, zReadLandsAt,
+  type Coinage, type Denom, type OtherTender, type Tender,
 } from '@/components/Pret/cashFixtures';
 import {
   COUNT_KIND_LABEL,
@@ -32,23 +32,18 @@ import {
   type SafeAction,
 } from '@/components/Pret/cashStore';
 import { useBlindCount, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
+import { FLOAT_STAYS, RECONCILE_ROWS, SLIP_NUMBER, useSetupList, useSetupValue } from '@/components/Pret/cashSetup';
+import TillIndicators from '@/components/Pret/cash/TillIndicators';
 
 const KINDS: CashCountKind[] = ['safe-float', 'handover', 'safe-close', 'safe-check', 'spot-check', 'skim', 'cash-out'];
 const SAFE_TYPES: { kind: CashCountKind; label: string }[] = [
   { kind: 'safe-float', label: 'Opening' },
   { kind: 'handover', label: 'Handover' },
   { kind: 'safe-close', label: 'Closing' },
-  { kind: 'safe-check', label: 'Other' },
+  { kind: 'safe-check', label: 'Ad hoc' },
 ];
 const STRAY_CASH_REASONS = ['Card pressed as cash', 'Something else'] as const;
 const NO_SIGNATURE: Signature = { name: '' };
-const INDICATORS: [string, TillEventType[]][] = [
-  ['Cancelled orders', ['cancel']],
-  ['Refunds', ['refund']],
-  ['Item voids', ['void']],
-  ['Discounts', ['discount-staff', 'discount-customer']],
-];
-
 export default function CashCountPage() {
   return (
     <Suspense>
@@ -66,6 +61,7 @@ function CashCountScreen() {
   const kindParam = params.get('kind') as CashCountKind | null;
   const kind: CashCountKind = kindParam && KINDS.includes(kindParam) ? kindParam : 'spot-check';
   const requestId = params.get('request') ?? undefined;
+  const fromClose = params.get('back') === 'close';
   const request = requestId ? cash.requests.find(r => r.id === requestId) : undefined;
   const team = shop?.team ?? [];
 
@@ -78,6 +74,16 @@ function CashCountScreen() {
   const operators = useOperatorCash();
   const pret = usePretProcess();
   const [blindSetting] = useBlindCount();
+  const [countMethod] = useSetupValue('count-method');
+  const indicators = useSetupList('till-indicators');
+  const reconcile = useSetupList('till-reconcile');
+  const bankRecords = useSetupList('bank-records');
+  const [floatSetting] = useSetupValue('till-float');
+  const [tillBankSetting] = useSetupValue('till-bank');
+  const [pinSetting] = useSetupValue('pin-sign-off');
+  const [witnessSetting] = useSetupValue('witness');
+  const [paidOutsSetting] = useSetupValue('paid-outs');
+  const pin = pinSetting === 'on';
   const [countedChoice, setCountedBy] = useState('');
   const [checkedBy, setCheckedBy] = useState('');
   const [reason, setReason] = useState('');
@@ -105,7 +111,7 @@ function CashCountScreen() {
   // The persona loads after the first render, so pick defaults from the shop as it is now.
   const tillOptions = kind === 'cash-out' ? shop.tills : drawerTills(shop);
   const till = tillOptions.includes(tillChoice) ? tillChoice : tillOptions[0];
-  const countedBy = pret ? sign1.name : team.includes(countedChoice) ? countedChoice : team.includes(me.name) ? me.name : team[0] ?? '';
+  const countedBy = pin ? sign1.name : team.includes(countedChoice) ? countedChoice : team.includes(me.name) ? me.name : team[0] ?? '';
 
   const now = cashNow();
   const safe = isSafeCount(kind);
@@ -122,10 +128,11 @@ function CashCountScreen() {
   };
   const drawer = hasDrawer(shop, till);
   const tillFloat = drawer ? rules.tillFloat : 0;
-  // Pret leaves the float in the till in coins and declares only the cash above it. Edify knows the float.
-  const floatField = pret && !safe;
+  // With the float staying in the till, only the cash above it is declared. Edify knows the float.
+  const floatField = !safe && (kind === 'skim' ? pret : floatSetting === FLOAT_STAYS);
   const floatValue = floatField ? tillFloat : 0;
   const drawerless = pret && tillClose && !drawer;
+  const byNoteAndCoin = safe || countMethod === 'Note and coin';
   const byNote = (c: Coinage) => round2(totalOf(parsed(c), c));
   const counted: Partial<Record<Tender, number>> = {};
   for (const t of tenders) {
@@ -162,8 +169,10 @@ function CashCountScreen() {
     .filter(e => e.till === till && e.minute <= nowMinute(now) && ((kind === 'skim' && e.kind === 'x-read') || (tillClose && e.kind === 'till-closed')))
     .at(-1);
   const zReadWaiting = pret && tillClose && event?.kind === 'till-closed' && zReadLandsAt(shop, event) > nowMinute(now);
-  const needsWitness = pret && !drawerless && (kind === 'skim' || kind === 'spot-check' || tillClose);
-  const bagged = pret && (kind === 'skim' || (tillClose && !drawerless));
+  const needsWitness = witnessSetting !== 'off' && !drawerless && (kind === 'skim' || kind === 'spot-check' || tillClose);
+  const restockNeeded = tillClose && floatField && !drawerless;
+  const bagged = (pret && kind === 'skim') || (tillClose && tillBankSetting === 'on' && !drawerless);
+  const slipNeeded = kind === 'skim' || bankRecords.includes(SLIP_NUMBER);
   /** A till closed early can wait for Close the day, which bags whatever is left. */
   const bagging = bagged && (kind === 'skim' || bagNo !== '' || slipNo !== '');
   const strayCash = drawerless ? cashSalesUpTo(shop, shop.tills.indexOf(till), 0, nowMinute(now), ['GBP']).GBP ?? 0 : 0;
@@ -171,20 +180,28 @@ function CashCountScreen() {
 
   const dataTo = Math.max(0, Math.min(nowMinute(now), tillDataTo(shop, now)));
   const tillIndex = shop.tills.indexOf(till);
-  const indicators = INDICATORS.map(([label, types]) => {
-    const evs = tillEvents(shop, 0).filter(e => e.till === till && e.minute <= dataTo && types.includes(e.type));
-    return { label, qty: evs.length, value: eventsTotal(evs) };
-  });
   const others = otherTenders(shop, Math.max(0, tillIndex), 0, dataTo);
-  const otherTotal = round2(Object.values(others).reduce((s, v) => s + v, 0));
   const skimsFromTill = round2(
     todaysCounts(cash.counts, shop.siteId, now).filter(c => c.kind === 'skim' && c.till === till).reduce((s, c) => s + (countedOf(c).GBP ?? 0), 0),
   );
   const foreignCounted = round2((Object.keys(counted) as Tender[]).filter(t => t !== 'GBP').reduce((s, t) => s + (counted[t] ?? 0) * TO_GBP[t], 0));
   const foreignExpected = round2((Object.keys(expected?.amounts ?? {}) as Tender[]).filter(t => t !== 'GBP').reduce((s, t) => s + (expected?.amounts[t] ?? 0) * TO_GBP[t], 0));
-  const cashSales = round2((expected?.amounts.GBP ?? 0) - tillFloat + skimsFromTill);
-  const tendered = round2(takings + foreignCounted + skimsFromTill + otherTotal);
-  const tillSales = round2(cashSales + foreignExpected + otherTotal);
+  const withSkims = reconcile.includes('Skims');
+  const withForeign = reconcile.includes('Foreign cash');
+  const shownOthers = (Object.keys(others) as OtherTender[]).filter(t => reconcile.some(r => RECONCILE_TENDER[r] === t));
+  const othersShown = round2(shownOthers.reduce((t, k) => t + others[k], 0));
+  const paidFromTill = paidOutsSetting === 'on' ? round2(
+    eventsTotal(tillPaidOuts(shop, 0, { till, upTo: dataTo }))
+    + todaysCounts(cash.counts, shop.siteId, now).filter(c => c.kind === 'paid-out' && c.till === till).reduce((t, c) => t + (countedOf(c).GBP ?? 0), 0),
+  ) : 0;
+  const takenOut = floatField ? takings : round2(takings - tillFloat);
+  const cashSales = round2((expected?.amounts.GBP ?? 0) - tillFloat + (withSkims ? skimsFromTill : 0) + paidFromTill);
+  const tendered = round2(takenOut + (withForeign ? foreignCounted : 0) + (withSkims ? skimsFromTill : 0) + paidFromTill + othersShown);
+  const tillSales = round2(cashSales + (withForeign ? foreignExpected : 0) + othersShown);
+  const tillSteps = tillClose && !drawerless
+    ? ['count', reconcile.length > 0 && tills.length === 1 && 'reconcile', indicators.length > 0 && 'indicators', restockNeeded && 'restock'].filter(Boolean)
+    : [];
+  const stepNo = (k: string) => tillSteps.indexOf(k) + 1;
 
   const coinages = tenders.filter(t => t !== 'VOUCHER') as Coinage[];
   const badValues = coinages.flatMap(c => DENOMS[c].filter(d => Number(valueText[`${c}|${d.id}`]) > 0 && !qty[c]?.[d.id]).map(d => (
@@ -195,17 +212,18 @@ function CashCountScreen() {
   if (drawerless) {
     if (strayCash && strayReason === 'Something else' && reason.trim().length < 4) problems.push('Say what happened to the cash sale.');
   } else if (takings <= 0) problems.push(kind === 'skim' || (tillClose && floatField) ? 'Enter what you are taking out.' : floatField ? 'Enter the cash above the float.' : 'Enter the count.');
+  if (restockNeeded && !restocked) problems.push('Restock the till and fill in the till slip.');
+  if (bagging && !(pret ? /^\d{5,}$/ : /^\d{3,}$/).test(bagNo)) problems.push(`Enter the ${pret ? 'inner bag' : 'bag'} number from the bag seal.`);
+  if (bagging && slipNeeded && !/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
+  if (needsWitness && !witness) problems.push('Choose who witnessed the count.');
+  if (needsWitness && witness.toLowerCase() === countedBy.toLowerCase()) problems.push('The witness must be someone other than the person counting.');
   if (pret) {
-    if (tillClose && !drawerless && !restocked) problems.push('Restock the till and fill in the till slip.');
-    if (bagging && !/^\d{5,}$/.test(bagNo)) problems.push('Enter the inner bag number from the bag seal.');
-    if (bagging && !/^\d{4,}$/.test(slipNo)) problems.push('Enter the paying-in slip number.');
     if (handover && rules.dualConfirm && !signed(sign2)) problems.push('Choose the incoming manager.');
     if (handover && sign1.name && sign1.name === sign2.name) problems.push('The incoming manager must be someone else.');
-    if (needsWitness && !witness) problems.push('Choose who witnessed the count.');
-    if (needsWitness && witness.toLowerCase() === sign1.name.toLowerCase()) problems.push('The witness must be someone other than the manager.');
     if (safe && commentNeeded && !safeAction) problems.push('Say what you did about the difference.');
     if (safeAction === 'from-till' && !shop.tills.includes(fromTill)) problems.push('Choose the till that balanced the safe.');
-  } else {
+  }
+  if (!pin) {
     if (rules.dualConfirm && !checkedBy) problems.push(`Choose who checked the count. ${PROFILE_LABEL[shop.profile]} shops need a second person.`);
     if (checkedBy && checkedBy === countedBy) problems.push('The checker must be a different person.');
   }
@@ -217,7 +235,7 @@ function CashCountScreen() {
   const save = () => {
     setTried(true);
     if (problems.length || zReadWaiting) return;
-    if (!pret) {
+    if (!pin) {
       commit();
       return;
     }
@@ -242,21 +260,19 @@ function CashCountScreen() {
       totals: typedOnly.length ? Object.fromEntries(typedOnly.map(c => [c, counted[c]])) : undefined,
       vouchers: counted.VOUCHER || undefined,
       countedBy,
-      checkedBy: (pret ? (handover ? sign2.name : '') : checkedBy) || undefined,
+      checkedBy: (pin ? (handover ? sign2.name : '') : checkedBy) || undefined,
       reason: (strayCash && strayReason === 'Card pressed as cash' ? `${strayReason}.` : reason.trim()) || undefined,
       requestId,
-      ...(pret ? {
-        managerSigned: true,
-        ...(needsWitness ? { witness } : {}),
-        ...(floatField ? { tillFloat: floatValue } : {}),
-        ...(tillClose && !drawerless ? { restocked } : {}),
-        ...(bagging ? { bagNo, slipNo } : {}),
-        ...(event ? { posEvent: `${POS_EVENT_LABEL[event.kind]} at ${hmLabel(event.minute)}` } : {}),
-        ...(safe && safeAction ? { safeAction, fromTill: safeAction === 'from-till' ? fromTill : undefined } : {}),
-      } : {}),
+      ...(pin ? { managerSigned: true } : {}),
+      ...(needsWitness ? { witness } : {}),
+      ...(floatField ? { tillFloat: floatValue } : {}),
+      ...(restockNeeded ? { restocked } : {}),
+      ...(bagging ? { bagNo, slipNo: slipNo || undefined } : {}),
+      ...(pret && event ? { posEvent: `${POS_EVENT_LABEL[event.kind]} at ${hmLabel(event.minute)}` } : {}),
+      ...(pret && safe && safeAction ? { safeAction, fromTill: safeAction === 'from-till' ? fromTill : undefined } : {}),
     };
     cash.setCounts(prev => [...prev, record]);
-    router.push(`/cash/today?saved=${record.id}`);
+    router.push(fromClose ? `/cash/close?step=${tillClose ? 'tills' : 'safe'}` : `/cash/today?saved=${record.id}`);
   };
 
   const setLine = (c: Coinage, id: string, v: string) => {
@@ -285,11 +301,10 @@ function CashCountScreen() {
   };
   const activeBtn = { background: 'var(--color-accent-active)', color: 'var(--color-text-on-active)', border: '1px solid var(--color-accent-active)' };
   const noteTotal = tender === 'VOUCHER' ? 0 : byNote(tender as Coinage);
-  const pretTillClose = pret && tillClose;
 
   const countCard = (
     <section style={ui.card} aria-label="Count">
-      {pretTillClose && <StepTitle n={1} title="Count the till" />}
+      {tillSteps.length > 1 && <StepTitle n={1} title="Count the till" />}
       {tenders.length > 1 && (
         <div role="tablist" aria-label="Tender" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--color-border-subtle)', paddingBottom: 8, flexWrap: 'wrap' }}>
           {tenders.map(t => (
@@ -351,9 +366,10 @@ function CashCountScreen() {
               Clear notes and coins
             </button>
           )}
-          <h2 style={{ ...ui.h2, fontSize: 13, marginTop: 4 }}>
-            {floatField && kind !== 'skim' ? 'Cash above the float, by note and coin' : 'Notes and coins'}{pret && (tillClose || kind === 'skim') ? '' : ' (optional)'}
-          </h2>
+          <Disclosure
+            label={floatField && kind !== 'skim' ? 'Count the cash above the float by note and coin' : 'Count by note and coin'}
+            defaultOpen={byNoteAndCoin || noteTotal > 0}
+          >
           <p style={ui.muted}>Enter how many, or the value of each.</p>
           <table style={ui.table}>
             <thead>
@@ -395,6 +411,7 @@ function CashCountScreen() {
               })}
             </tbody>
           </table>
+          </Disclosure>
         </>
       )}
     </section>
@@ -403,7 +420,9 @@ function CashCountScreen() {
   return (
     <div style={ui.page}>
       <div>
-        <Link href="/cash/today" style={{ ...ui.muted, textDecoration: 'none' }}>← Cash today</Link>
+        <Link href={fromClose ? `/cash/close?step=${tillClose ? 'tills' : 'safe'}` : '/cash/today'} style={{ ...ui.muted, textDecoration: 'none' }}>
+          ← {fromClose ? 'Close the day' : 'Cash today'}
+        </Link>
         <h1 style={{ ...ui.h1, marginTop: 6 }}>
           {COUNT_KIND_LABEL[kind]}{safe ? '' : `, ${place}`}
         </h1>
@@ -420,7 +439,7 @@ function CashCountScreen() {
           <div role="radiogroup" aria-labelledby="safe-type-label" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {SAFE_TYPES.map(t => (
               <button key={t.kind} type="button" role="radio" aria-checked={t.kind === kind}
-                onClick={() => router.replace(`/cash/count?kind=${t.kind}`, { scroll: false })}
+                onClick={() => router.replace(`/cash/count?kind=${t.kind}${fromClose ? '&back=close' : ''}`, { scroll: false })}
                 style={{ ...ui.ghostBtn, minHeight: 44, ...(t.kind === kind ? activeBtn : {}) }}>
                 {t.label}
               </button>
@@ -428,7 +447,7 @@ function CashCountScreen() {
           </div>
           <span style={ui.muted}>
             {kind === 'safe-check'
-              ? 'Count the safe every time you take change from it. There is no limit on safe counts in a day.'
+              ? `Count the safe whenever you need to${pret ? ', and every time you take change from it' : ''}. There is no limit on safe counts in a day.`
               : 'Picked the wrong one? Switch here. Your count stays.'}
           </span>
         </div>
@@ -438,11 +457,11 @@ function CashCountScreen() {
         <Notice tone="neutral">
           {event.kind === 'x-read'
             ? `X-read run on ${till} at ${hmLabel(event.minute)}. Expected cash comes from it: take out everything above the float.`
-            : `Z-read for ${till} in from Micros at ${hmLabel(zReadLandsAt(shop, event))}. Reconcile against it.`}
+            : `${till} closed at ${hmLabel(event.minute)} and its figures are in from the till. Count against them.`}
         </Notice>
       )}
 
-      {!safe && !grouping && (
+      {!safe && !grouping && tillOptions.length > 1 && (
         <div role="radiogroup" aria-label="Till" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {tillOptions.map(t => (
             <button
@@ -461,9 +480,9 @@ function CashCountScreen() {
 
       {zReadWaiting && event && (
         <section style={{ ...ui.card, maxWidth: 560 }} aria-live="polite" aria-labelledby="zwait-h">
-          <h2 id="zwait-h" style={ui.h2}>Waiting for the Z-read from Micros</h2>
+          <h2 id="zwait-h" style={ui.h2}>Waiting for the till</h2>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-            {till} sent its Z-read at {hmLabel(event.minute)}. It takes 2 to 3 minutes to reach Edify. This page opens the count when it lands.
+            {till} closed at {hmLabel(event.minute)}. Its figures take 2 to 3 minutes to reach Edify. This page opens the count when they arrive.
           </p>
         </section>
       )}
@@ -524,15 +543,19 @@ function CashCountScreen() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
           {countCard}
 
-          {pretTillClose && (
+          {tillSteps.includes('reconcile') && (
             <section style={ui.card} aria-labelledby="recon-h">
-              <StepTitle n={2} title="Reconcile against the X-read" id="recon-h" />
+              <StepTitle n={stepNo('reconcile')} title="Reconcile against the till" id="recon-h" />
               <table style={ui.table}>
                 <tbody>
-                  <ReconRow label="Cash taken out" value={takings} />
-                  {foreignCounted > 0 && <ReconRow label="Foreign cash and paper vouchers, in sterling" value={foreignCounted} />}
-                  <ReconRow label="Skims" value={skimsFromTill} />
-                  {(Object.keys(others) as OtherTender[]).map(t => <ReconRow key={t} label={OTHER_TENDER_LABEL[t]} value={others[t]} />)}
+                  {floatField ? <ReconRow label="Cash taken out" value={takenOut} /> : <>
+                    <ReconRow label="Cash counted" value={takings} />
+                    <ReconRow label="Less the float" value={-tillFloat} />
+                  </>}
+                  {withForeign && foreignCounted > 0 && <ReconRow label="Foreign cash and paper vouchers, in sterling" value={foreignCounted} />}
+                  {withSkims && <ReconRow label="Skims" value={skimsFromTill} />}
+                  {paidFromTill > 0 && <ReconRow label="Paid outs from the till" value={paidFromTill} />}
+                  {shownOthers.map(t => <ReconRow key={t} label={pret ? OTHER_TENDER_LABEL[t] : RECONCILE_ROWS.find(r => RECONCILE_TENDER[r] === t)} value={others[t]} />)}
                   <ReconRow label="Total tendered" value={tendered} strong />
                   <ReconRow label="Till sales" value={tillSales} strong />
                 </tbody>
@@ -544,34 +567,16 @@ function CashCountScreen() {
             </section>
           )}
 
-          {pretTillClose && (
+          {tillSteps.includes('indicators') && (
             <section style={ui.card} aria-labelledby="ki-h">
-              <StepTitle n={3} title="Key indicators" id="ki-h" />
-              <table style={ui.table}>
-                <thead>
-                  <tr>
-                    <th style={ui.th}>On {till} today</th>
-                    <th style={ui.thNum}>How many</th>
-                    <th style={ui.thNum}>Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {indicators.map(k => (
-                    <tr key={k.label}>
-                      <td style={ui.td}>{k.label}</td>
-                      <td style={ui.tdNum}>{k.qty}</td>
-                      <td style={ui.tdNum}>{money(k.value)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <span style={ui.muted}>From the till data, up to {hmLabel(dataTo)}.</span>
+              <StepTitle n={stepNo('indicators')} title="Key indicators" id="ki-h" />
+              <TillIndicators shop={shop} tills={tills} upTo={dataTo} picks={indicators} pret={pret} caption={tills.length > 1 ? 'On these tills today' : `On ${till} today`} />
             </section>
           )}
 
-          {pretTillClose && (
+          {tillSteps.includes('restock') && (
             <section style={ui.card} aria-label="Restock">
-              <StepTitle n={4} title="Restock the till" />
+              <StepTitle n={stepNo('restock')} title="Restock the till" />
               <Check id="restock" label={`${money(floatValue)} float left in ${till} in coins and the till slip filled in`} checked={restocked} onChange={setRestocked} />
             </section>
           )}
@@ -648,28 +653,27 @@ function CashCountScreen() {
               <p style={ui.muted}>
                 {kind === 'skim'
                   ? 'Seal it in its own inner bag with a paying-in slip. It goes in the drop safe for Loomis.'
-                  : 'Closing the till early? You can leave this. Anything not bagged here is bagged at Close the day.'}
+                  : 'Closing the till early? You can bag its takings now, or leave them. Anything not bagged here is bagged at Close the day.'}
               </p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <label style={{ ...ui.field, flex: '1 1 160px' }}>
-                  <span style={ui.fieldLabel}>Inner bag number</span>
+                  <span style={ui.fieldLabel}>{pret ? 'Inner bag number' : 'Bag number'}</span>
                   <input style={ui.input} inputMode="numeric" placeholder="From the bag seal" value={bagNo} onChange={e => setBagNo(e.target.value.replace(/\D/g, ''))} />
                 </label>
-                <label style={{ ...ui.field, flex: '1 1 160px' }}>
-                  <span style={ui.fieldLabel}>Paying-in slip number</span>
-                  <input style={ui.input} inputMode="numeric" value={slipNo} onChange={e => setSlipNo(e.target.value.replace(/\D/g, ''))} />
-                </label>
+                {slipNeeded && (
+                  <label style={{ ...ui.field, flex: '1 1 160px' }}>
+                    <span style={ui.fieldLabel}>Paying-in slip number</span>
+                    <input style={ui.input} inputMode="numeric" value={slipNo} onChange={e => setSlipNo(e.target.value.replace(/\D/g, ''))} />
+                  </label>
+                )}
               </div>
             </div>
           )}
 
-          {pret ? (
+          {pin ? (
             <>
               <SignOff label={handover ? 'Outgoing manager' : 'Manager on duty'} name={sign1.name} />
-              {needsWitness && (
-                <WitnessSelect id="witness" label="Witness, at the count" value={witnessText} onChange={setWitness} people={team.filter(p => p !== sign1.name)} />
-              )}
-              {handover && rules.dualConfirm && (
+              {handover && pret && rules.dualConfirm && (
                 <PersonSelect id="sign-2" label="Incoming manager" value={sign2.name} onChange={name => setSign2({ name })} people={team.filter(p => p !== sign1.name)} allowNone />
               )}
             </>
@@ -687,6 +691,9 @@ function CashCountScreen() {
               {rules.dualConfirm && <RuleNote ruleId="cash-second-person" lead="Needs a second person" />}
             </>
           )}
+          {needsWitness && (
+            <WitnessSelect id="witness" label="Witness, at the count" value={witnessText} onChange={setWitness} people={team.filter(p => p !== countedBy)} />
+          )}
 
           {tried && problems.length > 0 && (
             <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13, lineHeight: 1.5 }}>
@@ -694,7 +701,7 @@ function CashCountScreen() {
             </div>
           )}
           <button type="button" style={ui.primaryBtn} onClick={save}>
-            {pret ? 'Authorise and save' : `Save ${COUNT_KIND_LABEL[kind].toLowerCase()}`}
+            {pin ? 'Authorise and save' : `Save ${COUNT_KIND_LABEL[kind].toLowerCase()}`}
           </button>
         </section>
       </div>}
@@ -702,6 +709,10 @@ function CashCountScreen() {
     </div>
   );
 }
+
+const RECONCILE_TENDER: Record<string, OtherTender> = {
+  Card: 'card', 'App and loyalty cards': 'pret-card', Deliveries: 'deliveries', Coupons: 'icoupon', Vouchers: 'vouchers',
+};
 
 function StepTitle({ n, title, id }: { n: number; title: string; id?: string }) {
   return (

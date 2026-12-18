@@ -4,16 +4,19 @@ import { useState } from 'react';
 import { cashNow } from '@/components/Pret/cashClock';
 import * as ui from '../supportCentreUi';
 import { dayLabel, hmLabel, money } from '../cashFixtures';
-import { PAID_OUT_FOR } from '../cashOperators';
+import { usePaidOutReasons } from '../cashSetup';
 import { whenLabel } from '../countStore';
 import type { PaidOut, PaidOutNote } from '../paidOuts';
+import { ReceiptPhoto, ReceiptThumb } from './SlipField';
 
 /** One paid out from the till: explain it, or change the explanation later. */
 export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; onSave: (id: string, note: PaidOutNote) => void }) {
+  const [reasons] = usePaidOutReasons();
   const [editing, setEditing] = useState(false);
   const [category, setCategory] = useState(p.explained?.category ?? '');
   const [note, setNote] = useState(p.explained?.note ?? '');
   const [receipt, setReceipt] = useState(p.explained?.receipt ?? true);
+  const [photo, setPhoto] = useState(p.explained?.photo ?? '');
   const open = !p.explained || editing;
   const ok = !!category && (category !== 'Other' || note.trim().length > 3);
   const fieldId = `po-${p.id.replace(/[^\w]/g, '-')}`;
@@ -30,7 +33,7 @@ export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; 
             <span style={ui.fieldLabel}>What for</span>
             <select id={`${fieldId}-cat`} style={{ ...ui.input, minHeight: 44 }} value={category} onChange={e => setCategory(e.target.value)}>
               <option value="">Choose one</option>
-              {PAID_OUT_FOR.map(c => <option key={c} value={c}>{c}</option>)}
+              {(category && !reasons.includes(category) ? [category, ...reasons] : reasons).map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
           <label style={{ ...ui.field, flex: '1 1 160px' }} htmlFor={`${fieldId}-note`}>
@@ -41,14 +44,15 @@ export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; 
             <input type="checkbox" checked={receipt} onChange={e => setReceipt(e.target.checked)} />
             Receipt kept
           </label>
+          <ReceiptPhoto value={photo} onChange={v => { setPhoto(v); if (v) setReceipt(true); }} amount={p.value} what={category} />
           <button
             type="button"
             style={{ ...ui.primaryBtn, minHeight: 44, opacity: ok ? 1 : 0.5, cursor: ok ? 'pointer' : 'not-allowed' }}
             disabled={!ok}
             onClick={() => {
-              const next = { category, note: note.trim() || undefined, receipt, by: me, when: cashNow().toISOString() };
+              const next = { category, note: note.trim() || undefined, receipt, photo: photo || undefined, by: me, when: cashNow().toISOString() };
               const prev = p.explained;
-              const changed = prev && (prev.category !== next.category || (prev.note ?? '') !== (next.note ?? '') || prev.receipt !== next.receipt);
+              const changed = prev && (prev.category !== next.category || (prev.note ?? '') !== (next.note ?? '') || prev.receipt !== next.receipt || (prev.photo ?? '') !== (next.photo ?? ''));
               const history = prev ? [...(prev.history ?? []), ...(changed ? [{ ...prev, history: undefined }] : [])] : [];
               onSave(p.id, { ...next, history: history.length ? history : undefined });
               setEditing(false);
@@ -60,10 +64,11 @@ export default function PaidOutRow({ p, me, onSave }: { p: PaidOut; me: string; 
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flex: '2 1 420px', justifyContent: 'space-between' }}>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <ReceiptThumb src={p.explained!.photo} />
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
             <span>{p.explained!.category}{p.explained!.note ? `. ${p.explained!.note}` : ''}</span>
             <span style={ui.muted}>
-              {p.explained!.receipt ? 'Receipt kept' : 'No receipt'}. {p.explained!.by}, {whenLabel(p.explained!.when)}
+              {p.explained!.photo ? 'Receipt photo attached' : p.explained!.receipt ? 'Receipt kept' : 'No receipt'}. {p.explained!.by}, {whenLabel(p.explained!.when)}
             </span>
             {!!p.explained!.history?.length && (
               <details>

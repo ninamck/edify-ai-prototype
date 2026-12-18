@@ -18,6 +18,7 @@ import {
   rng,
   round2,
   setHomeCurrency,
+  setOneTill,
   tillPaidIns,
   tillPaidOuts,
   type CashRules,
@@ -51,16 +52,17 @@ import {
 
 // ── The switch ─────────────────────────────────────────────────────
 
-export type CashAudience = 'pret' | 'pub' | 'dunkin';
+export type CashAudience = 'pret' | 'pub' | 'dunkin' | 'turtle';
 
-export const CASH_AUDIENCE_LABEL: Record<CashAudience, string> = { pret: 'Pret', pub: 'Pub', dunkin: 'Dunkin (Kyle)' };
+export const CASH_AUDIENCE_LABEL: Record<CashAudience, string> = { pret: 'Pret', pub: 'Pub', dunkin: 'Dunkin (Kyle)', turtle: 'Turtle Bay' };
 
 export function useCashAudience(): [CashAudience, (a: CashAudience) => void] {
   const [stored, setStored] = usePretState<string>('cash-audience', 'pret');
-  const audience: CashAudience = stored === 'operators' ? 'pub' : stored === 'pub' || stored === 'dunkin' ? stored : 'pret';
+  const audience: CashAudience = stored === 'operators' ? 'pub' : stored === 'pub' || stored === 'dunkin' || stored === 'turtle' ? stored : 'pret';
   // Dunkin shows amounts in dollars. Set here, while the screen that branches on the set-up renders, so its amounts
   // agree with the branch it picked, including the first render after a reload.
   setHomeCurrency(audience === 'dunkin' ? 'USD' : 'GBP');
+  setOneTill(audience === 'dunkin');
   return [audience, setStored];
 }
 

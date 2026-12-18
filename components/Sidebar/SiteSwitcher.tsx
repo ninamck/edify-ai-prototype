@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { useActiveSite, type ActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { useCashAudience } from '@/components/Pret/cashOperators';
-import { shopCaption, shopName } from '@/components/Pret/shopNames';
+import { RENAMED_SHOPS, shopCaption, shopName } from '@/components/Pret/shopNames';
 
 /**
  * SiteSwitcher — top-bar (and sidebar) control that lets the demo flip
@@ -228,7 +228,7 @@ export default function SiteSwitcher({ siteName, compact = false }: SiteSwitcher
                   marginTop: '1px',
                 }}
               >
-                {audience === 'dunkin' ? shopCaption(activeSite.id, audience, '').split(' · ').pop() : siteTypeCaption(activeSite.type)} · Switch
+                {RENAMED_SHOPS[audience] ? shopCaption(activeSite.id, audience, '').split(' · ').pop() : siteTypeCaption(activeSite.type)} · Switch
               </span>
             </span>
 

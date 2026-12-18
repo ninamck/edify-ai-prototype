@@ -74,7 +74,7 @@ export function nowMinute(now = cashNow()): number {
 
 // ── Counts ─────────────────────────────────────────────────────────
 
-/** Cash moved without a count: petty cash out of the safe, tips in, till to till, change delivered. Pub set-up only. */
+/** Cash moved without a count: paid outs, tips in, till to till, change delivered. Pub set-up only. */
 export type CashMovementKind = 'paid-out' | 'paid-in' | 'transfer' | 'change-in';
 
 export type CashCountKind =
@@ -133,6 +133,8 @@ export type CashCount = {
   reason?: string;
   /** What a paid-out or paid-in was for. */
   category?: string;
+  /** A photo of the receipt for a paid out, shrunk to fit local storage. */
+  receiptPhoto?: string;
   /** Set when the count answers a Support Centre request. */
   requestId?: string;
   /** Pret: every cash action is signed off by the manager on duty with their password; the handover count is counted by both managers and signed by the outgoing one. */
@@ -264,7 +266,7 @@ export function expectedTill(
     const gbp = countedOf(c).GBP ?? 0;
     if (c.kind === 'cash-out' && tillsOf(c).includes(till)) {
       for (const t of Object.keys(amounts) as Tender[]) amounts[t] = t === 'GBP' ? float : 0;
-    } else if ((c.kind === 'skim' || c.kind === 'transfer') && c.till === till) {
+    } else if ((c.kind === 'skim' || c.kind === 'transfer' || c.kind === 'paid-out') && c.till === till) {
       amounts.GBP = round2((amounts.GBP ?? 0) - gbp);
     } else if ((c.kind === 'paid-in' && c.till === till) || (c.kind === 'transfer' && c.toTill === till)) {
       amounts.GBP = round2((amounts.GBP ?? 0) + gbp);

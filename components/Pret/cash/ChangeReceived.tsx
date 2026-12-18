@@ -11,6 +11,8 @@ import { DENOMS, money, round2, type CashShop } from '../cashFixtures';
 import { CHANGE_BAGS, countedOf, newId, type CashCount, type ChangeOrder } from '../cashStore';
 import { whenLabel } from '../countStore';
 import { personFor } from '../people';
+import { usePretProcess } from '../cashOperators';
+import { useSetupValue } from '../cashSetup';
 
 type ChangeBag = (typeof CHANGE_BAGS)[number];
 const bagName = (b: ChangeBag) => b.label.split(',')[0];
@@ -78,12 +80,14 @@ function bagsToQty(bags: Record<string, number>): Record<string, number> {
 const bagsValue = (bags: Record<string, number>) => round2(Object.entries(bags).reduce((s, [id, n]) => s + n * (CHANGE_BAGS.find(b => b.id === id)?.bagValue ?? 0), 0));
 
 /**
- * Pret's change: the shop orders it in the Loomis portal, outside Edify. Edify records
- * what arrives, counted by sealed bag against the receipt, and the payback banked for it.
+ * Change is ordered outside Edify. Edify records what arrives, counted by sealed bag against
+ * the receipt. Pret also banks a payback for it, in notes, for Loomis.
  */
-export default function PretChange() {
+export default function ChangeReceived() {
   const cash = useCashShop();
   const { shop } = cash;
+  const pret = usePretProcess();
+  const [pinSetting] = useSetupValue('pin-sign-off');
   const [notice, setNotice] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
   if (!shop) return null;
@@ -91,15 +95,20 @@ export default function PretChange() {
   const mine = cash.changeOrders.filter(o => o.siteId === shop.siteId);
   const receivedCount = (o: ChangeOrder) => cash.counts.find(c => c.kind === 'change-in' && c.orderId === o.id);
   const paybackCount = (o: ChangeOrder) => cash.counts.find(c => c.kind === 'payback' && c.orderId === o.id);
-  const toPayBack = mine.filter(o => receivedCount(o) && !paybackCount(o));
+  const toPayBack = pret ? mine.filter(o => receivedCount(o) && !paybackCount(o)) : [];
 
   return (
     <div style={ui.page}>
-      <h1 style={ui.h1}>Change</h1>
-      <p style={{ ...ui.muted, margin: 0, maxWidth: 720 }}>Order change in the Loomis portal as usual. When it arrives, record it here, then bank the payback.</p>
+      <div>
+        <Link href="/cash/today" style={{ ...ui.muted, textDecoration: 'none' }}>← Cash today</Link>
+        <h1 style={{ ...ui.h1, marginTop: 6 }}>Change</h1>
+      </div>
+      <p style={{ ...ui.muted, margin: 0, maxWidth: 720 }}>
+        {pret ? 'Order change in the Loomis portal as usual. When it arrives, record it here, then bank the payback.' : 'Order change from your supplier as usual. When it arrives, record what came here.'}
+      </p>
       {notice && <Notice tone="good">{notice}</Notice>}
 
-      <ReceiveCard key={formKey} shop={shop} onSave={(order, count, msg) => {
+      <ReceiveCard key={formKey} shop={shop} pret={pret} pin={pinSetting === 'on'} onSave={(order, count, msg) => {
         cash.setChangeOrders(prev => [...prev, order]);
         cash.setCounts(prev => [...prev, count]);
         setFormKey(k => k + 1);
@@ -125,7 +134,7 @@ export default function PretChange() {
   );
 }
 
-function ReceiveCard({ shop, onSave }: { shop: CashShop; onSave: (o: ChangeOrder, c: CashCount, msg: string) => void }) {
+function ReceiveCard({ shop, pret, pin, onSave }: { shop: CashShop; pret: boolean; pin: boolean; onSave: (o: ChangeOrder, c: CashCount, msg: string) => void }) {
   const [bags, setBags] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState('');
   const [note, setNote] = useState('');
@@ -141,38 +150,37 @@ function ReceiveCard({ shop, onSave }: { shop: CashShop; onSave: (o: ChangeOrder
   const differs = value > 0 && receiptValue > 0 && value !== receiptValue;
 
   const problems: string[] = [];
-  if (outerBag.trim().length < 4) problems.push('Enter the outer bag number.');
-  if (innerBag.trim().length < 4) problems.push('Enter the inner bag number.');
+  if (pret && outerBag.trim().length < 4) problems.push('Enter the outer bag number.');
+  if (pret && innerBag.trim().length < 4) problems.push('Enter the inner bag number.');
   if (value <= 0) problems.push('Count the sealed bags that arrived.');
-  if (receiptValue <= 0) problems.push('Enter the total on the Loomis receipt.');
+  if (receiptValue <= 0) problems.push(`Enter the total on the ${pret ? 'Loomis receipt' : 'delivery note'}.`);
   if (differs && note.trim().length < 4) problems.push('Say what is different from the receipt. Audit is told.');
 
   const save = () => {
     setTried(true);
     if (problems.length) return;
-    ask({
-      action: 'Change received',
-      signers: [sign.name],
-      onSigned: () => {
-        const when = now.toISOString();
-        const order: ChangeOrder = {
-          id: newId('chg'), siteId: shop.siteId, when, by: sign.name, deliverOn: when, receivedAt: when, receivedBy: sign.name,
-          bags: Object.fromEntries(Object.entries(counted).filter(([, n]) => n > 0)), note: note.trim() || undefined,
-          outerBag: outerBag.trim().toUpperCase(), innerBag: innerBag.trim(),
-        };
-        onSave(order, {
-          id: newId('count'), siteId: shop.siteId, when, kind: 'change-in', qty: { GBP: bagsToQty(counted) },
-          countedBy: sign.name, managerSigned: true, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
-        }, `${money(value)} of change received${differs ? ` against a receipt for ${money(receiptValue)}. Audit is told` : ''}. The safe expects ${money(value)} more until the payback is banked.`);
-      },
-    });
+    if (pin) ask({ action: 'Change received', signers: [sign.name], onSigned: record });
+    else record();
+  };
+
+  const record = () => {
+    const when = now.toISOString();
+    const order: ChangeOrder = {
+      id: newId('chg'), siteId: shop.siteId, when, by: sign.name, deliverOn: when, receivedAt: when, receivedBy: sign.name,
+      bags: Object.fromEntries(Object.entries(counted).filter(([, n]) => n > 0)), note: note.trim() || undefined,
+      outerBag: outerBag.trim().toUpperCase() || undefined, innerBag: innerBag.trim() || undefined,
+    };
+    onSave(order, {
+      id: newId('count'), siteId: shop.siteId, when, kind: 'change-in', qty: { GBP: bagsToQty(counted) },
+      countedBy: sign.name, managerSigned: pin || undefined, orderId: order.id, receipt: receiptValue, reason: note.trim() || undefined,
+    }, `${money(value)} of change received${differs ? ` against a receipt for ${money(receiptValue)}. Audit is told` : ''}. ${pret ? `The safe expects ${money(value)} more until the payback is banked.` : `The safe expects ${money(value)} more.`}`);
   };
 
   return (
     <section style={{ ...ui.card, maxWidth: 720, gap: 16 }} aria-labelledby="received-h">
       <h2 id="received-h" style={H2}>Change received</h2>
-      <p style={{ ...ui.muted, margin: 0 }}>Count the sealed bags in the office, then check the total against the Loomis receipt. Don&apos;t open the bags.</p>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+      <p style={{ ...ui.muted, margin: 0 }}>Count the sealed bags in the office, then check the total against the {pret ? 'Loomis receipt' : 'delivery note'}. Don&apos;t open the bags.</p>
+      {pret && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <label style={{ ...ui.field, flex: '1 1 160px' }}>
           <span style={ui.fieldLabel}>Outer bag number</span>
           <input style={ui.input} autoComplete="off" value={outerBag} aria-invalid={tried && outerBag.trim().length < 4} onChange={e => setOuterBag(e.target.value)} />
@@ -181,7 +189,7 @@ function ReceiveCard({ shop, onSave }: { shop: CashShop; onSave: (o: ChangeOrder
           <span style={ui.fieldLabel}>Inner bag number</span>
           <input style={ui.input} autoComplete="off" value={innerBag} aria-invalid={tried && innerBag.trim().length < 4} onChange={e => setInnerBag(e.target.value)} />
         </label>
-      </div>
+      </div>}
       {[{ title: 'Notes', group: CHANGE_BAGS.filter(b => b.id.startsWith('n')) }, { title: 'Coins', group: CHANGE_BAGS.filter(b => b.id.startsWith('c')) }].map(({ title, group }) => (
         <div key={title}>
           <h3 style={GROUP_H}>{title}</h3>
@@ -195,7 +203,7 @@ function ReceiveCard({ shop, onSave }: { shop: CashShop; onSave: (o: ChangeOrder
       ))}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ ...ui.field, flex: '1 1 160px' }}>
-          <span style={ui.fieldLabel}>Total on the Loomis receipt</span>
+          <span style={ui.fieldLabel}>{pret ? 'Total on the Loomis receipt' : 'Total on the delivery note'}</span>
           <input style={ui.input} inputMode="decimal" value={receipt} onChange={e => setReceipt(e.target.value.replace(/[^\d.]/g, ''))} />
         </label>
         <div style={{ flex: '1 1 160px', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -218,7 +226,7 @@ function ReceiveCard({ shop, onSave }: { shop: CashShop; onSave: (o: ChangeOrder
           {problems.map(p => <div key={p}>{p}</div>)}
         </div>
       )}
-      <button type="button" style={{ ...ui.primaryBtn, alignSelf: 'flex-start' }} onClick={save}>Authorise and record change received</button>
+      <button type="button" style={{ ...ui.primaryBtn, alignSelf: 'flex-start' }} onClick={save}>{pin ? 'Authorise and record change received' : 'Record change received'}</button>
       {dialog}
     </section>
   );

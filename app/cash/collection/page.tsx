@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Fragment, useState, type ReactNode } from 'react';
 import { cashNow } from '@/components/Pret/cashClock';
 import { Check } from 'lucide-react';
@@ -12,6 +13,7 @@ import {
 import { COLLECTION_WINDOW, allBags, allCollections, bagGbp, exposureFor, newId, type BagView as Bag } from '@/components/Pret/cashStore';
 import { whenLabel } from '@/components/Pret/countStore';
 import { asDeposit, coveredDays, useDunkinCash, useOperatorCash, usePretProcess } from '@/components/Pret/cashOperators';
+import { useShopBanking } from '@/components/Pret/cashSetup';
 import SlipField, { SlipCell } from '@/components/Pret/cash/SlipField';
 import { useReplaceBag } from '@/components/Pret/cash/ReplaceBag';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -32,7 +34,9 @@ export default function CashCollectionPage() {
   const [savedId, setSavedId] = useState<string | null>(null);
   const [methodChoice, setMethod] = useState<'collector' | 'bank-run'>('collector');
   const [reference, setReference] = useState('');
-  const [bankName, setBankName] = useState('');
+  const [bankNameTyped, setBankName] = useState<string | null>(null);
+  const { bankingFor, collectorFor } = useShopBanking();
+  const bankName = bankNameTyped ?? (shop ? bankingFor(shop.siteId).bank : '');
   const [comment, setComment] = useState('');
   const [slip, setSlip] = useState('');
   const [checks, setChecks] = useState<Record<string, BagCheck>>({});
@@ -56,7 +60,7 @@ export default function CashCollectionPage() {
   });
 
   if (!shop) return <NoShop />;
-  const method = dunkin ? 'bank-run' : pub ? methodChoice : 'collector';
+  const method = dunkin ? 'bank-run' : pub ? methodChoice : collectorFor(shop.siteId) ? 'collector' : 'bank-run';
   const bankRun = method === 'bank-run';
   const now = cashNow();
   const team = shop.team;
@@ -401,7 +405,8 @@ export default function CashCollectionPage() {
   return (
     <div style={ui.page}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <h1 style={ui.h1}>{dunkin ? 'Bank deposit' : 'Collection'}</h1>
+        <Link href="/cash/today" style={{ ...ui.muted, textDecoration: 'none' }}>← Cash today</Link>
+        <h1 style={{ ...ui.h1, marginTop: 2 }}>{dunkin ? 'Bank deposit' : 'Collection'}</h1>
         <p style={ui.muted}>
           {bags.length ? `${bagsWord(bags.length)} ${dunkin ? 'waiting to be banked' : 'in the safe'}, ${money(bagsValue)}.` : ''}
           {!bankRun && ` ${COLLECTION_COMPANY} collects ${rules.collectionDays.map(d => WEEKDAY[d]).join(' and ')}, ${COLLECTION_WINDOW}.`}

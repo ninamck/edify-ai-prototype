@@ -19,13 +19,28 @@ export const DUNKIN_SHOPS: Record<string, { name: string; caption: string }> = {
   'fitzroy-islington': { name: 'Irmo #358804', caption: 'Drive-thru · Irmo, SC' },
 };
 
+/** Turtle Bay: Caribbean restaurants with bars, in UK cities. */
+const TURTLE_BAY_SHOPS: Record<string, { name: string; caption: string }> = {
+  'all-sites': { name: 'All restaurants', caption: 'Every Turtle Bay' },
+  'fitzroy-espresso': { name: 'Turtle Bay Birmingham', caption: 'Restaurant and bar · Birmingham' },
+  'fitzroy-kings-cross': { name: 'Turtle Bay Manchester', caption: 'Restaurant and bar · Manchester' },
+  'fitzroy-heathrow': { name: 'Turtle Bay Leeds', caption: 'Restaurant and bar · Leeds' },
+  'fitzroy-gatwick': { name: 'Turtle Bay Bristol', caption: 'Restaurant and bar · Bristol' },
+  'fitzroy-islington': { name: 'Turtle Bay Brixton', caption: 'Restaurant and bar · Brixton' },
+};
+
+/** Customers whose demo shops are renamed to their own. */
+export const RENAMED_SHOPS: Partial<Record<CashAudience, Record<string, { name: string; caption: string }>>> = {
+  dunkin: DUNKIN_SHOPS,
+  turtle: TURTLE_BAY_SHOPS,
+};
+
 export function shopName(siteId: string, audience: CashAudience, fallback?: string): string {
-  if (audience === 'dunkin' && DUNKIN_SHOPS[siteId]) return DUNKIN_SHOPS[siteId].name;
-  return fallback ?? cashShop(siteId)?.name ?? siteId;
+  return RENAMED_SHOPS[audience]?.[siteId]?.name ?? fallback ?? cashShop(siteId)?.name ?? siteId;
 }
 
 export function shopCaption(siteId: string, audience: CashAudience, fallback: string): string {
-  return audience === 'dunkin' && DUNKIN_SHOPS[siteId] ? DUNKIN_SHOPS[siteId].caption : fallback;
+  return RENAMED_SHOPS[audience]?.[siteId]?.caption ?? fallback;
 }
 
 /** Name lookup that follows the demo switch. */

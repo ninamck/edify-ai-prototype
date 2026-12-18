@@ -191,8 +191,17 @@ export const CASH_SHOPS: CashShop[] = [
   },
 ];
 
+/** Dunkin's stores run one till each. */
+const ONE_TILL_SHOPS: CashShop[] = CASH_SHOPS.map(s => ({ ...s, tills: tills(1), noDrawer: undefined }));
+let oneTill = false;
+
+/** Set while rendering, alongside the currency, by the screens that know the cash set-up. */
+export function setOneTill(on: boolean) {
+  oneTill = on;
+}
+
 export function cashShop(siteId: string): CashShop | undefined {
-  return CASH_SHOPS.find(s => s.siteId === siteId);
+  return (oneTill ? ONE_TILL_SHOPS : CASH_SHOPS).find(s => s.siteId === siteId);
 }
 
 export const hasDrawer = (shop: CashShop, till: string) => !shop.noDrawer?.includes(till);
@@ -395,7 +404,7 @@ export function posEvents(shop: CashShop): PosEvent[] {
 /** The Z-read runs a couple of minutes after the last till is closed. */
 export const zReadAt = (shop: CashShop) => hm(shop.close) + shop.tills.length * 4;
 
-/** Micros takes 2 to 3 minutes to send a closed till's Z-read through to Edify. */
+/** A closed till's figures take 2 to 3 minutes to reach Edify. */
 export const zReadLandsAt = (shop: CashShop, e: PosEvent) => e.minute + 2 + (shop.tills.indexOf(e.till) % 2);
 
 // ── Till activity ──────────────────────────────────────────────────
@@ -452,10 +461,12 @@ const EVENT_MIX: [TillEventType, number, number, number, number][] = [
 
 const eventCache = new Map<string, TillEvent[]>();
 
-/** Pret doesn't do petty cash, so its tills never pay out. The pub and Dunkin set-ups do. */
+/** Tills pay out where Set-up has paid outs on. Pret and Turtle Bay start with them off. */
 export function tillsPayOut(): boolean {
-  const audience = readPretState<string>('cash-audience', 'pret');
-  return audience === 'pub' || audience === 'dunkin' || audience === 'operators';
+  const stored = readPretState<string>('cash-audience', 'pret');
+  const audience = stored === 'operators' ? 'pub' : stored;
+  const set = readPretState<Record<string, Record<string, string> | undefined>>('cash-setup-overrides', {})[audience]?.['paid-outs'];
+  return set ? set === 'on' : audience === 'pub' || audience === 'dunkin';
 }
 
 /**

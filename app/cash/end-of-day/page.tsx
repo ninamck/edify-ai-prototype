@@ -1,20 +1,13 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useCashShop } from '@/components/Pret/cash/useCashShop';
-import DunkinClose from '@/components/Pret/cash/DunkinClose';
-import { NoShop, OperatorOnly } from '@/components/Pret/cash/CashUi';
-import { useDunkinCash } from '@/components/Pret/cashOperators';
+import CloseFlow from '@/components/Pret/cash/CloseFlow';
 
-/** Kyle's close: paid outs, the count, then the bank slip. */
+/** Dunkin's name for Close the day: the same steps, from Set-up. */
 export default function EndOfDayPage() {
-  const { shop } = useCashShop();
-  const dunkin = useDunkinCash();
-  if (!dunkin) return <OperatorOnly setUp="Dunkin (Kyle)" />;
-  if (!shop) return <NoShop />;
   return (
     <Suspense>
-      <DunkinClose />
+      <CloseFlow />
     </Suspense>
   );
 }
