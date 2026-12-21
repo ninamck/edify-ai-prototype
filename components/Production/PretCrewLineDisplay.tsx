@@ -56,7 +56,7 @@ import {
 } from './pretHotLoopStore';
 import { PRET_HOT_ITEMS, PRET_HOT_SERVICE_END_MIN } from './pretHotFixtures';
 import QtyStepper, { getStepperValueStyle } from './QtyStepper';
-import BenchCleanTakeover, { logBenchClean, type BenchCleanStatus } from './BenchCleanTakeover';
+import BenchCleanTakeover, { logBenchClean } from './BenchCleanTakeover';
 import { BENCH_CLEAN_EVERY } from '@/components/Pret/kitchenTv/kitchenTvData';
 import { benchesAt, DEMO_TODAY, type SiteId, type RecipeId } from './fixtures';
 
@@ -182,8 +182,8 @@ export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
     }
     setCleanSlot(slot);
   };
-  const finishClean = (status: BenchCleanStatus) => {
-    if (cleanSlot != null) logBenchClean({ siteId, bench: hotBenchName, date: DEMO_TODAY, dueAt: cleanSlot, status });
+  const finishClean = (secondsOver: number) => {
+    if (cleanSlot != null) logBenchClean({ siteId, bench: hotBenchName, date: DEMO_TODAY, dueAt: cleanSlot, secondsOver });
     setCleanSlot(null);
     if (resumeAfterClean.current) {
       resumeAfterClean.current = false;
@@ -262,8 +262,7 @@ export default function PretCrewLineDisplay({ siteId }: { siteId: SiteId }) {
             key={cleanSlot}
             benchName={hotBenchName}
             nextAt={cleanSlot + BENCH_CLEAN_EVERY < PRET_HOT_SERVICE_END_MIN ? cleanSlot + BENCH_CLEAN_EVERY : null}
-            onDone={() => finishClean('cleaned')}
-            onMissed={() => finishClean('not-cleaned')}
+            onDone={finishClean}
           />
         )}
 

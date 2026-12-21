@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
-import BenchCleanTakeover, { benchCleanSlotAt, logBenchClean, nowInMinutes, type BenchCleanStatus } from './BenchCleanTakeover';
+import BenchCleanTakeover, { benchCleanSlotAt, logBenchClean, nowInMinutes } from './BenchCleanTakeover';
 import { BENCH_CLEAN_EVERY, BENCH_CLEAN_MINUTES } from '@/components/Pret/kitchenTv/kitchenTvData';
 import {
   benchesAt,
@@ -277,7 +277,14 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   const [pdfPage, setPdfPage] = useState(1);
   const pdfPageCount = 3;
   // Bench clean takeover. `slot` is null for a clean started from the demo button.
-  const [benchClean, setBenchClean] = useState<{ slot: number | null; dueAt: number; seconds: number; nextAt: number } | null>(null);
+  // Kept when the stepper closes: a clean stays until the bench confirms it.
+  const [benchClean, setBenchClean] = useState<{
+    slot: number | null;
+    dueAt: number;
+    endsAtMs: number;
+    nextAt: number;
+    benchName: string;
+  } | null>(null);
   const [cleanedSlot, setCleanedSlot] = useState<number | null>(null);
 
   // Live sidebar width — the modal's left edge tracks this so the rail
@@ -314,7 +321,6 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     setTimerSeconds(150);
     setPaused(false);
     setPdfPage(1);
-    setBenchClean(null);
   }, [open]);
 
   // Escape closes the modal; matches the rest of the app's modal pattern.
@@ -403,22 +409,34 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
       const now = nowInMinutes();
       const slot = benchCleanSlotAt(now);
       if (slot == null || slot === cleanedSlot) return;
-      setBenchClean({ slot, dueAt: slot, seconds: (slot + BENCH_CLEAN_MINUTES - now) * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+      setBenchClean({
+        slot,
+        dueAt: slot,
+        endsAtMs: Date.now() + (slot + BENCH_CLEAN_MINUTES - now) * 60_000,
+        nextAt: slot + BENCH_CLEAN_EVERY,
+        benchName: selectedBench?.name ?? 'Your bench',
+      });
     };
     check();
     const id = window.setInterval(check, 1000);
     return () => window.clearInterval(id);
-  }, [working, benchClean, cleanedSlot]);
+  }, [working, benchClean, cleanedSlot, selectedBench]);
 
   function startDemoClean() {
     const now = nowInMinutes();
     const slot = Math.floor(now / BENCH_CLEAN_EVERY) * BENCH_CLEAN_EVERY;
-    setBenchClean({ slot: null, dueAt: Math.floor(now), seconds: BENCH_CLEAN_MINUTES * 60, nextAt: slot + BENCH_CLEAN_EVERY });
+    setBenchClean({
+      slot: null,
+      dueAt: Math.floor(now),
+      endsAtMs: Date.now() + BENCH_CLEAN_MINUTES * 60_000,
+      nextAt: slot + BENCH_CLEAN_EVERY,
+      benchName: selectedBench?.name ?? 'Your bench',
+    });
   }
 
-  function finishClean(status: BenchCleanStatus) {
+  function finishClean(secondsOver: number) {
     if (!benchClean) return;
-    if (selectedBench) logBenchClean({ siteId, bench: selectedBench.name, date, dueAt: benchClean.dueAt, status });
+    logBenchClean({ siteId, bench: benchClean.benchName, date, dueAt: benchClean.dueAt, secondsOver });
     if (benchClean.slot != null) setCleanedSlot(benchClean.slot);
     setBenchClean(null);
   }
@@ -554,15 +572,18 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
               display: 'flex',
             }}
           >
-            {benchClean && working && selectedBench && currentStep && (
+            {benchClean && !hotMode && (
               <BenchCleanTakeover
-                key={benchClean.slot ?? 'demo'}
-                benchName={selectedBench.name}
-                initialSeconds={benchClean.seconds}
+                key={benchClean.endsAtMs}
+                benchName={benchClean.benchName}
+                endsAtMs={benchClean.endsAtMs}
                 nextAt={benchClean.nextAt}
-                then={`Back to ${currentStep.line.recipe.name}, recipe ${stepIndex + 1} of ${totalRecipes}`}
-                onDone={() => finishClean('cleaned')}
-                onMissed={() => finishClean('not-cleaned')}
+                then={
+                  working && currentStep
+                    ? `Back to ${currentStep.line.recipe.name}, recipe ${stepIndex + 1} of ${totalRecipes}`
+                    : undefined
+                }
+                onDone={finishClean}
               />
             )}
             {hotMode ? (

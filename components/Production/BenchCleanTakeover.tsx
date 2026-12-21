@@ -10,14 +10,9 @@ import { readPretState, writePretState } from '@/components/Pret/pretStore';
  * The 30-minute bench clean, as the person on the bench sees it in the
  * stepper. Same rule as the kitchen TV: everyone stops on the hour and
  * half hour and cleans for three minutes. The bench confirms here, which
- * is what the TV's per-bench "Done" chips stand in for. A minute after
- * time's up with no tap, the screen closes and logs the bench as not cleaned.
+ * is what the TV's per-bench "Done" chips stand in for. Pret's rule: the
+ * screen stays until the bench taps, however long that takes.
  */
-
-/** Seconds after time's up before the screen closes and logs "not cleaned". */
-export const BENCH_CLEAN_GRACE_SECONDS = 60;
-
-export type BenchCleanStatus = 'cleaned' | 'not-cleaned';
 
 export type BenchCleanRecord = {
   siteId: string;
@@ -25,7 +20,8 @@ export type BenchCleanRecord = {
   date: string;
   /** Minutes since midnight the clean was due. */
   dueAt: number;
-  status: BenchCleanStatus;
+  /** How long past the three minutes the bench took to confirm. */
+  secondsOver: number;
   loggedAt: string;
 };
 
@@ -51,48 +47,38 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 export default function BenchCleanTakeover({
   benchName,
-  initialSeconds = BENCH_CLEAN_MINUTES * 60,
+  endsAtMs,
   nextAt,
   then,
   onDone,
-  onMissed,
 }: {
   benchName: string;
-  /** Seconds left when the takeover opens. Less than three minutes if the clean is already under way. */
-  initialSeconds?: number;
+  /** When the three minutes end. Leave out to start a full three minutes now. */
+  endsAtMs?: number;
   /** Start of the next clean in minutes, or null when this is the last one. */
   nextAt: number | null;
   /** What the bench goes back to afterwards. Leave out to show only the next clean. */
   then?: string;
-  onDone: () => void;
-  /** Nobody tapped within the grace minute after time's up. */
-  onMissed: () => void;
+  onDone: (secondsOver: number) => void;
 }) {
   const total = BENCH_CLEAN_MINUTES * 60;
-  // Counts on past zero through the grace minute; below zero is grace time.
-  const [secondsLeft, setSecondsLeft] = useState(Math.max(0, Math.min(total, Math.round(initialSeconds))));
+  // Keeps counting below zero once time's up; below zero is time over.
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    endsAtMs == null ? total : Math.min(total, Math.round((endsAtMs - Date.now()) / 1000)),
+  );
   const doneRef = useRef<HTMLButtonElement>(null);
-  const missedRef = useRef(onMissed);
-
-  useEffect(() => {
-    missedRef.current = onMissed;
-  }, [onMissed]);
 
   useEffect(() => {
     doneRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    if (secondsLeft <= -BENCH_CLEAN_GRACE_SECONDS) {
-      missedRef.current();
-      return;
-    }
     const id = window.setTimeout(() => setSecondsLeft(s => s - 1), 1000);
     return () => window.clearTimeout(id);
   }, [secondsLeft]);
 
   const timeUp = secondsLeft <= 0;
-  const graceLeft = Math.max(0, BENCH_CLEAN_GRACE_SECONDS + Math.min(0, secondsLeft));
+  const secondsOver = Math.max(0, -secondsLeft);
   const shownLeft = Math.max(0, secondsLeft);
 
   return (
@@ -149,10 +135,21 @@ export default function BenchCleanTakeover({
         </p>
 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginTop: 24 }}>
-          <span style={{ fontSize: 96, fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.04em', fontVariantNumeric: 'tabular-nums' }}>
-            {clock(shownLeft)}
+          <span
+            style={{
+              fontSize: 96,
+              fontWeight: 800,
+              lineHeight: 0.9,
+              letterSpacing: '-0.04em',
+              fontVariantNumeric: 'tabular-nums',
+              color: timeUp ? '#FFD27A' : '#ffffff',
+            }}
+          >
+            {timeUp ? `+${clock(secondsOver)}` : clock(shownLeft)}
           </span>
-          <span style={{ fontSize: 18, fontWeight: 600, color: '#C7D5FA' }}>left of {BENCH_CLEAN_MINUTES} minutes</span>
+          <span style={{ fontSize: 18, fontWeight: 600, color: '#C7D5FA' }}>
+            {timeUp ? `over the ${BENCH_CLEAN_MINUTES} minutes` : `left of ${BENCH_CLEAN_MINUTES} minutes`}
+          </span>
         </div>
         <div
           role="progressbar"
@@ -172,30 +169,10 @@ export default function BenchCleanTakeover({
           />
         </div>
 
-        {timeUp && (
-          <div
-            style={{
-              marginTop: 20,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '14px 20px',
-              borderRadius: 14,
-              background: '#FFD27A',
-              color: '#020817',
-              fontSize: 17,
-              fontWeight: 700,
-            }}
-          >
-            <span style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{clock(graceLeft)}</span>
-            <span>until this closes and logs {benchName} as not cleaned.</span>
-          </div>
-        )}
-
         <button
           ref={doneRef}
           type="button"
-          onClick={onDone}
+          onClick={() => onDone(secondsOver)}
           style={{
             marginTop: 28,
             display: 'inline-flex',
