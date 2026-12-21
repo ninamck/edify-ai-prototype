@@ -95,10 +95,6 @@ export function useWeighUpPrints() {
   return { printed, print };
 }
 
-export function lastWeighUpPrint(printed: Printed, id: string) {
-  return printed[id]?.at(-1) ?? null;
-}
-
 /**
  * Weigh-up labels from the ingredient summary, sent to the back-of-house
  * label printer in place of handwritten tub labels. One label per tub by

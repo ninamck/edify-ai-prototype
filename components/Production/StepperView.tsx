@@ -19,8 +19,8 @@ import {
   X,
   Boxes,
 } from 'lucide-react';
-import BenchLabels, { useBenchLabelJobs } from './BenchLabels';
-import { weighUpLinesFor } from './WeighUpLabels';
+import BenchLabels, { useBenchLabelJobs, type BenchPacks } from './BenchLabels';
+import type { PackIngredient } from './packLabels';
 import { queueLabelJob } from './labelJobs';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
@@ -402,13 +402,20 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     }));
   }, [selectedBenchId, selectedRunId, lines, runsForSelectedBench]);
 
-  const runWeighUp = useMemo(
-    () => weighUpLinesFor(stepRecipes.map(s => s.line), siteId, date),
-    [stepRecipes, siteId, date],
-  );
-
   const totalRecipes = stepRecipes.length;
   const currentStep = stepRecipes[stepIndex] ?? null;
+
+  const benchPacks: BenchPacks = useMemo(() => {
+    const toPack = (id: string): PackIngredient | null => {
+      const ing = PRET_INGREDIENTS.find(i => i.id === id);
+      return ing ? { id, name: ing.name, unit: ing.canonicalUnit } : null;
+    };
+    const nowIds = new Set((currentStep?.ingredients ?? []).map(i => i.id));
+    const restIds = new Set(stepRecipes.flatMap(s => s.ingredients.map(i => i.id)).filter(id => !nowIds.has(id)));
+    const list = (ids: Set<string>) =>
+      [...ids].map(toPack).filter((p): p is PackIngredient => !!p).sort((a, b) => a.name.localeCompare(b.name));
+    return { makingNow: currentStep?.line.recipe.name ?? null, now: list(nowIds), rest: list(restIds) };
+  }, [currentStep, stepRecipes]);
   const completedCount = completedIds.size;
   const progressPct = totalRecipes === 0 ? 0 : Math.round((completedCount / totalRecipes) * 100);
 
@@ -627,7 +634,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                 benchName={selectedBench.name}
                 drawerOpen={labelsOpen}
                 onDrawerOpenChange={setLabelsOpen}
-                weighUp={runWeighUp}
+                packs={benchPacks}
               />
             )}
             {hotMode ? (

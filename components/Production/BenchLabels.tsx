@@ -13,7 +13,16 @@ import {
   useLabelJobs,
   type LabelJob,
 } from './labelJobs';
-import { lastWeighUpPrint, useWeighUpPrints, type WeighUpLine } from './WeighUpLabels';
+import {
+  formatPackAmount,
+  recordPackLabel,
+  useLastPackLabels,
+  type PackIngredient,
+  type PackLabel,
+} from './packLabels';
+
+/** Ingredients a bench might open a pack of: the recipe in hand first. */
+export type BenchPacks = { makingNow: string | null; now: PackIngredient[]; rest: PackIngredient[] };
 /** Jobs for one bench: still to do (oldest first) and done today. */
 export function useBenchLabelJobs(siteId: string, benchId: string | null) {
   const [jobs] = useLabelJobs();
@@ -41,19 +50,20 @@ export default function BenchLabels({
   benchName,
   drawerOpen,
   onDrawerOpenChange,
-  weighUp,
+  packs,
 }: {
   siteId: string;
   benchId: string;
   benchName: string;
   drawerOpen: boolean;
   onDrawerOpenChange: (open: boolean) => void;
-  /** Weigh-up tubs for the recipes in this run. */
-  weighUp: WeighUpLine[];
+  packs: BenchPacks;
 }) {
   const { todo, done } = useBenchLabelJobs(siteId, benchId);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [packDialog, setPackDialog] = useState<PackIngredient | null>(null);
   const [tab, setTab] = useState<LabelTab>('food');
+  const lastPacks = useLastPackLabels(siteId, benchId);
   const dialogJob = dialog ? [...todo, ...done].find(j => j.id === dialog.jobId) ?? null : null;
   const arriving = todo.find(j => j.prints.length === 0 && !j.parked) ?? null;
   const othersWaiting = todo.length - (arriving ? 1 : 0);
@@ -61,7 +71,7 @@ export default function BenchLabels({
   return (
     <>
       <AnimatePresence>
-        {arriving && !drawerOpen && !dialog && (
+        {arriving && !drawerOpen && !dialog && !packDialog && (
           <motion.div
             key={arriving.id}
             initial={{ opacity: 0, y: 24 }}
@@ -130,10 +140,10 @@ export default function BenchLabels({
             done={done}
             onClose={() => onDrawerOpenChange(false)}
             onPrint={(job, mode) => setDialog({ jobId: job.id, mode })}
-            suspended={!!dialog}
+            suspended={!!dialog || !!packDialog}
             tab={tab}
             onTab={setTab}
-            weighUp={weighUp}
+            packPanel={<PackPanel packs={packs} last={lastPacks} onPrint={setPackDialog} />}
           />
         )}
       </AnimatePresence>
@@ -145,6 +155,24 @@ export default function BenchLabels({
             job={dialogJob}
             mode={dialog.mode}
             onClose={() => setDialog(null)}
+          />
+        )}
+        {packDialog && (
+          <PackLabelDialog
+            key={packDialog.id}
+            ingredient={packDialog}
+            onClose={() => setPackDialog(null)}
+            onPrint={left => {
+              recordPackLabel({
+                siteId,
+                benchId,
+                ingredientId: packDialog.id,
+                ingredientName: packDialog.name,
+                left,
+                unit: packDialog.unit,
+              });
+              setPackDialog(null);
+            }}
           />
         )}
       </AnimatePresence>
@@ -163,7 +191,7 @@ function LabelsDrawer({
   suspended,
   tab,
   onTab,
-  weighUp,
+  packPanel,
 }: {
   benchName: string;
   todo: LabelJob[];
@@ -174,11 +202,9 @@ function LabelsDrawer({
   suspended: boolean;
   tab: LabelTab;
   onTab: (tab: LabelTab) => void;
-  weighUp: WeighUpLine[];
+  packPanel: React.ReactNode;
 }) {
   useEscape(onClose, !suspended);
-  const { printed } = useWeighUpPrints();
-  const weighUpToPrint = weighUp.filter(l => !printed[l.id]?.length).length;
 
   return (
     <motion.div
@@ -226,7 +252,7 @@ function LabelsDrawer({
         {(
           [
             ['food', 'Food labels', todo.length],
-            ['weighup', 'Weigh-up labels', weighUpToPrint],
+            ['weighup', 'Weigh-up labels', 0],
           ] as const
         ).map(([id, label, count]) => {
           const on = tab === id;
@@ -288,7 +314,7 @@ function LabelsDrawer({
         style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 22 }}
       >
         {tab === 'weighup' ? (
-          <WeighUpPanel lines={weighUp} />
+          packPanel
         ) : (
         <>
         <section>
@@ -351,72 +377,195 @@ function LabelsDrawer({
   );
 }
 
-/** Tub labels for this run's weigh-up ingredients. One label per tub. */
-function WeighUpPanel({ lines }: { lines: WeighUpLine[] }) {
-  const { printed, print } = useWeighUpPrints();
-  const toPrint = lines.filter(l => !printed[l.id]?.length);
-
-  if (lines.length === 0) {
+/** Opened packs: weigh what's left, print a label for it. */
+function PackPanel({
+  packs,
+  last,
+  onPrint,
+}: {
+  packs: BenchPacks;
+  last: Map<string, PackLabel>;
+  onPrint: (ingredient: PackIngredient) => void;
+}) {
+  const row = (ing: PackIngredient) => {
+    const prev = last.get(ing.id);
     return (
-      <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-        Nothing in this run needs weighing up.
-      </p>
+      <div
+        key={ing.id}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 0',
+          borderBottom: '1px solid var(--color-border-subtle)',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>{ing.name}</div>
+          {prev && (
+            <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
+              Last: {formatPackAmount(prev.left, prev.unit)} left, printed {formatHHMM(prev.at)}
+            </div>
+          )}
+        </div>
+        <button type="button" onClick={() => onPrint(ing)} aria-label={`Print weigh-up label for ${ing.name}`} style={{ ...smallBtn, gap: 6 }}>
+          <Printer size={15} /> Print
+        </button>
+      </div>
     );
-  }
+  };
 
   return (
-    <section>
-      <h3 style={sectionTitle}>This run · one label per tub</h3>
-      {toPrint.length > 0 && (
-        <button
-          type="button"
-          onClick={() => print(Object.fromEntries(toPrint.map(l => [l.id, 1])))}
-          style={{ ...primaryBtn, width: '100%', marginBottom: 6 }}
-        >
-          <Printer size={18} /> Print {toPrint.length} label{toPrint.length === 1 ? '' : 's'}
-        </button>
+    <>
+      <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+        Opened a pack and not used it all? Weigh what&apos;s left and print a label for it.
+      </p>
+      {packs.now.length > 0 && (
+        <section>
+          <h3 style={sectionTitle}>Making now{packs.makingNow ? ` · ${packs.makingNow}` : ''}</h3>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>{packs.now.map(row)}</div>
+        </section>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {lines.map(line => {
-          const last = lastWeighUpPrint(printed, line.id);
-          return (
-            <div
-              key={line.id}
+      {packs.rest.length > 0 && (
+        <section>
+          <h3 style={sectionTitle}>Rest of this run</h3>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>{packs.rest.map(row)}</div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function PackLabelDialog({
+  ingredient,
+  onClose,
+  onPrint,
+}: {
+  ingredient: PackIngredient;
+  onClose: () => void;
+  onPrint: (left: number) => void;
+}) {
+  const [value, setValue] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const left = Number(value);
+  const canPrint = value.trim() !== '' && Number.isFinite(left) && left > 0;
+  const unitLabel = ingredient.unit === 'unit' ? 'pcs' : ingredient.unit;
+
+  useEscape(onClose, true);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      onClick={onClose}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 50,
+        background: 'rgba(0,12,30,0.55)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+      }}
+    >
+      <motion.form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pack-label-title"
+        initial={{ y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 8, opacity: 0 }}
+        transition={{ duration: 0.18 }}
+        onClick={e => e.stopPropagation()}
+        onSubmit={e => {
+          e.preventDefault();
+          if (canPrint) onPrint(left);
+        }}
+        style={{
+          width: 440,
+          maxWidth: '100%',
+          background: '#ffffff',
+          borderRadius: 18,
+          boxShadow: '0 24px 64px rgba(0,0,0,0.4)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>
+          <div style={{ flex: 1 }}>
+            <h2 id="pack-label-title" style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--color-text-primary)' }}>
+              Weigh-up label
+            </h2>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--color-text-secondary)' }}>{ingredient.name}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}>
+            <X size={18} />
+          </button>
+        </div>
+
+        <div style={{ padding: 24 }}>
+          <label htmlFor="pack-left" style={{ ...fieldLabel, display: 'block', marginBottom: 8 }}>
+            Left in the pack
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input
+              ref={inputRef}
+              id="pack-left"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              value={value}
+              onChange={e => setValue(e.target.value)}
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 0',
-                borderBottom: '1px solid var(--color-border-subtle)',
+                flex: 1,
+                minWidth: 0,
+                height: 64,
+                padding: '0 16px',
+                borderRadius: 12,
+                border: '1.5px solid var(--color-border)',
+                fontSize: 32,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+                fontFamily: 'var(--font-primary)',
+                color: 'var(--color-text-primary)',
               }}
-            >
-              {last ? (
-                <CheckCircle2 size={18} color="var(--color-success)" style={{ flexShrink: 0 }} />
-              ) : (
-                <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, border: '1.5px solid var(--color-border)', flexShrink: 0 }} />
-              )}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                  {line.ingredient} · {line.amount}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
-                  For {line.forName}
-                  {last && ` · printed ${formatHHMM(last.at)}`}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => print({ [line.id]: 1 })}
-                aria-label={`${last ? 'Reprint' : 'Print'} label for ${line.ingredient}, ${line.forName}`}
-                style={smallBtn}
-              >
-                {last ? 'Reprint' : 'Print'}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+            />
+            <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text-secondary)', minWidth: 40 }}>{unitLabel}</span>
+          </div>
+          <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+            Put the pack on the scale and enter what it reads.
+          </p>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 10,
+            padding: '16px 24px 22px',
+            borderTop: '1px solid var(--color-border-subtle)',
+          }}
+        >
+          <button type="button" onClick={onClose} style={secondaryBtn}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!canPrint}
+            style={{ ...primaryBtn, minWidth: 180, opacity: canPrint ? 1 : 0.5, cursor: canPrint ? 'pointer' : 'not-allowed' }}
+          >
+            <Printer size={18} /> Print label
+          </button>
+        </div>
+      </motion.form>
+    </motion.div>
   );
 }
 
