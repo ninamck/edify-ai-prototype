@@ -13,12 +13,12 @@ import {
   type LabelJob,
 } from './labelJobs';
 import {
-  formatPackAmount,
-  recordPackLabel,
-  useLastPackLabels,
+  formatDayMonth,
+  recordShelfLifeLabel,
+  useLastShelfLifeLabels,
   type PackIngredient,
-  type PackLabel,
-} from './packLabels';
+  type ShelfLifeLabel,
+} from './shelfLifeLabels';
 
 /** Ingredients a bench might open a pack of: the recipe in hand first. */
 export type BenchPacks = { makingNow: string | null; now: PackIngredient[]; rest: PackIngredient[] };
@@ -36,7 +36,7 @@ export function useBenchLabelJobs(siteId: string, benchId: string | null) {
 }
 
 type Dialog = { jobId: string; mode: 'print' | 'reprint' } | null;
-type LabelTab = 'food' | 'weighup';
+type LabelTab = 'food' | 'shelflife';
 
 /**
  * The labeller's side of label printing, inside the bench stepper. Batches
@@ -62,7 +62,7 @@ export default function BenchLabels({
   const [dialog, setDialog] = useState<Dialog>(null);
   const [packDialog, setPackDialog] = useState<PackIngredient | null>(null);
   const [tab, setTab] = useState<LabelTab>('food');
-  const lastPacks = useLastPackLabels(siteId, benchId);
+  const lastPacks = useLastShelfLifeLabels(siteId, benchId);
   const dialogJob = dialog ? [...todo, ...done].find(j => j.id === dialog.jobId) ?? null : null;
 
   return (
@@ -97,14 +97,14 @@ export default function BenchLabels({
             key={packDialog.id}
             ingredient={packDialog}
             onClose={() => setPackDialog(null)}
-            onPrint={left => {
-              recordPackLabel({
+            onPrint={(manufacturedOn, qty) => {
+              recordShelfLifeLabel({
                 siteId,
                 benchId,
                 ingredientId: packDialog.id,
                 ingredientName: packDialog.name,
-                left,
-                unit: packDialog.unit,
+                manufacturedOn,
+                qty,
               });
               setPackDialog(null);
             }}
@@ -187,7 +187,7 @@ function LabelsDrawer({
         {(
           [
             ['food', 'Food labels', todo.length],
-            ['weighup', 'Weigh-up labels', 0],
+            ['shelflife', 'Shelf-life labels', 0],
           ] as const
         ).map(([id, label, count]) => {
           const on = tab === id;
@@ -248,7 +248,7 @@ function LabelsDrawer({
         aria-labelledby={`labels-tab-${tab}`}
         style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 22 }}
       >
-        {tab === 'weighup' ? (
+        {tab === 'shelflife' ? (
           packPanel
         ) : (
         <>
@@ -312,14 +312,14 @@ function LabelsDrawer({
   );
 }
 
-/** Opened packs: weigh what's left, print a label for it. */
+/** Ingredients out of their original pack get a shelf-life label. */
 function PackPanel({
   packs,
   last,
   onPrint,
 }: {
   packs: BenchPacks;
-  last: Map<string, PackLabel>;
+  last: Map<string, ShelfLifeLabel>;
   onPrint: (ingredient: PackIngredient) => void;
 }) {
   const row = (ing: PackIngredient) => {
@@ -339,11 +339,11 @@ function PackPanel({
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>{ing.name}</div>
           {prev && (
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
-              Last: {formatPackAmount(prev.left, prev.unit)} left, printed {formatHHMM(prev.at)}
+              Last: {prev.qty} printed {formatHHMM(prev.at)}, made {formatDayMonth(prev.manufacturedOn)}
             </div>
           )}
         </div>
-        <button type="button" onClick={() => onPrint(ing)} aria-label={`Print weigh-up label for ${ing.name}`} style={{ ...smallBtn, gap: 6 }}>
+        <button type="button" onClick={() => onPrint(ing)} aria-label={`Print shelf-life label for ${ing.name}`} style={{ ...smallBtn, gap: 6 }}>
           <Printer size={15} /> Print
         </button>
       </div>
@@ -353,7 +353,7 @@ function PackPanel({
   return (
     <>
       <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-        Opened a pack and not used it all? Weigh what&apos;s left and print a label for it.
+        Taken an ingredient out of its pack? Print a shelf-life label with the date from the pack. The printer works out the use-by.
       </p>
       {packs.now.length > 0 && (
         <section>
@@ -378,13 +378,13 @@ function PackLabelDialog({
 }: {
   ingredient: PackIngredient;
   onClose: () => void;
-  onPrint: (left: number) => void;
+  onPrint: (manufacturedOn: string, qty: number) => void;
 }) {
-  const [value, setValue] = useState('');
+  const [date, setDate] = useState('');
+  const [qty, setQty] = useState(1);
   const inputRef = useRef<HTMLInputElement>(null);
-  const left = Number(value);
-  const canPrint = value.trim() !== '' && Number.isFinite(left) && left > 0;
-  const unitLabel = ingredient.unit === 'unit' ? 'pcs' : ingredient.unit;
+  const today = new Date().toLocaleDateString('en-CA');
+  const canPrint = date !== '' && date <= today && qty > 0;
 
   useEscape(onClose, true);
   useEffect(() => {
@@ -420,7 +420,7 @@ function PackLabelDialog({
         onClick={e => e.stopPropagation()}
         onSubmit={e => {
           e.preventDefault();
-          if (canPrint) onPrint(left);
+          if (canPrint) onPrint(date, qty);
         }}
         style={{
           width: 440,
@@ -435,7 +435,7 @@ function PackLabelDialog({
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>
           <div style={{ flex: 1 }}>
             <h2 id="pack-label-title" style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--color-text-primary)' }}>
-              Weigh-up label
+              Shelf-life label
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--color-text-secondary)' }}>{ingredient.name}</p>
           </div>
@@ -445,38 +445,49 @@ function PackLabelDialog({
         </div>
 
         <div style={{ padding: 24 }}>
-          <label htmlFor="pack-left" style={{ ...fieldLabel, display: 'block', marginBottom: 8 }}>
-            Left in the pack
+          <label htmlFor="pack-made" style={{ ...fieldLabel, display: 'block', marginBottom: 8 }}>
+            Manufacturer&apos;s date
           </label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <input
-              ref={inputRef}
-              id="pack-left"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              value={value}
-              onChange={e => setValue(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: 64,
-                padding: '0 16px',
-                borderRadius: 12,
-                border: '1.5px solid var(--color-border)',
-                fontSize: 32,
-                fontWeight: 700,
-                fontVariantNumeric: 'tabular-nums',
-                fontFamily: 'var(--font-primary)',
-                color: 'var(--color-text-primary)',
-              }}
-            />
-            <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text-secondary)', minWidth: 40 }}>{unitLabel}</span>
-          </div>
-          <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-            Put the pack on the scale and enter what it reads.
+          <input
+            ref={inputRef}
+            id="pack-made"
+            type="date"
+            max={today}
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            aria-describedby="pack-made-help"
+            style={{
+              width: '100%',
+              height: 56,
+              padding: '0 14px',
+              borderRadius: 12,
+              border: '1.5px solid var(--color-border)',
+              fontSize: 20,
+              fontWeight: 700,
+              fontFamily: 'var(--font-primary)',
+              color: 'var(--color-text-primary)',
+              boxSizing: 'border-box',
+            }}
+          />
+          <p id="pack-made-help" style={{ margin: '8px 0 20px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+            The date printed on the original pack.
           </p>
+
+          <div id="pack-qty" style={fieldLabel}>How many</div>
+          <div role="group" aria-labelledby="pack-qty" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+            <button type="button" aria-label="One fewer" onClick={() => setQty(q => Math.max(1, q - 1))} disabled={qty <= 1} style={stepBtn(qty <= 1)}>
+              <Minus size={22} />
+            </button>
+            <span
+              aria-live="polite"
+              style={{ minWidth: 60, textAlign: 'center', fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--color-text-primary)' }}
+            >
+              {qty}
+            </span>
+            <button type="button" aria-label="One more" onClick={() => setQty(q => Math.min(20, q + 1))} disabled={qty >= 20} style={stepBtn(qty >= 20)}>
+              <Plus size={22} />
+            </button>
+          </div>
         </div>
 
         <div
@@ -496,7 +507,7 @@ function PackLabelDialog({
             disabled={!canPrint}
             style={{ ...primaryBtn, minWidth: 180, opacity: canPrint ? 1 : 0.5, cursor: canPrint ? 'pointer' : 'not-allowed' }}
           >
-            <Printer size={18} /> Print label
+            <Printer size={18} /> Print {qty} label{qty === 1 ? '' : 's'}
           </button>
         </div>
       </motion.form>

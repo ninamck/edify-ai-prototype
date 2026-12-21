@@ -20,7 +20,7 @@ import {
   Boxes,
 } from 'lucide-react';
 import BenchLabels, { useBenchLabelJobs, type BenchPacks } from './BenchLabels';
-import type { PackIngredient } from './packLabels';
+import type { PackIngredient } from './shelfLifeLabels';
 import { queueLabelJob } from './labelJobs';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
@@ -408,7 +408,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   const benchPacks: BenchPacks = useMemo(() => {
     const toPack = (id: string): PackIngredient | null => {
       const ing = PRET_INGREDIENTS.find(i => i.id === id);
-      return ing ? { id, name: ing.name, unit: ing.canonicalUnit } : null;
+      return ing ? { id, name: ing.name } : null;
     };
     const nowIds = new Set((currentStep?.ingredients ?? []).map(i => i.id));
     const restIds = new Set(stepRecipes.flatMap(s => s.ingredients.map(i => i.id)).filter(id => !nowIds.has(id)));
