@@ -30,8 +30,6 @@ export type LabelJob = {
   passedAt: string;
   passedBy: string;
   prints: LabelPrint[];
-  /** The bench chose "Later" on the arrival card. */
-  parked: boolean;
 };
 
 const KEY = 'label-jobs';
@@ -66,14 +64,14 @@ export function lastPrint(job: LabelJob): LabelPrint | null {
 
 /** Queue or refresh a job. A job that has printed keeps its prints. */
 export function queueLabelJob(
-  job: Omit<LabelJob, 'prints' | 'parked'>,
+  job: Omit<LabelJob, 'prints'>,
 ) {
   update(jobs => {
     const existing = jobs.find(j => j.id === job.id);
-    if (!existing) return [...jobs, { ...job, prints: [], parked: false }];
+    if (!existing) return [...jobs, { ...job, prints: [] }];
     if (existing.qty === job.qty) return jobs;
     // A recount up sends the job back to the bench to print the difference.
-    return jobs.map(j => (j.id === job.id ? { ...j, qty: job.qty, parked: false } : j));
+    return jobs.map(j => (j.id === job.id ? { ...j, qty: job.qty } : j));
   });
 }
 
@@ -86,13 +84,9 @@ export function recordLabelPrint(id: string, qty: number, reprint = false) {
   const at = new Date().toISOString();
   update(jobs =>
     jobs.map(j =>
-      j.id === id ? { ...j, parked: false, prints: [...j.prints, { qty, at, ...(reprint ? { reprint } : {}) }] } : j,
+      j.id === id ? { ...j, prints: [...j.prints, { qty, at, ...(reprint ? { reprint } : {}) }] } : j,
     ),
   );
-}
-
-export function parkLabelJob(id: string) {
-  update(jobs => jobs.map(j => (j.id === id ? { ...j, parked: true } : j)));
 }
 
 export function formatHHMM(iso: string): string {

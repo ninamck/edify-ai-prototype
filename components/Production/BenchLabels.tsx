@@ -7,7 +7,6 @@ import {
   formatHHMM,
   labelsReady,
   lastPrint,
-  parkLabelJob,
   recordLabelPrint,
   stockPrinted,
   useLabelJobs,
@@ -40,9 +39,9 @@ type Dialog = { jobId: string; mode: 'print' | 'reprint' } | null;
 type LabelTab = 'food' | 'weighup';
 
 /**
- * The labeller's side of label printing, inside the bench stepper. A batch
- * that passes quality slides in as a card; the drawer holds everything still
- * to label and what's done today.
+ * The labeller's side of label printing, inside the bench stepper. Batches
+ * that pass quality land quietly in the drawer, counted on the Labels
+ * button; the drawer holds everything still to label and what's done today.
  */
 export default function BenchLabels({
   siteId,
@@ -65,73 +64,9 @@ export default function BenchLabels({
   const [tab, setTab] = useState<LabelTab>('food');
   const lastPacks = useLastPackLabels(siteId, benchId);
   const dialogJob = dialog ? [...todo, ...done].find(j => j.id === dialog.jobId) ?? null : null;
-  const arriving = todo.find(j => j.prints.length === 0 && !j.parked) ?? null;
-  const othersWaiting = todo.length - (arriving ? 1 : 0);
 
   return (
     <>
-      <AnimatePresence>
-        {arriving && !drawerOpen && !dialog && !packDialog && (
-          <motion.div
-            key={arriving.id}
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
-            transition={{ duration: 0.2 }}
-            role="region"
-            aria-label="Ready to label"
-            style={{
-              position: 'absolute',
-              right: 24,
-              bottom: 24,
-              width: 400,
-              zIndex: 40,
-              background: '#ffffff',
-              borderRadius: 16,
-              boxShadow: '0 18px 48px rgba(0,12,30,0.45)',
-              padding: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={iconDisc}>
-                <Tag size={16} />
-              </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text-secondary)' }}>
-                Ready to label
-              </span>
-            </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text-primary)', lineHeight: 1.25 }}>
-                {arriving.recipeName}
-              </div>
-              <div style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginTop: 4 }}>
-                {arriving.qty} passed quality at {formatHHMM(arriving.passedAt)}
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setDialog({ jobId: arriving.id, mode: 'print' })}
-                style={{ ...primaryBtn, flex: 1 }}
-              >
-                <Printer size={18} /> Print {arriving.qty} labels
-              </button>
-              <button type="button" onClick={() => parkLabelJob(arriving.id)} style={secondaryBtn}>
-                Later
-              </button>
-            </div>
-            {othersWaiting > 0 && (
-              <button type="button" onClick={() => onDrawerOpenChange(true)} style={linkBtn}>
-                {othersWaiting} more to label
-              </button>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <AnimatePresence>
         {drawerOpen && (
           <LabelsDrawer
@@ -826,20 +761,6 @@ const smallBtn: React.CSSProperties = {
   fontSize: 13,
   padding: '0 12px',
   borderRadius: 10,
-};
-
-const linkBtn: React.CSSProperties = {
-  alignSelf: 'flex-start',
-  border: 'none',
-  background: 'transparent',
-  padding: '4px 0',
-  minHeight: 32,
-  fontSize: 14,
-  fontWeight: 700,
-  color: 'var(--color-text-primary)',
-  textDecoration: 'underline',
-  cursor: 'pointer',
-  fontFamily: 'var(--font-primary)',
 };
 
 const iconBtn: React.CSSProperties = {
