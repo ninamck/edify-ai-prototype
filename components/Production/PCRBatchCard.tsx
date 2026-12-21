@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown,
@@ -17,6 +17,16 @@ import StyledSelect from '@/components/ui/StyledSelect';
 import { useRole } from './RoleContext';
 import { wasteLogUrlForBatch } from './wasteRouting';
 import { defaultOperatorForSite, operatorsForSite } from './pcrFixtures';
+import {
+  firstPrint,
+  formatHHMM,
+  labelsReady,
+  queueLabelJob,
+  stockPrinted,
+  useLabelJobs,
+  withdrawLabelJob,
+  type LabelJob,
+} from './labelJobs';
 import {
   getBench,
   getProductionItem,
@@ -112,6 +122,56 @@ export default function PCRBatchCard({
   const isDone = !!signed || !!failed;
   const lockedReadOnly = !canSign || isDone;
 
+  const [labelJobs] = useLabelJobs();
+  const labelJob = labelJobs.find(j => j.id === batch.id) ?? null;
+  const passedQty = Math.max(0, made - rejected);
+  const labelsOn = labelsReady(labelJob);
+
+  // The checker can leave this screen while the bench labels; coming back
+  // picks the review up from the label job.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || lockedReadOnly || !labelJob) return;
+    restored.current = true;
+    if (qualityCheck == null) {
+      setQualityCheck('pass');
+      setRejected(Math.max(0, made - labelJob.qty));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labelJob, lockedReadOnly]);
+
+  // Passing quality sends the good units to the bench to label. The checker
+  // ticks the label check only after the bench says the labels are on.
+  const prevQuality = useRef(qualityCheck);
+  useEffect(() => {
+    const wasPassed = prevQuality.current === 'pass';
+    prevQuality.current = qualityCheck;
+    if (lockedReadOnly || !requiresLabel || !item || !recipe || !bench) return;
+    if (qualityCheck === 'pass' && passedQty > 0) {
+      queueLabelJob({
+        id: batch.id,
+        siteId: item.siteId,
+        benchId: batch.benchId,
+        benchName: bench.name,
+        recipeId: recipe.id,
+        recipeName: recipe.name,
+        qty: passedQty,
+        passedAt: new Date().toISOString(),
+        passedBy: initialSigner,
+      });
+    } else if (labelJob && wasPassed) {
+      withdrawLabelJob(batch.id);
+      setLabelCheck(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qualityCheck, passedQty, lockedReadOnly]);
+
+  // A recount after the labels went on means they need checking again.
+  useEffect(() => {
+    if (lockedReadOnly || !labelJob) return;
+    if (labelCheck === 'pass' && !labelsOn) setLabelCheck(null);
+  }, [labelJob, labelCheck, labelsOn, lockedReadOnly]);
+
   // Auto-complete: when all required answers are provided AND the manager
   // is signing fresh (not already-done), fire the appropriate callback.
   // With the single Pass-only check box, failure is signalled by the
@@ -122,9 +182,10 @@ export default function PCRBatchCard({
     if (made <= 0) return;
     if (!madeBy) return;
     if (qualityCheck == null) return;
-    if (requiresLabel && labelCheck == null) return;
-
     const isFailure = rejected >= made;
+    // A batch rejected in full has nothing to label.
+    if (requiresLabel && labelCheck == null && !isFailure) return;
+
     const draft: PCRDraft = {
       batchId: batch.id,
       made,
@@ -196,6 +257,7 @@ export default function PCRBatchCard({
                 <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{draft.rejected}</strong>
               </>
             )}
+            {labelJob?.appliedAt && <> · labels on {formatHHMM(labelJob.appliedAt)}</>}
           </div>
         </div>
         {failed && (
@@ -325,8 +387,15 @@ export default function PCRBatchCard({
             <CheckPill
               value={labelCheck}
               onChange={setLabelCheck}
-              disabled={lockedReadOnly}
+              disabled={lockedReadOnly || (labelCheck !== 'pass' && (!labelsOn || qualityCheck !== 'pass'))}
             />
+            {!isDone && (
+              <LabelStatus
+                job={labelJob}
+                benchName={bench.name}
+                qualityPassed={qualityCheck === 'pass' && passedQty > 0}
+              />
+            )}
           </FormField>
         )}
       </div>
@@ -348,6 +417,72 @@ export default function PCRBatchCard({
 }
 
 // ─── Sub-bits ────────────────────────────────────────────────────────────────
+
+/** Where the labels are, so the checker knows when the label check opens. */
+function LabelStatus({
+  job,
+  benchName,
+  qualityPassed,
+}: {
+  job: LabelJob | null;
+  benchName: string;
+  qualityPassed: boolean;
+}) {
+  let text: string;
+  let tone: 'muted' | 'waiting' | 'done' = 'waiting';
+  if (!qualityPassed) {
+    text = `Labels print at ${benchName} once quality passes`;
+    tone = 'muted';
+  } else if (!job) {
+    text = `Sending to ${benchName}`;
+  } else {
+    const printed = stockPrinted(job);
+    const first = firstPrint(job);
+    if (printed === 0) {
+      text = `Waiting for ${benchName} to print ${job.qty}`;
+    } else if (printed < job.qty) {
+      text = `Recounted: ${job.qty - printed} more to print at ${benchName}`;
+    } else if (!job.appliedAt) {
+      text = printed > job.qty
+        ? `Recounted: ${printed - job.qty} spare to bin at ${benchName}`
+        : `${printed} printed ${formatHHMM(first!.at)}, not on yet`;
+    } else {
+      tone = 'done';
+      text = `${job.qty} on at ${formatHHMM(job.appliedAt)}${printed > job.qty ? `, ${printed - job.qty} spare binned` : ''}. Check them.`;
+    }
+  }
+  const color =
+    tone === 'done' ? 'var(--color-success)' : tone === 'waiting' ? 'var(--color-warning)' : 'var(--color-text-muted)';
+  return (
+    <span
+      role="status"
+      style={{
+        fontSize: 11,
+        fontWeight: 600,
+        lineHeight: 1.35,
+        color,
+        display: 'inline-flex',
+        alignItems: 'flex-start',
+        gap: 6,
+      }}
+    >
+      {tone !== 'muted' && (
+        <span
+          aria-hidden
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            background: tone === 'waiting' ? '#B45309' : color,
+            flexShrink: 0,
+            marginTop: 4,
+          }}
+        />
+      )}
+      {text}
+    </span>
+  );
+}
 
 function FormField({
   label,

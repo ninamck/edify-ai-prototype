@@ -14,10 +14,13 @@ import {
   Play,
   Settings,
   Sparkles,
+  Tag,
   TrendingUp,
   X,
   Boxes,
 } from 'lucide-react';
+import BenchLabels, { useBenchLabelJobs } from './BenchLabels';
+import { queueLabelJob } from './labelJobs';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
 import BenchCleanTakeover, { benchCleanSlotAt, logBenchClean, nowInMinutes } from './BenchCleanTakeover';
@@ -286,6 +289,8 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     benchName: string;
   } | null>(null);
   const [cleanedSlot, setCleanedSlot] = useState<number | null>(null);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const benchLabels = useBenchLabelJobs(siteId, selectedBenchId);
 
   // Live sidebar width — the modal's left edge tracks this so the rail
   // remains visible whether the sidebar is expanded (240px) or
@@ -321,6 +326,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     setTimerSeconds(150);
     setPaused(false);
     setPdfPage(1);
+    setLabelsOpen(false);
   }, [open]);
 
   // Escape closes the modal; matches the rest of the app's modal pattern.
@@ -439,6 +445,25 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     logBenchClean({ siteId, bench: benchClean.benchName, date, dueAt: benchClean.dueAt, secondsOver });
     if (benchClean.slot != null) setCleanedSlot(benchClean.slot);
     setBenchClean(null);
+  }
+
+  const onBench = open && !hotMode && !!selectedBench && !!selectedRunId;
+
+  // Demo only: stands in for a team leader passing quality on the PCR screen.
+  function startDemoLabelJob() {
+    if (!currentStep || !selectedBench) return;
+    const { line } = currentStep;
+    queueLabelJob({
+      id: `demo-${line.item.id}-${Date.now()}`,
+      siteId,
+      benchId: selectedBench.id,
+      benchName: selectedBench.name,
+      recipeId: line.recipe.id,
+      recipeName: line.recipe.name,
+      qty: Math.max(1, line.effectivePlanned),
+      passedAt: new Date().toISOString(),
+      passedBy: 'Team leader',
+    });
   }
 
   function startStepper(benchId: string, runId: string) {
@@ -561,6 +586,9 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                   : null
             }
             onDemoBenchClean={working && !benchClean ? startDemoClean : null}
+            onDemoLabelJob={working ? startDemoLabelJob : null}
+            labelsToDo={onBench ? benchLabels.todo.length : null}
+            onOpenLabels={() => setLabelsOpen(true)}
           />
 
           <div
@@ -584,6 +612,15 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                     : undefined
                 }
                 onDone={finishClean}
+              />
+            )}
+            {onBench && selectedBench && (
+              <BenchLabels
+                siteId={siteId}
+                benchId={selectedBench.id}
+                benchName={selectedBench.name}
+                drawerOpen={labelsOpen}
+                onDrawerOpenChange={setLabelsOpen}
               />
             )}
             {hotMode ? (
@@ -641,6 +678,9 @@ function StepperTopBar({
   onClose,
   onChangeSelection,
   onDemoBenchClean,
+  onDemoLabelJob,
+  labelsToDo,
+  onOpenLabels,
 }: {
   subtitle: string;
   date: string;
@@ -648,6 +688,11 @@ function StepperTopBar({
   onChangeSelection: (() => void) | null;
   /** Demo only: start a bench clean now instead of waiting for the half hour. */
   onDemoBenchClean: (() => void) | null;
+  /** Demo only: pass quality on the current recipe so its labels arrive. */
+  onDemoLabelJob: (() => void) | null;
+  /** Batches waiting for labels on this bench; null when no bench is open. */
+  labelsToDo: number | null;
+  onOpenLabels: () => void;
 }) {
   return (
     <div
@@ -710,6 +755,74 @@ function StepperTopBar({
           }}
         >
           <Sparkles size={13} /> Demo: bench clean
+        </button>
+      )}
+
+      {onDemoLabelJob && (
+        <button
+          type="button"
+          onClick={onDemoLabelJob}
+          title="Demo only: pass quality on this recipe so its labels arrive"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 14px',
+            borderRadius: 10,
+            background: 'transparent',
+            color: '#ffffff',
+            border: '1.5px dashed rgba(255,255,255,0.6)',
+            fontSize: 12,
+            fontWeight: 700,
+            fontFamily: 'var(--font-primary)',
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={13} /> Demo: quality passed
+        </button>
+      )}
+
+      {labelsToDo != null && (
+        <button
+          type="button"
+          onClick={onOpenLabels}
+          aria-label={labelsToDo > 0 ? `Labels, ${labelsToDo} to label` : 'Labels'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 14px',
+            borderRadius: 10,
+            background: '#ffffff',
+            color: 'var(--color-bg-nav)',
+            border: 'none',
+            fontSize: 12,
+            fontWeight: 700,
+            fontFamily: 'var(--font-primary)',
+            cursor: 'pointer',
+          }}
+        >
+          <Tag size={13} /> Labels
+          {labelsToDo > 0 && (
+            <span
+              style={{
+                minWidth: 20,
+                height: 20,
+                padding: '0 6px',
+                borderRadius: 10,
+                background: '#FFD27A',
+                color: 'var(--color-bg-nav)',
+                fontSize: 12,
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {labelsToDo}
+            </span>
+          )}
         </button>
       )}
 
