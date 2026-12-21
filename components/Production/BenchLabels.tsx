@@ -13,6 +13,7 @@ import {
   useLabelJobs,
   type LabelJob,
 } from './labelJobs';
+import { lastWeighUpPrint, useWeighUpPrints, type WeighUpLine } from './WeighUpLabels';
 /** Jobs for one bench: still to do (oldest first) and done today. */
 export function useBenchLabelJobs(siteId: string, benchId: string | null) {
   const [jobs] = useLabelJobs();
@@ -27,6 +28,7 @@ export function useBenchLabelJobs(siteId: string, benchId: string | null) {
 }
 
 type Dialog = { jobId: string; mode: 'print' | 'reprint' } | null;
+type LabelTab = 'food' | 'weighup';
 
 /**
  * The labeller's side of label printing, inside the bench stepper. A batch
@@ -39,15 +41,19 @@ export default function BenchLabels({
   benchName,
   drawerOpen,
   onDrawerOpenChange,
+  weighUp,
 }: {
   siteId: string;
   benchId: string;
   benchName: string;
   drawerOpen: boolean;
   onDrawerOpenChange: (open: boolean) => void;
+  /** Weigh-up tubs for the recipes in this run. */
+  weighUp: WeighUpLine[];
 }) {
   const { todo, done } = useBenchLabelJobs(siteId, benchId);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [tab, setTab] = useState<LabelTab>('food');
   const dialogJob = dialog ? [...todo, ...done].find(j => j.id === dialog.jobId) ?? null : null;
   const arriving = todo.find(j => j.prints.length === 0 && !j.parked) ?? null;
   const othersWaiting = todo.length - (arriving ? 1 : 0);
@@ -125,6 +131,9 @@ export default function BenchLabels({
             onClose={() => onDrawerOpenChange(false)}
             onPrint={(job, mode) => setDialog({ jobId: job.id, mode })}
             suspended={!!dialog}
+            tab={tab}
+            onTab={setTab}
+            weighUp={weighUp}
           />
         )}
       </AnimatePresence>
@@ -152,6 +161,9 @@ function LabelsDrawer({
   onClose,
   onPrint,
   suspended,
+  tab,
+  onTab,
+  weighUp,
 }: {
   benchName: string;
   todo: LabelJob[];
@@ -160,8 +172,13 @@ function LabelsDrawer({
   onPrint: (job: LabelJob, mode: 'print' | 'reprint') => void;
   /** The print window is open on top; it owns Escape. */
   suspended: boolean;
+  tab: LabelTab;
+  onTab: (tab: LabelTab) => void;
+  weighUp: WeighUpLine[];
 }) {
   useEscape(onClose, !suspended);
+  const { printed } = useWeighUpPrints();
+  const weighUpToPrint = weighUp.filter(l => !printed[l.id]?.length).length;
 
   return (
     <motion.div
@@ -205,7 +222,75 @@ function LabelsDrawer({
         </button>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div role="tablist" aria-label="Label type" style={{ display: 'flex', gap: 6, padding: '12px 20px 0' }}>
+        {(
+          [
+            ['food', 'Food labels', todo.length],
+            ['weighup', 'Weigh-up labels', weighUpToPrint],
+          ] as const
+        ).map(([id, label, count]) => {
+          const on = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`labels-tab-${id}`}
+              aria-selected={on}
+              aria-controls="labels-panel"
+              onClick={() => onTab(id)}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                borderRadius: 10,
+                border: on ? '1.5px solid var(--color-accent-active)' : '1.5px solid var(--color-border-subtle)',
+                background: on ? 'var(--color-accent-active)' : '#ffffff',
+                color: on ? '#ffffff' : 'var(--color-text-primary)',
+                fontSize: 14,
+                fontWeight: 700,
+                fontFamily: 'var(--font-primary)',
+                cursor: 'pointer',
+              }}
+            >
+              {label}
+              {count > 0 && (
+                <span
+                  aria-label={`${count} to print`}
+                  style={{
+                    minWidth: 22,
+                    height: 22,
+                    padding: '0 6px',
+                    borderRadius: 11,
+                    background: on ? '#FFD27A' : 'var(--color-bg-nav)',
+                    color: on ? 'var(--color-bg-nav)' : '#ffffff',
+                    fontSize: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id="labels-panel"
+        role="tabpanel"
+        aria-labelledby={`labels-tab-${tab}`}
+        style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 22 }}
+      >
+        {tab === 'weighup' ? (
+          <WeighUpPanel lines={weighUp} />
+        ) : (
+        <>
         <section>
           <h3 style={sectionTitle}>To label</h3>
           {todo.length === 0 ? (
@@ -259,8 +344,79 @@ function LabelsDrawer({
             </div>
           </section>
         )}
+        </>
+        )}
       </div>
     </motion.div>
+  );
+}
+
+/** Tub labels for this run's weigh-up ingredients. One label per tub. */
+function WeighUpPanel({ lines }: { lines: WeighUpLine[] }) {
+  const { printed, print } = useWeighUpPrints();
+  const toPrint = lines.filter(l => !printed[l.id]?.length);
+
+  if (lines.length === 0) {
+    return (
+      <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+        Nothing in this run needs weighing up.
+      </p>
+    );
+  }
+
+  return (
+    <section>
+      <h3 style={sectionTitle}>This run · one label per tub</h3>
+      {toPrint.length > 0 && (
+        <button
+          type="button"
+          onClick={() => print(Object.fromEntries(toPrint.map(l => [l.id, 1])))}
+          style={{ ...primaryBtn, width: '100%', marginBottom: 6 }}
+        >
+          <Printer size={18} /> Print {toPrint.length} label{toPrint.length === 1 ? '' : 's'}
+        </button>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {lines.map(line => {
+          const last = lastWeighUpPrint(printed, line.id);
+          return (
+            <div
+              key={line.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 0',
+                borderBottom: '1px solid var(--color-border-subtle)',
+              }}
+            >
+              {last ? (
+                <CheckCircle2 size={18} color="var(--color-success)" style={{ flexShrink: 0 }} />
+              ) : (
+                <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, border: '1.5px solid var(--color-border)', flexShrink: 0 }} />
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                  {line.ingredient} · {line.amount}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                  For {line.forName}
+                  {last && ` · printed ${formatHHMM(last.at)}`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => print({ [line.id]: 1 })}
+                aria-label={`${last ? 'Reprint' : 'Print'} label for ${line.ingredient}, ${line.forName}`}
+                style={smallBtn}
+              >
+                {last ? 'Reprint' : 'Print'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

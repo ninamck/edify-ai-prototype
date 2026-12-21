@@ -20,6 +20,7 @@ import {
   Boxes,
 } from 'lucide-react';
 import BenchLabels, { useBenchLabelJobs } from './BenchLabels';
+import { weighUpLinesFor } from './WeighUpLabels';
 import { queueLabelJob } from './labelJobs';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
@@ -401,6 +402,11 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
     }));
   }, [selectedBenchId, selectedRunId, lines, runsForSelectedBench]);
 
+  const runWeighUp = useMemo(
+    () => weighUpLinesFor(stepRecipes.map(s => s.line), siteId, date),
+    [stepRecipes, siteId, date],
+  );
+
   const totalRecipes = stepRecipes.length;
   const currentStep = stepRecipes[stepIndex] ?? null;
   const completedCount = completedIds.size;
@@ -621,6 +627,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                 benchName={selectedBench.name}
                 drawerOpen={labelsOpen}
                 onDrawerOpenChange={setLabelsOpen}
+                weighUp={runWeighUp}
               />
             )}
             {hotMode ? (

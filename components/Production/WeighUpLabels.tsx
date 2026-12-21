@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, Printer, Tag, X } from 'lucide-react';
 import { usePretState } from '@/components/Pret/pretStore';
+import { componentPrepWork, getIngredient, getRecipe, ingredientUsageFor } from './fixtures';
 import { formatHHMM } from './labelJobs';
+import type { PlanLine } from './PlanStore';
 
 /** One tub to weigh up: an ingredient for one recipe on the day's plan. */
 export type WeighUpLine = {
@@ -14,8 +16,88 @@ export type WeighUpLine = {
   forName: string;
 };
 
+/**
+ * Every "Weigh up" ingredient in the given plan lines, one per recipe or
+ * sub-recipe. Ids are stable per site and day, so the run sheet and the
+ * bench stepper share what's been printed.
+ */
+export function weighUpLinesFor(plan: PlanLine[], siteId: string, date: string): WeighUpLine[] {
+  const sorted = plan
+    .filter(l => l.effectivePlanned > 0)
+    .sort((a, b) =>
+      a.recipe.category !== b.recipe.category
+        ? a.recipe.category.localeCompare(b.recipe.category)
+        : a.recipe.name.localeCompare(b.recipe.name),
+    );
+  const out: WeighUpLine[] = [];
+  for (const line of sorted) {
+    const recipe = line.recipe;
+    const rids = [recipe.id, ...(recipe.subRecipes ?? []).map(s => s.recipeId)];
+    for (const rid of rids) {
+      const totals = new Map<string, { name: string; qty: number; unit: 'g' | 'ml' | 'unit'; weighUp: boolean }>();
+      for (const usage of ingredientUsageFor(rid)) {
+        const ingredient = getIngredient(usage.ingredientId);
+        const weighUp = componentPrepWork(usage.prepWorkOverride, ingredient).some(p => p.workType === 'weigh-up');
+        const t = totals.get(usage.ingredientId);
+        if (t) {
+          t.qty += usage.quantityPerUnit * line.effectivePlanned;
+          t.weighUp ||= weighUp;
+        } else {
+          totals.set(usage.ingredientId, {
+            name: ingredient?.name ?? usage.ingredientId,
+            qty: usage.quantityPerUnit * line.effectivePlanned,
+            unit: usage.unit,
+            weighUp,
+          });
+        }
+      }
+      const forName = rid === recipe.id ? recipe.name : `${getRecipe(rid)?.name ?? rid} (${recipe.name})`;
+      for (const [ingredientId, t] of [...totals].sort((a, b) => b[1].qty - a[1].qty)) {
+        if (!t.weighUp) continue;
+        out.push({
+          id: `${siteId}:${date}:${line.item.id}:${rid}:${ingredientId}`,
+          ingredient: t.name,
+          amount: formatAmount(t.qty, t.unit),
+          forName,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function formatAmount(q: number, unit: 'g' | 'ml' | 'unit'): string {
+  if (unit === 'unit') return Math.round(q).toLocaleString('en-GB');
+  if (q >= 1000) {
+    const v = q / 1000;
+    return `${v.toLocaleString('en-GB', { maximumFractionDigits: 1 })}${unit === 'g' ? 'kg' : 'L'}`;
+  }
+  return `${Math.round(q).toLocaleString('en-GB')}${unit}`;
+}
+
 type Printed = Record<string, { qty: number; at: string }[]>;
 const NONE: Printed = {};
+
+/** What's been printed, keyed by line id, and a way to print more. */
+export function useWeighUpPrints() {
+  const [printed, setPrinted] = usePretState<Printed>('weighup-labels', NONE);
+  const print = useCallback(
+    (qtyById: Record<string, number>) => {
+      const at = new Date().toISOString();
+      setPrinted(prev => {
+        const next = { ...prev };
+        for (const [id, qty] of Object.entries(qtyById)) next[id] = [...(next[id] ?? []), { qty, at }];
+        return next;
+      });
+    },
+    [setPrinted],
+  );
+  return { printed, print };
+}
+
+export function lastWeighUpPrint(printed: Printed, id: string) {
+  return printed[id]?.at(-1) ?? null;
+}
 
 /**
  * Weigh-up labels from the ingredient summary, sent to the back-of-house
@@ -23,17 +105,12 @@ const NONE: Printed = {};
  * default; the printer holds the label format.
  */
 export default function WeighUpLabelsButton({ lines }: { lines: WeighUpLine[] }) {
-  const [printed, setPrinted] = usePretState<Printed>('weighup-labels', NONE);
+  const { printed, print: record } = useWeighUpPrints();
   const [open, setOpen] = useState(false);
   const printedCount = lines.filter(l => printed[l.id]?.length).length;
 
   function print(qtyById: Record<string, number>) {
-    const at = new Date().toISOString();
-    setPrinted(prev => {
-      const next = { ...prev };
-      for (const [id, qty] of Object.entries(qtyById)) next[id] = [...(next[id] ?? []), { qty, at }];
-      return next;
-    });
+    record(qtyById);
     setOpen(false);
   }
 
