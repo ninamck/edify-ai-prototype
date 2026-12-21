@@ -6,7 +6,7 @@ import { CheckCircle2, Minus, Plus, Printer, Tag, X } from 'lucide-react';
 import {
   formatHHMM,
   labelsReady,
-  markLabelsOn,
+  lastPrint,
   parkLabelJob,
   recordLabelPrint,
   stockPrinted,
@@ -19,7 +19,9 @@ export function useBenchLabelJobs(siteId: string, benchId: string | null) {
   return useMemo(() => {
     const mine = jobs.filter(j => j.siteId === siteId && j.benchId === benchId);
     const todo = mine.filter(j => !labelsReady(j)).sort((a, b) => a.passedAt.localeCompare(b.passedAt));
-    const done = mine.filter(j => labelsReady(j)).sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''));
+    const done = mine
+      .filter(j => labelsReady(j))
+      .sort((a, b) => (lastPrint(b)?.at ?? '').localeCompare(lastPrint(a)?.at ?? ''));
     return { todo, done };
   }, [jobs, siteId, benchId]);
 }
@@ -225,6 +227,7 @@ function LabelsDrawer({
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {done.map(job => {
                 const reprints = job.prints.filter(p => p.reprint).reduce((s, p) => s + p.qty, 0);
+                const spare = stockPrinted(job) - job.qty;
                 return (
                   <div
                     key={job.id}
@@ -242,8 +245,9 @@ function LabelsDrawer({
                         {job.recipeName}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
-                        {job.qty} on at {formatHHMM(job.appliedAt!)}
+                        {job.qty} printed at {formatHHMM(lastPrint(job)!.at)}
                         {reprints > 0 && ` · ${reprints} reprinted`}
+                        {spare > 0 && ` · recounted, bin ${spare} spare`}
                       </div>
                     </div>
                     <button type="button" onClick={() => onPrint(job, 'reprint')} style={smallBtn}>
@@ -263,40 +267,16 @@ function LabelsDrawer({
 function TodoRow({ job, onPrint }: { job: LabelJob; onPrint: (job: LabelJob, mode: 'print' | 'reprint') => void }) {
   const printed = stockPrinted(job);
   const toPrint = job.qty - printed;
-  const spare = printed - job.qty;
 
-  let status: string;
-  let action: React.ReactNode;
-  if (printed === 0) {
-    status = `${job.qty} passed quality at ${formatHHMM(job.passedAt)}`;
-    action = (
-      <button type="button" onClick={() => onPrint(job, 'print')} style={{ ...primaryBtn, width: '100%' }}>
-        <Printer size={18} /> Print {job.qty} labels
-      </button>
-    );
-  } else if (toPrint > 0) {
-    status = `Recounted to ${job.qty}. ${printed} already printed.`;
-    action = (
-      <button type="button" onClick={() => onPrint(job, 'print')} style={{ ...primaryBtn, width: '100%' }}>
-        <Printer size={18} /> Print {toPrint} more
-      </button>
-    );
-  } else {
-    status =
-      spare > 0
-        ? `Recounted to ${job.qty}. Bin ${spare} spare label${spare === 1 ? '' : 's'} so none end up on the wrong product.`
-        : `${printed} printed at ${formatHHMM(job.prints[0].at)}. Stick them on, then confirm.`;
-    action = (
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={() => markLabelsOn(job.id)} style={{ ...primaryBtn, flex: 1 }}>
-          <CheckCircle2 size={18} /> {spare > 0 ? 'Spares binned, labels on' : 'Labels on'}
-        </button>
-        <button type="button" onClick={() => onPrint(job, 'reprint')} style={secondaryBtn}>
-          Reprint
-        </button>
-      </div>
-    );
-  }
+  const status =
+    printed === 0
+      ? `${job.qty} passed quality at ${formatHHMM(job.passedAt)}`
+      : `Recounted to ${job.qty}. ${printed} already printed.`;
+  const action = (
+    <button type="button" onClick={() => onPrint(job, 'print')} style={{ ...primaryBtn, width: '100%' }}>
+      <Printer size={18} /> {printed === 0 ? `Print ${job.qty} labels` : `Print ${toPrint} more`}
+    </button>
+  );
 
   return (
     <div

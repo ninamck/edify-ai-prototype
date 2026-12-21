@@ -26,6 +26,7 @@ import {
 } from './fixtures';
 import { usePlan, type PlanLine } from './PlanStore';
 import StepperLauncher from './StepperLauncher';
+import WeighUpLabelsButton, { type WeighUpLine } from './WeighUpLabels';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Run sheet — two layers, one source of truth
@@ -286,6 +287,23 @@ export default function RunSheetView({
     0,
   );
 
+  const weighUpLines = useMemo<WeighUpLine[]>(
+    () =>
+      ingredientGroups.flatMap(g =>
+        g.components.flatMap(c =>
+          c.ingredients
+            .filter(i => i.prepTags.includes('weigh-up'))
+            .map(i => ({
+              id: `${siteId}:${date}:${g.itemId}:${c.recipeId}:${i.ingredientId}`,
+              ingredient: i.name,
+              amount: formatQty(i.totalQty, i.unit),
+              forName: c.isSubRecipe ? `${c.name} (${g.recipeName})` : g.recipeName,
+            })),
+        ),
+      ),
+    [ingredientGroups, siteId, date],
+  );
+
   const handlePrint = () => {
     const siteName = getSite(siteId)?.name ?? siteId;
     printRunSheet(view, visibleGroups, date, siteName);
@@ -358,8 +376,9 @@ export default function RunSheetView({
             title={`Print the ${view === 'ingredients' ? 'ingredients & quantities' : 'task assignment'} sheet`}
           >
             <Printer size={15} />
-            Print
+            Print sheet
           </button>
+          {view === 'ingredients' && <WeighUpLabelsButton lines={weighUpLines} />}
           <StepperLauncher siteId={siteId} date={date} variant="ghost" />
         </div>
       </div>

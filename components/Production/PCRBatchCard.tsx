@@ -18,9 +18,9 @@ import { useRole } from './RoleContext';
 import { wasteLogUrlForBatch } from './wasteRouting';
 import { defaultOperatorForSite, operatorsForSite } from './pcrFixtures';
 import {
-  firstPrint,
   formatHHMM,
   labelsReady,
+  lastPrint,
   queueLabelJob,
   stockPrinted,
   useLabelJobs,
@@ -141,7 +141,7 @@ export default function PCRBatchCard({
   }, [labelJob, lockedReadOnly]);
 
   // Passing quality sends the good units to the bench to label. The checker
-  // ticks the label check only after the bench says the labels are on.
+  // ticks the label check only after the bench has printed them.
   const prevQuality = useRef(qualityCheck);
   useEffect(() => {
     const wasPassed = prevQuality.current === 'pass';
@@ -166,7 +166,7 @@ export default function PCRBatchCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qualityCheck, passedQty, lockedReadOnly]);
 
-  // A recount after the labels went on means they need checking again.
+  // A recount after printing means the labels need checking again.
   useEffect(() => {
     if (lockedReadOnly || !labelJob) return;
     if (labelCheck === 'pass' && !labelsOn) setLabelCheck(null);
@@ -257,7 +257,7 @@ export default function PCRBatchCard({
                 <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{draft.rejected}</strong>
               </>
             )}
-            {labelJob?.appliedAt && <> · labels on {formatHHMM(labelJob.appliedAt)}</>}
+            {labelJob && labelsReady(labelJob) && <> · labels printed {formatHHMM(lastPrint(labelJob)!.at)}</>}
           </div>
         </div>
         {failed && (
@@ -437,18 +437,13 @@ function LabelStatus({
     text = `Sending to ${benchName}`;
   } else {
     const printed = stockPrinted(job);
-    const first = firstPrint(job);
     if (printed === 0) {
       text = `Waiting for ${benchName} to print ${job.qty}`;
     } else if (printed < job.qty) {
       text = `Recounted: ${job.qty - printed} more to print at ${benchName}`;
-    } else if (!job.appliedAt) {
-      text = printed > job.qty
-        ? `Recounted: ${printed - job.qty} spare to bin at ${benchName}`
-        : `${printed} printed ${formatHHMM(first!.at)}, not on yet`;
     } else {
       tone = 'done';
-      text = `${job.qty} on at ${formatHHMM(job.appliedAt)}${printed > job.qty ? `, ${printed - job.qty} spare binned` : ''}. Check them.`;
+      text = `${job.qty} printed ${formatHHMM(lastPrint(job)!.at)}${printed > job.qty ? `, ${printed - job.qty} spare to bin` : ''}. Check them.`;
     }
   }
   const color =
