@@ -4,12 +4,12 @@ import { useCallback, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 import s from './basket.module.css';
 import { Badge, Button, DeleteIconButton, Dialog, QuantityStepper, cx } from './ui';
-import { REASONS, REASON_PROMPTS, editDirection, lastUseText, lineStatus, needsReason, orderFigure, packContents, shortFrom, stockFigure } from './logic';
+import { REASONS, REASON_PROMPTS, editDirection, lastUseText, lineStatus, needsReason, orderFigure, packContents, packFigure, shortFrom } from './logic';
 import { formatMoney, formatTime, weekdayLong, weekdayShort } from './format';
 import type { BasketLine, BasketOrder } from './types';
 import type { Clash, LineReasons, OtherChange, SinceLastLooked } from './useBasket';
 import LineWhy from './LineWhy';
-import type { Recall } from '@/components/Pret/recall/recallStore';
+import { lotOf, type Recall } from '@/components/Pret/recall/recallStore';
 
 type RowProps = {
   line: BasketLine;
@@ -103,7 +103,7 @@ export default function BasketLineRow(props: RowProps) {
               <Badge tone="bad">Recalled</Badge>
             </div>
             <p className={s.removedNote}>
-              {r.raisedBy.split(' ')[0]} recalled batch {r.batch} at {formatTime(new Date(r.raisedAt))}. You can&apos;t order this until she lifts it.
+              {r.raisedBy.split(' ')[0]} recalled {lotOf(r)} at {formatTime(new Date(r.raisedAt))}. You can&apos;t order this until she lifts it.
             </p>
           </div>
         </div>
@@ -208,7 +208,7 @@ export default function BasketLineRow(props: RowProps) {
         <div className={cx(s.cell, s.hideMobile)}>
           {line.onHand === null ? (
             <><span aria-hidden>–</span><span className={s.srOnly}>Not known</span></>
-          ) : stockFigure(line.onHand, line)}
+          ) : packFigure(line.onHand, line)}
         </div>
         <div className={cx(s.cellMuted, s.hideMobile)}>{lastUseText(line)}</div>
         <div className={s.orderCell}>

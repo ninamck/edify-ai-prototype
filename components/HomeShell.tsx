@@ -13,7 +13,7 @@ import PlaytomicDashboard from '@/components/Dashboard/PlaytomicDashboard';
 import PlatoDashboard from '@/components/Dashboard/PlatoDashboard';
 import CulinaryCollectiveDashboard from '@/components/Dashboard/CulinaryCollective/CulinaryCollectiveDashboard';
 import MorningBriefingTimeline from '@/components/Feed/MorningBriefingTimeline';
-import BriefingDrawer, { briefingLabelForPhase } from '@/components/Feed/BriefingDrawer';
+import BriefingDrawer from '@/components/Feed/BriefingDrawer';
 import NoteForEdifyPopup from '@/components/Feed/NoteForEdifyPopup';
 import RightPanelSheetOverlay from '@/components/RightPanel/RightPanelSheetOverlay';
 import MobileInsightsBar from '@/components/MobileInsightsBar';
@@ -152,10 +152,14 @@ export default function HomeShell() {
       ? flowParam
       : undefined;
 
+  // `/?say=…` opens the Command Centre with that text in the composer
+  // (e.g. "Add a daily task: " from Tasks and checklists).
+  const [composerSeed] = useState(() => searchParams?.get('say') ?? undefined);
+
   // Strip the ?flow=… param after it's been read so a reload doesn't re-trigger the flow.
   useEffect(() => {
-    if (autoStartFlow) router.replace('/');
-  }, [autoStartFlow, router]);
+    if (autoStartFlow || composerSeed) router.replace('/');
+  }, [autoStartFlow, composerSeed, router]);
 
   const [shellView, setShellView] = useState<ShellViewMode>('command-centre');
   const briefingRole = useDemoBriefingRole();
@@ -299,7 +303,7 @@ export default function HomeShell() {
   }, [mobileInsightsOpen]);
 
   if (isMobileShell) {
-    return <MobileShell />;
+    return <MobileShell composerSeed={composerSeed} />;
   }
 
   const currentLayout = layoutByRole[briefingRole] ?? [];
@@ -573,8 +577,6 @@ export default function HomeShell() {
         onShellViewChange={setShellView}
         phaseOverride={phaseOverride}
         onPhaseOverrideChange={setPhaseOverride}
-        briefingLabel={briefingLabelForPhase(effectivePhase).title}
-        onOpenBriefing={() => setBriefingOpen(true)}
       />
       <div
         style={{
@@ -646,6 +648,7 @@ export default function HomeShell() {
                 onAddToDashboard={addPinnedChart}
                 onViewDashboard={() => setShellView('dashboard')}
                 autoStartFlow={autoStartFlow}
+                composerSeed={composerSeed}
                 enableNoteCapture
                 pinTargets={rolesPinTargets}
                 defaultPinTargetId={rolesPinTargets?.[0]?.id}

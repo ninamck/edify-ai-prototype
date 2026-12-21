@@ -10,6 +10,7 @@ import { firstName, MANAGER_ROLES, shopName, teamAt, type TeamMember } from '@/c
 import AskEdify, { Chips, Dock, LAVENDER, NAVY, PALE, primaryBtn, recheckFor, srOnly, type AskContext, type AskStart, type OrderMove, type Short } from './AskEdify';
 import { CUTOFF, DAY, FORECAST_CHECK, FRIDGE_LIMIT, groupsOf, hm, hourlyForecast, RECALL, toMin, type ChangeGroup, type Plan, type PlanItem, type Reading, type Rush } from './planner';
 import { TomorrowCard, TomorrowCheck } from './Tomorrow';
+import ClaimCards, { useClaimAsks } from './ClaimCards';
 import type { Tomorrow } from './tomorrowData';
 
 /**
@@ -67,6 +68,7 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
   const panelOpen = !!ask || checking;
   const [showChanges, setShowChanges] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const claimJobs = useClaimAsks(siteId)?.jobs ?? 0;
 
   useEffect(() => {
     if (!toast) return;
@@ -129,7 +131,7 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
   };
 
   const changes = plan.log.reduce((n, l) => n + l.changes.filter(c => !c.undone).length, 0);
-  const words = headlineFor({ plan, now, siteId, me, g, lateN: late.length, salesGroup, handover, leadName, shiftEnd, left: shiftItems.length + (hero ? 1 : 0) + lateCards.length });
+  const words = headlineFor({ plan, now, siteId, me, g, lateN: late.length, claimJobs, salesGroup, handover, leadName, shiftEnd, left: shiftItems.length + (hero ? 1 : 0) + lateCards.length });
   const hidden = panelOpen && !wide ? { 'aria-hidden': true as const } : {};
   const assign: Assign | undefined = onAssign && MANAGER_ROLES.includes(role as TeamMember['role'])
     ? { people: teamAt(siteId).map(m => firstName(m.name)).filter(n => n !== me), onAssign }
@@ -145,7 +147,7 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
 
   const heroCard = hero
     ? <HeroCard item={hero} now={now} isNow={g.now.includes(hero)} me={me} wide={wide} onTick={onTick} onUndo={onUndo} onAction={onAction} />
-    : <Card><p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Nothing needs you right now.</p></Card>;
+    : claimJobs ? null : <Card><p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Nothing needs you right now.</p></Card>;
 
   let work: ReactNode;
   if (recall) {
@@ -212,6 +214,8 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
       </>
     );
   }
+
+  work = <><ClaimCards siteId={siteId} />{work}</>;
 
   const record = (
     <>
@@ -381,15 +385,15 @@ export default function ShopHome({ plan, siteId, now, today, name, role, tomorro
 
 // ── Words ───────────────────────────────────────────────────────────
 
-function headlineFor({ plan, now, siteId, me, g, lateN, salesGroup, handover, leadName, shiftEnd, left }: {
-  plan: Plan; now: number; siteId: string; me: string; g: ReturnType<typeof groupsOf>; lateN: number;
+function headlineFor({ plan, now, siteId, me, g, lateN, claimJobs, salesGroup, handover, leadName, shiftEnd, left }: {
+  plan: Plan; now: number; siteId: string; me: string; g: ReturnType<typeof groupsOf>; lateN: number; claimJobs: number;
   salesGroup?: ChangeGroup; handover: boolean; leadName: string | null; shiftEnd: number; left: number;
 }): { head: string; sub: string } | null {
   const order = plan.items.find(i => i.kind === 'order');
   const orderBit = order?.state === 'done'
     ? `Order sent${order.doneText ? ` at ${order.doneText.replace('Sent ', '')}` : ''}.`
     : now < CUTOFF ? `Order closes at ${hm(CUTOFF)}.` : '';
-  const nowJobs = g.now.filter(i => i.state !== 'late').length;
+  const nowJobs = g.now.filter(i => i.state !== 'late').length + claimJobs;
   const status = `${nowJobs ? `${count(nowJobs, 'job')} now` : 'Nothing needs you now'}, ${lateN ? `${WORDS[lateN]?.toLowerCase() ?? lateN} running late` : 'nothing late'}.`;
   const urgent = g.now.find(i => i.urgent);
 
@@ -783,17 +787,17 @@ function HeroCard({ item, now, isNow, me, wide, onTick, onUndo, onAction }: { it
 
 function RecallCard({ item, wide }: { item: PlanItem; wide: boolean }) {
   const whiteBtn: CSSProperties = { ...primaryBtn, width: wide ? 'auto' : '100%', minHeight: 44, padding: '0 24px', marginTop: 14, background: '#fff', color: NAVY, fontSize: 15, textDecoration: 'none' };
-  const brief = item.recall ?? { product: RECALL.product, batch: RECALL.batch, steps: RECALL.steps };
+  const brief = item.recall ?? { product: RECALL.product, lot: `batch ${RECALL.batch}`, steps: RECALL.steps };
   return (
-    <section aria-label={`Recall: ${brief.product}, batch ${brief.batch}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
+    <section aria-label={`Recall: ${brief.product}, ${brief.lot}`} style={{ background: NAVY, color: '#fff', borderRadius: 20, padding: wide ? '18px 20px' : '16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 600 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#FF5C7A', color: NAVY, borderRadius: 100, padding: '3px 10px', fontWeight: 700 }}>
           <AlertTriangle size={13} aria-hidden /> Recall
         </span>
         <span style={{ color: '#D3DBF7' }}>{`From Leah · ${hm(item.sentAt ?? item.at)}`}</span>
       </div>
-      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Stop using ${brief.product}, batch ${brief.batch}`}</h2>
-      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${(item.detail ?? RECALL.why).split('. ')[0]}. ${count(brief.steps.length, 'step')}, about 10 minutes.`}</p>
+      <h2 style={{ margin: '10px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>{`Stop using ${brief.product}, ${brief.lot}`}</h2>
+      <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{`${(item.detail ?? RECALL.why).split('. ')[0].replace(/\.$/, '')}. ${count(brief.steps.length, 'step')}, about 10 minutes.`}</p>
       <ol style={{ margin: '10px 0 0', padding: 0, listStyle: 'none' }}>
         {brief.steps.map((s, k) => (
           <li key={s} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 14 }}>

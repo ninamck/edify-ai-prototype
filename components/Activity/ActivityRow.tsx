@@ -77,6 +77,7 @@ const KIND_VISUALS: Record<TaskKind, { icon: LucideIcon; label: string }> = {
   'rota-rebalance': { icon: CalendarClock, label: 'Rota' },
   'variance-sweep': { icon: Sunrise,       label: 'Sweep' },
   'send-task':    { icon: ListChecks,     label: 'Task' },
+  'add-daily-task': { icon: CalendarClock, label: 'Daily task' },
   'question':     { icon: BarChart3,      label: 'Question' },
   'chat':         { icon: MessageSquare,  label: 'Chat' },
 };

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import SiteSwitcher from '@/components/Sidebar/SiteSwitcher';
+import EdifyBuddy from '@/components/Pret/dayplan/EdifyBuddy';
 
 /**
  * AreaTopBar — the redesigned single-bar chrome shared by every managed
@@ -331,25 +332,24 @@ export default function AreaTopBar({
         <AreaTabGroup key={g} label={g} tabs={tabs!.filter(t => t.group === g)} pathname={pathname} onPick={href => router.push(href)} />
       ))}
 
-      {(rightSlot || handleBack) && (
-        <div
-          style={{
-            marginLeft: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 8,
-            flexShrink: 0,
-          }}
-        >
-          {rightSlot}
-          {handleBack && (
-            <button type="button" onClick={handleBack} style={AREA_BACK_BUTTON}>
-              <ArrowLeft size={14} /> {backLabel}
-            </button>
-          )}
-        </div>
-      )}
+      <div
+        style={{
+          marginLeft: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: 8,
+          flexShrink: 0,
+        }}
+      >
+        {rightSlot}
+        <EdifyBuddy />
+        {handleBack && (
+          <button type="button" onClick={handleBack} style={AREA_BACK_BUTTON}>
+            <ArrowLeft size={14} /> {backLabel}
+          </button>
+        )}
+      </div>
     </header>
   );
 }

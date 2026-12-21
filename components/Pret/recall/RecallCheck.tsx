@@ -2,13 +2,14 @@
 
 import { useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Minus, Plus } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import NumberStepper from '@/components/Pret/NumberStepper';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { personFor } from '@/components/Pret/people';
 import { PhotoPicker } from '@/components/Receiving/ClaimSheet';
 import type { ClaimPhoto } from '@/components/Receiving/claims';
 import { hm, useLiveEdits, useNow } from '@/components/Stock/live/liveStock';
-import { briefOf, shopState, stockOf, submitRecallCheck, useRecalls, type Recall, type RecallShop } from './recallStore';
+import { briefOf, fromLot, isIngredientRecall, linesValue, lotOf, recallLines, shopState, stockOf, submitRecallCheck, useRecalls, type Recall, type RecallShop } from './recallStore';
 
 const units = (n: number, unit: string) => `${n} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
 const gbp = (n: number) => `£${n.toFixed(2)}`;
@@ -37,17 +38,24 @@ export default function RecallCheck({ id }: { id: string }) {
 function Check({ recall, shop, now }: { recall: Recall; shop: RecallShop; now: Date }) {
   const [edits] = useLiveEdits();
   const [found, setFound] = useState(0);
+  const [made, setMade] = useState<Record<string, number>>({});
   const [photo, setPhoto] = useState<ClaimPhoto | undefined>();
   const [tried, setTried] = useState(false);
   const item = stockOf(shop.siteId, recall.productId, edits);
   const state = shopState(recall, shop, now);
   const me = personFor(shop.siteId);
-  const needPhoto = found > 0 && !photo;
+  const ingredient = isIngredientRecall(recall);
+  const lines = recallLines(recall, shop, found, made);
+  const offShelf = lines.filter((l) => l.key !== 'on-hand').reduce((n, l) => n + l.qty, 0);
+  const value = linesValue(lines);
+  const any = lines.length > 0;
+  const needPhoto = any && !photo;
 
-  const send = (n: number) => {
+  const send = (none?: boolean) => {
     setTried(true);
-    if (n > 0 && !photo) return;
-    submitRecallCheck(recall.id, shop.siteId, n, n > 0 ? photo : undefined);
+    if (!none && needPhoto) return;
+    if (none) submitRecallCheck(recall.id, shop.siteId, 0);
+    else submitRecallCheck(recall.id, shop.siteId, found, photo, made);
   };
 
   return (
@@ -65,12 +73,12 @@ function Check({ recall, shop, now }: { recall: Recall; shop: RecallShop; now: D
           {state === 'late' && <span style={{ ...TAG, background: '#fff' }}>Late</span>}
         </div>
         <h1 id="rck-title" style={{ margin: '10px 0 0', fontSize: 22, lineHeight: 1.25, fontWeight: 700 }}>
-          Stop using {recall.product}, batch {recall.batch}
+          Stop using {recall.product}, {lotOf(recall)}{ingredient ? ', and anything made with it' : ''}
         </h1>
         <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5 }}>{recall.why}</p>
         <ol style={{ margin: '12px 0 0', padding: 0, listStyle: 'none' }}>
           {briefOf(recall).steps.map((s, k) => (
-            <li key={s} style={STEP}>
+            <li key={k} style={STEP}>
               <span aria-hidden style={NUM}>{k + 1}</span>
               {s}
             </li>
@@ -96,66 +104,98 @@ function Check({ recall, shop, now }: { recall: Recall; shop: RecallShop; now: D
           </h2>
           <p style={P}>
             {shop.found
-              ? `${shop.doneBy?.split(' ')[0]} set aside ${units(shop.found, shop.unit)} from batch ${recall.batch}. ${shop.found === 1 ? 'It' : 'They'} came out of stock straight away.`
-              : `${shop.doneBy?.split(' ')[0]} found none from batch ${recall.batch}.`}
+              ? `${shop.doneBy?.split(' ')[0]} set aside ${units(shop.found, shop.unit)} ${fromLot(recall)}. ${shop.found === 1 ? 'It' : 'They'} came out of stock straight away.`
+              : shop.made ? `${shop.doneBy?.split(' ')[0]} found no ${recall.product} on hand.` : `${shop.doneBy?.split(' ')[0]} found none ${fromLot(recall)}.`}
           </p>
-          {shop.cnRef && (
+          {shop.made && (
             <p style={P}>
-              Recall credit <strong>{shop.cnRef}</strong> went to BFL for {gbp((shop.found ?? 0) * shop.price)}, against {shop.grnNumber}.{' '}
-              {shop.deliveryId && <Link href={`/receive/delivery/${encodeURIComponent(shop.deliveryId)}`}>See the delivery</Link>}
+              Off the shelf, logged as recall, not waste: {Object.entries(shop.made).map(([name, n]) => `${n} ${name}`).join(', ')}.
+            </p>
+          )}
+          {!!shop.cnRefs?.length && (
+            <p style={P}>
+              {shop.cnRefs.length === 1 ? 'Recall credit' : 'Recall credits'} <strong>{shop.cnRefs.join(', ')}</strong> went to BFL for {gbp(shop.credited ?? 0)}
+              {recall.ref ? `, under recall ${recall.ref}` : ''}, code V (to confirm).
             </p>
           )}
           <p style={{ ...P, color: 'var(--color-text-secondary)' }}>{recall.raisedBy.split(' ')[0]} can see you&apos;ve finished.</p>
         </section>
       ) : (
-        <section aria-labelledby="rck-count" style={CARD}>
+        <section aria-labelledby="rck-count" style={{ ...CARD, gap: 20 }}>
           <h2 id="rck-count" style={H2}>What you found</h2>
-          <p style={{ ...P, color: 'var(--color-text-secondary)' }}>
-            {shop.grnNumber
-              ? `BFL delivered ${units(shop.received, shop.unit)} on ${shop.grnNumber}, ${new Date(shop.deliveredAt!).toLocaleDateString('en-GB', { weekday: 'long' })}.`
-              : 'BFL has no recent delivery of this to your shop, so there is nothing to claim against. Count it anyway.'}
-            {item ? ` Live stock says you have ${units(Math.round(item.currentStock * 10) / 10, shop.unit)}.` : ''}
-          </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label htmlFor="rck-qty" style={LABEL}>{shop.unit[0].toUpperCase() + shop.unit.slice(1)} from batch {recall.batch}</label>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 0, alignSelf: 'flex-start' }}>
-              <button type="button" aria-label="One fewer" onClick={() => setFound((n) => Math.max(0, n - 1))} style={STEPPER_BTN}><Minus size={16} aria-hidden /></button>
-              <input
-                id="rck-qty"
-                inputMode="numeric"
-                value={found}
-                onChange={(e) => setFound(Math.max(0, Number.parseInt(e.target.value, 10) || 0))}
-                style={STEPPER_INPUT}
-              />
-              <button type="button" aria-label="One more" onClick={() => setFound((n) => n + 1)} style={STEPPER_BTN}><Plus size={16} aria-hidden /></button>
-            </div>
-          </div>
+          <Count
+            id="rck-qty"
+            label={`${shop.unit[0].toUpperCase() + shop.unit.slice(1)} ${fromLot(recall)}`}
+            one={`${shop.unit.replace(/s$/, '')} ${fromLot(recall)}`}
+            hint={item ? `Live stock says ${Math.round(item.currentStock * 10) / 10}` : undefined}
+            value={found}
+            onChange={setFound}
+          />
 
-          {found > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={LABEL}>Photo of a batch label</span>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>BFL needs this to credit the recall</span>
-              <PhotoPicker photo={photo} of="the batch label" onChange={setPhoto} />
+          {ingredient && (recall.madeWith ?? []).length > 0 && (
+            <div style={FIELD}>
+              <div>
+                <h3 style={LABEL}>Made with it, on the shelf</h3>
+                <p style={HINT}>Take them off the shelf and count them. If you can’t tell which {recall.useBy ? 'use-by date' : 'batch'} went in, count it anyway.</p>
+              </div>
+              {(recall.madeWith ?? []).map((m, i) => (
+                <Count
+                  key={m.name}
+                  id={`rck-made-${i}`}
+                  label={m.name}
+                  value={made[m.name] ?? 0}
+                  onChange={(n) => setMade((prev) => ({ ...prev, [m.name]: n }))}
+                  small
+                />
+              ))}
             </div>
           )}
 
-          {found > 0 && (
-            <p style={{ ...P, fontWeight: 600 }}>
-              {units(found, shop.unit)} {found === 1 ? 'comes' : 'come'} out of stock{shop.grnNumber ? `, and a recall credit of ${gbp(found * shop.price)} goes straight to BFL` : ''}.
-            </p>
+          {any && (
+            <div style={FIELD}>
+              <span style={LABEL}>Photo of the label</span>
+              <PhotoPicker photo={photo} of="the label" onChange={setPhoto} />
+            </div>
           )}
-          {tried && needPhoto && <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-error)' }}>Add a photo of a batch label first.</p>}
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => send(found)} disabled={found === 0} style={{ ...BTN_PRIMARY, opacity: found === 0 ? 0.45 : 1 }}>
-              {found > 0 ? `Send: ${units(found, shop.unit)} set aside` : 'Send the count'}
-            </button>
-            <button type="button" onClick={() => send(0)} style={BTN}>None found</button>
+          <div style={{ ...FIELD, gap: 12, paddingTop: 16, borderTop: '1px solid var(--color-border-subtle)' }}>
+            {any && (
+              <p style={P} aria-live="polite">
+                {[
+                  found > 0 ? `${units(found, shop.unit)} ${found === 1 ? 'comes' : 'come'} out of stock` : ingredient ? `No ${recall.product} on hand` : '',
+                  offShelf > 0 ? `${units(offShelf, 'items')} ${offShelf === 1 ? 'comes' : 'come'} off the shelf, logged as recall, not waste` : '',
+                ].filter(Boolean).join('. ')}.
+                {` A ${gbp(value)} recall credit goes to BFL${offShelf > 0 ? ', with what came off the shelf at its full recipe cost' : ''}.`}
+              </p>
+            )}
+            {tried && needPhoto && <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-error)' }}>Add a photo of the label first.</p>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => send()} disabled={!any} style={{ ...BTN_PRIMARY, opacity: any ? 1 : 0.45 }}>
+                {any ? (ingredient ? `Send: ${gbp(value)} to claim` : `Send: ${units(found, shop.unit)} set aside`) : 'Send the count'}
+              </button>
+              <button type="button" onClick={() => send(true)} style={BTN}>None found</button>
+            </div>
+            <p style={HINT}>Sent as {me.name}.</p>
           </div>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>Sent as {me.name}.</p>
         </section>
       )}
+    </div>
+  );
+}
+
+function Count({ id, label, one = label, hint, value, onChange, small }: {
+  id: string; label: string; one?: string; hint?: string; value: number; onChange: (n: number) => void; small?: boolean;
+}) {
+  return (
+    <div style={FIELD}>
+      <div>
+        <label htmlFor={id} style={small ? { ...LABEL, fontSize: 14 } : LABEL}>{label}</label>
+        {hint && <p style={HINT}>{hint}</p>}
+      </div>
+      <div style={{ alignSelf: 'flex-start' }}>
+        <NumberStepper id={id} name={one} value={value} onChange={onChange} />
+      </div>
     </div>
   );
 }
@@ -170,12 +210,12 @@ const TAG: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 
 const STEP: CSSProperties = { display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 14 };
 const NUM: CSSProperties = { width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1.5px solid #fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 };
 const CARD: CSSProperties = { background: '#ffffff', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border-subtle)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 };
-const H2: CSSProperties = { margin: 0, fontSize: 16, fontWeight: 700 };
+const H2: CSSProperties = { margin: 0, fontSize: 18, fontWeight: 700 };
 const P: CSSProperties = { margin: 0, fontSize: 14, lineHeight: 1.5 };
-const LABEL: CSSProperties = { fontSize: 14, fontWeight: 700 };
+const LABEL: CSSProperties = { display: 'block', margin: 0, fontSize: 15, fontWeight: 700 };
+const HINT: CSSProperties = { margin: '2px 0 0', fontSize: 13, color: 'var(--color-text-secondary)' };
+const FIELD: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8 };
 const NOTE: CSSProperties = { margin: 0, padding: '10px 14px', borderRadius: 10, borderWidth: 1, borderStyle: 'solid', fontSize: 13, lineHeight: 1.45 };
 const NOTE_GOOD: CSSProperties = { background: 'var(--color-success-light)', borderColor: 'var(--color-success-border)' };
-const STEPPER_BTN: CSSProperties = { width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', background: '#fff', color: 'var(--color-text-primary)', cursor: 'pointer' };
-const STEPPER_INPUT: CSSProperties = { width: 64, height: 44, boxSizing: 'border-box', textAlign: 'center', borderWidth: '1px 0', borderStyle: 'solid', borderColor: 'var(--color-border)', font: 'inherit', fontSize: 16, fontWeight: 700 };
 const BTN: CSSProperties = { height: 44, padding: '0 18px', borderRadius: 10, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', background: '#fff', color: 'var(--color-text-primary)', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
 const BTN_PRIMARY: CSSProperties = { ...BTN, background: 'var(--color-accent-active)', borderColor: 'var(--color-accent-active)', color: '#fff' };

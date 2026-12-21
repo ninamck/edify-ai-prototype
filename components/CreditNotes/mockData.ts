@@ -18,13 +18,15 @@ export interface CreditNote {
   id: string;
   ref: string;
   supplier: string;
+  /** The shop it's for, on estates where one person sees every shop's credits. */
+  site?: string;
   raisedDate: string;
   daysOutstanding: number;
   amount: number;
   reason: CreditNoteReason;
   status: CreditNoteStatus;
   originRef: string;
-  originType: 'GRN' | 'Invoice';
+  originType: 'GRN' | 'Invoice' | 'Recall';
   originDate: string;
   supplierRef?: string;
   linkedInvoice?: string;

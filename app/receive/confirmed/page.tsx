@@ -3,6 +3,9 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import ConfirmationScreen from '@/components/Receiving/ConfirmationScreen';
+import BflConfirmation from '@/components/Receiving/pret/BflConfirmation';
+import { raiser, useDeliveryDemo } from '@/components/Receiving/pret/bflDeliveries';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 
 function ConfirmedContent() {
   const router = useRouter();
@@ -20,6 +23,10 @@ function ConfirmedContent() {
   const temperatures = (searchParams.get('temps') ?? '').split('|').filter(Boolean);
 
   const grnNumber = searchParams.get('grn') ?? `GRN-${1245 + Math.floor(Math.random() * 10)}`;
+  const bflId = searchParams.get('bfl');
+  const { activeSiteId } = useActiveSite();
+  const [demo] = useDeliveryDemo();
+  const openDelivery = bflId ? () => router.push(`/receive/delivery/${encodeURIComponent(bflId)}`) : undefined;
 
   return (
     <ConfirmationScreen
@@ -35,9 +42,10 @@ function ConfirmedContent() {
       creditTotal={creditTotal}
       temperatures={temperatures}
       onViewCredits={() => router.push('/credit-notes')}
-      receivedBy="Ed Barry"
+      receivedBy={raiser(activeSiteId, demo).name}
       onBackToDeliveries={() => router.push('/receive')}
-      onViewAccepted={() => router.push('/receive/accepted')}
+      onViewAccepted={openDelivery ?? (() => router.push('/receive/accepted'))}
+      bflPanel={bflId && openDelivery ? <BflConfirmation deliveryId={bflId} onOpenDelivery={openDelivery} /> : undefined}
       onViewMaster={masterId ? () => router.push(`/suppliers/master-products/${masterId}`) : undefined}
     />
   );

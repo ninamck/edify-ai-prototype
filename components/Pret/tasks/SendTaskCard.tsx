@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode, type RefObject } from 'react';
-import { AlignLeft, Camera, Check, CheckSquare, ChevronDown, ChevronUp, ExternalLink, FileText, Hash, ListChecks, Pencil, Plus, Search, Thermometer, Trash2, X } from 'lucide-react';
+import { useState, type CSSProperties, type ElementType } from 'react';
+import { AlignLeft, Camera, CheckSquare, ChevronDown, ChevronUp, ExternalLink, FileText, Hash, ListChecks, Pencil, Plus, Thermometer, Trash2 } from 'lucide-react';
 import CardShell, { PillRow } from '@/components/Feed/commands/cards/CardShell';
 import type { ChecklistQuestion, EdifyActionKind, ResponseType } from '@/app/checklists/types';
 import { findTemplateById, mergeInstances, useChecklistStore } from '@/app/checklists/templatesStore';
@@ -14,6 +14,7 @@ import {
 import { stepFrom, type TaskAsk } from './parseTask';
 import { EDIFY_ACTION } from './TaskSteps';
 import { MANAGER_ROLES, TASK_SHOPS, TEAM, onShiftAt, senderFor, shopName, teamAt } from './teams';
+import { ChipPicker, Section, Toggle, divider, inputStyle, mutedStyle } from './TaskFields';
 
 /** The same answer types, names and icons as the checklist editor. */
 const ANSWER_TYPES: { value: ResponseType; label: string; icon: ElementType }[] = [
@@ -26,12 +27,6 @@ const ANSWER_TYPES: { value: ResponseType; label: string; icon: ElementType }[] 
 ];
 const answerType = (q: ChecklistQuestion) => ANSWER_TYPES.find(t => t.value === q.responseType) ?? ANSWER_TYPES[0];
 
-const sectionLabel: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' };
-const inputStyle: CSSProperties = {
-  width: '100%', minHeight: 40, padding: '9px 12px', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
-  fontSize: 14.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', background: '#fff', boxSizing: 'border-box',
-};
-const mutedStyle: CSSProperties = { margin: 0, fontSize: 13.5, lineHeight: 1.45, fontWeight: 500, color: 'var(--color-text-secondary)' };
 const warnStyle: CSSProperties = { margin: 0, fontSize: 13.5, lineHeight: 1.45, fontWeight: 600, color: '#7A3800' };
 const pillBtn: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 36, padding: '0 14px', borderRadius: 100, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))',
@@ -41,41 +36,6 @@ const linkBtn: CSSProperties = {
   border: 'none', background: 'none', padding: '6px 0', fontSize: 13.5, fontWeight: 600, fontFamily: 'var(--font-primary)',
   color: 'var(--color-text-primary)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer',
 };
-const iconBtn: CSSProperties = {
-  width: 32, height: 32, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8,
-  border: 'none', background: 'transparent', color: 'var(--color-text-muted)', cursor: 'pointer',
-};
-const divider: CSSProperties = { borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))', margin: '0 -16px' };
-
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
-  return (
-    <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <h4 style={sectionLabel}>{title}</h4>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 14.5, fontWeight: 600, color: 'var(--color-text-primary)', textAlign: 'left', minHeight: 36 }}
-    >
-      <span aria-hidden style={{ width: 36, height: 20, borderRadius: 100, background: checked ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))', position: 'relative', flexShrink: 0, transition: 'background 0.2s ease' }}>
-        <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)', transition: 'left 0.2s ease' }} />
-      </span>
-      {label}
-    </button>
-  );
-}
-
 /** Reads as text; click to change it. */
 function EditableText({ value, onChange, label, placeholder, style }: { value: string; onChange: (v: string) => void; label: string; placeholder: string; style: CSSProperties }) {
   const [editing, setEditing] = useState(false);
@@ -128,63 +88,6 @@ function recipientOptions(senderSite: string): Option[] {
     out.push({ key: `p-${m.name}`, label: senderSite === 'all-sites' ? `${m.name}, ${shopName(m.siteId)}` : `${m.name}, ${m.role.toLowerCase()}`, group: 'People', value: [{ kind: 'person', name: m.name, siteId: m.siteId }] });
   }
   return out;
-}
-
-/** A dropdown of shops, roles and people. Ticking keeps it open so several can be added in one go. */
-function RecipientPicker({ anchor, options, chosen, onToggle, onClose }: { anchor: RefObject<HTMLDivElement | null>; options: Option[]; chosen: (o: Option) => boolean; onToggle: (o: Option) => void; onClose: () => void }) {
-  const [q, setQ] = useState('');
-  const [focused, setFocused] = useState(true);
-  const shown = options.filter(o => o.label.toLowerCase().includes(q.trim().toLowerCase()));
-  useEffect(() => {
-    const away = (e: MouseEvent) => { if (!anchor.current?.contains(e.target as Node)) onClose(); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [anchor, onClose]);
-  return (
-    <div
-      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
-      style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 5, width: 'min(340px, 100%)', display: 'flex', flexDirection: 'column', borderRadius: 12, background: '#fff', boxShadow: '0 8px 24px rgba(0,28,53,0.16), 0 0 0 1px rgba(0,28,53,0.08)', overflow: 'hidden' }}
-    >
-      <div style={{ padding: 8, borderBottom: '1px solid var(--color-border-subtle, rgba(0,28,53,0.12))' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', minHeight: 36, borderRadius: 8, border: `1.5px solid ${focused ? 'var(--color-accent-active, #001C35)' : 'var(--color-border, rgba(0,28,53,0.18))'}` }}>
-          <Search size={14} color="var(--color-text-secondary)" aria-hidden />
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholder="Search people, roles or shops" aria-label="Search people, roles or shops" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 13.5, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }} />
-        </div>
-      </div>
-      <div role="listbox" aria-multiselectable aria-label="Send to" style={{ maxHeight: 260, overflowY: 'auto', padding: '4px 0' }}>
-        {(['People', 'Roles', 'Shops'] as const).map(g => {
-          const items = shown.filter(o => o.group === g);
-          if (!items.length) return null;
-          return (
-            <div key={g} role="group" aria-label={g}>
-              <div style={{ padding: '8px 12px 4px', fontSize: 13, fontWeight: 700, color: 'var(--color-text-secondary)' }}>{g}</div>
-              {items.map(o => {
-                const on = chosen(o);
-                const [name, detail] = o.label.split(/, (.+)/);
-                return (
-                  <button
-                    key={o.key}
-                    type="button"
-                    role="option"
-                    aria-selected={on}
-                    onClick={() => onToggle(o)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 36, padding: '0 12px', border: 'none', background: on ? 'rgba(0,28,53,0.05)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-primary)', fontSize: 13.5 }}
-                  >
-                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{name}</span>
-                      {detail && <span style={{ fontWeight: 500, color: 'var(--color-text-secondary)' }}> · {detail}</span>}
-                    </span>
-                    {on && <Check size={16} color="var(--color-accent-active, #001C35)" aria-hidden />}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
-        {!shown.length && <p style={{ ...mutedStyle, padding: '8px 12px' }}>No one matches that.</p>}
-      </div>
-    </div>
-  );
 }
 
 /** One step, shown like a question in the checklist editor: closed it reads, open it edits. */
@@ -244,12 +147,14 @@ function StepRow({ step, index, editable, onChange, onRemove }: { step: Checklis
 }
 
 /** The confirm card for a task asked for in the chat. Nothing is sent until Send. */
-export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel }: {
+export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel, oneOff }: {
   ask: TaskAsk;
   senderSite: string;
   state: 'pending' | 'confirmed' | 'cancelled' | string;
   onSent: (summary: { title: string; subtitle: string }) => void;
   onCancel: () => void;
+  /** Repeating tasks are made in the day plan instead, so hide How often. */
+  oneOff?: boolean;
 }) {
   const sender = senderFor(senderSite);
   const store = useChecklistStore();
@@ -263,14 +168,12 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
   const [partLabel, setPartLabel] = useState(ask.partLabel);
   const [recipients, setRecipients] = useState<Recipient[]>(ask.recipients);
   const [due, setDue] = useState(() => localInput(ask.dueAt ?? new Date(Date.now() + 2 * 3600000).toISOString()));
-  const [repeat, setRepeat] = useState<TaskDraft['repeat'] | undefined>(ask.repeat);
+  const [repeat, setRepeat] = useState<TaskDraft['repeat'] | undefined>(oneOff ? undefined : ask.repeat);
   const [needsManager, setNeedsManager] = useState(ask.needsManager);
   const [why, setWhy] = useState(ask.why ?? '');
   const [merge, setMerge] = useState<Record<string, string>>({});
   const [newStep, setNewStep] = useState('');
   const [adding, setAdding] = useState(false);
-  const [picking, setPicking] = useState(false);
-  const whoRef = useRef<HTMLDivElement>(null);
   const [editingDue, setEditingDue] = useState(false);
   const [receipt, setReceipt] = useState<(SendReceipt & { draft: TaskDraft }) | null>(null);
   const [savedTemplate, setSavedTemplate] = useState(false);
@@ -451,20 +354,16 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
         <div style={divider} />
 
         <Section title="Who">
-          <div ref={whoRef} style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-            {recipients.map((r, i) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 1, minHeight: 28, padding: '0 2px 0 10px', boxSizing: 'border-box', borderRadius: 100, background: 'var(--color-accent-active, #001C35)', color: '#fff', fontSize: 13, fontWeight: 600 }}>
-                {chipLabel(r)}
-                <button type="button" aria-label={`Remove ${chipLabel(r)}`} onClick={() => setRecipients(recipients.filter((_, k) => k !== i))} style={{ ...iconBtn, width: 24, height: 24, borderRadius: 100, color: 'rgba(255,255,255,0.85)' }}>
-                  <X size={12} aria-hidden />
-                </button>
-              </span>
-            ))}
-            <button type="button" onClick={() => setPicking(p => !p)} style={{ ...pillBtn, minHeight: 28, padding: '0 10px', gap: 4, fontSize: 13 }} aria-expanded={picking} aria-haspopup="listbox">
-              <Plus size={12} aria-hidden /> Add
-            </button>
-            {picking && <RecipientPicker anchor={whoRef} options={options} chosen={has} onToggle={toggle} onClose={() => setPicking(false)} />}
-          </div>
+          <ChipPicker
+            chips={recipients.map((r, i) => ({ key: String(i), label: chipLabel(r) }))}
+            onRemove={key => setRecipients(recipients.filter((_, k) => String(k) !== key))}
+            options={options}
+            groups={['People', 'Roles', 'Shops']}
+            chosen={has}
+            onToggle={toggle}
+            searchLabel="Search people, roles or shops"
+            noMatch="No one matches that."
+          />
           {ask.notes.map(n => <p key={n} style={warnStyle}>{n}</p>)}
           {perShop.map(d => (
             <div key={d.siteId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -539,16 +438,18 @@ export default function SendTaskCard({ ask, senderSite, state, onSent, onCancel 
               <button type="button" onClick={() => setEditingDue(false)} style={linkBtn}>Done</button>
             </div>
           )}
-          <PillRow
-            small
-            options={[{ value: 'once', label: 'Once' }, { value: 'day', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: everyLabel([weekday]) }]}
-            selected={repeatValue}
-            onSelect={v => {
-              const time = { kind: 'clock' as const, at: due.slice(11, 16) };
-              const every: TaskSchedule['every'] | null = v === 'day' ? 'day' : v === 'weekdays' ? [1, 2, 3, 4, 5] : v === 'weekly' ? [weekday] : null;
-              setRepeat(every ? { every, time: repeat?.time.kind === 'relative' ? repeat.time : time } : undefined);
-            }}
-          />
+          {!oneOff && (
+            <PillRow
+              small
+              options={[{ value: 'once', label: 'Once' }, { value: 'day', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: everyLabel([weekday]) }]}
+              selected={repeatValue}
+              onSelect={v => {
+                const time = { kind: 'clock' as const, at: due.slice(11, 16) };
+                const every: TaskSchedule['every'] | null = v === 'day' ? 'day' : v === 'weekdays' ? [1, 2, 3, 4, 5] : v === 'weekly' ? [weekday] : null;
+                setRepeat(every ? { every, time: repeat?.time.kind === 'relative' ? repeat.time : time } : undefined);
+              }}
+            />
+          )}
           {repeat && <p style={mutedStyle}>{everyLabel(repeat.every)}, {timeLabel(repeat.time)}. It goes in the Playbook under Schedules.</p>}
           <div style={{ marginTop: 4 }}>
             <Toggle checked={needsManager} onChange={setNeedsManager} label="Needs a manager to do it" />

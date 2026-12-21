@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
 
 interface NavGroupProps {
-  title: string;
+  /** Leave out for a section that's just a divider and its items. */
+  title?: string;
   children: ReactNode;
   showDivider?: boolean;
   compact?: boolean;
@@ -26,7 +27,7 @@ export default function NavGroup({
         />
       )}
       <div style={{ padding: compact ? '2px 0' : '6px 0 2px' }}>
-        {!compact && (
+        {!compact && title && (
           <p
             title={title}
             style={{

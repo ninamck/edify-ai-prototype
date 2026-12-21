@@ -7,7 +7,6 @@ import {
   CalendarClock,
   ChefHat,
   ClipboardList,
-  LineChart,
   Send,
   ShoppingCart,
   FileCheck,
@@ -16,17 +15,14 @@ import {
   Star,
   MapPin,
   Settings,
-  NotebookPen,
   PanelLeftOpen,
   PanelLeftClose,
   Activity as ActivityIcon,
   BarChart3,
   Boxes,
   Sparkles,
-  Users,
   Building2,
   Banknote,
-  MessageSquare,
   Newspaper,
 } from 'lucide-react';
 
@@ -195,6 +191,17 @@ export default function Sidebar() {
       {/* Zone 2 — Nav groups (on-the-floor actions live in the feed header row) */}
       <div style={{ flex: 1 }}>
 
+        {/* A shop's day plan, on its own under Home. All sites gets the Support Centre's morning briefing instead. */}
+        <NavGroup compact={compact}>
+          <NavItem
+            label={isAllSites ? 'Briefing' : 'Day plan'}
+            icon={Newspaper}
+            compact={compact}
+            active={is('/briefing') || is('/support-centre/briefing')}
+            onClick={() => router.push(isAllSites ? '/support-centre/briefing' : '/briefing')}
+          />
+        </NavGroup>
+
         {/* Group 1 — Make, plan & dispatch (Manager+)
             Spoke sees only "Plan production" (their own order form on
             /production/spokes). Dispatch is hub-only — spokes receive,
@@ -266,11 +273,11 @@ export default function Sidebar() {
           )}
         </NavGroup>
 
-        {/* Group 2 — Stock & ordering (Manager+)
+        {/* Group 2 — Operations (Manager+)
             Spoke sees: suggested orders, stock count, approvals, order
             history. They don't match invoices or own credit notes — those
             sit at the estate level. */}
-        <NavGroup title="Stock & ordering" compact={compact}>
+        <NavGroup title="Operations" compact={compact}>
           {/* "Orders" fronts the Predictive ordering area — suggested
               orders, the Review approvals tab, and Placed (order history).
               Badge sums the two queues (3 suggested orders + pending
@@ -283,12 +290,9 @@ export default function Sidebar() {
             active={is('/assisted-ordering') || is('/approvals') || is('/order-history')}
             onClick={() => router.push('/assisted-ordering')}
           />
-          {/* "Manage stock" covers the four sub-views of /stock:
-              Needs attention, All items, Stocktake (the count flow), and
-              Stocktake history. Previously split across two sidebar items
-              ("Monitor stock" + "Count stock") — folded into one so the
-              operator doesn't route-hop between monitoring and counting. */}
-          <NavItem label="Manage stock" icon={Box} compact={compact} badge={stockAttentionCount || undefined} active={is('/stock')} onClick={() => router.push('/stock')} />
+          {/* Deliveries is now just receiving — placed orders moved into
+              the Orders area as its "Placed" tab. */}
+          <NavItem label="Deliveries" icon={List} compact={compact} active={is('/receive') || is('/credit-notes')} onClick={() => router.push('/receive')} />
           {/* Cash is counted per shop; the Support Centre persona goes straight to the estate view. */}
           <NavItem
             label="Cash"
@@ -297,17 +301,13 @@ export default function Sidebar() {
             active={is('/cash')}
             onClick={() => router.push(isAllSites ? '/support-centre/cash' : '/cash/today')}
           />
-          {/* Deliveries is now just receiving — placed orders moved into
-              the Orders area as its "Placed" tab. */}
-          <NavItem label="Deliveries" icon={List} compact={compact} active={is('/receive')} onClick={() => router.push('/receive')} />
-          {/* All sites gets the Support Centre's morning briefing; a shop gets its day plan. */}
-          <NavItem
-            label="Briefing"
-            icon={Newspaper}
-            compact={compact}
-            active={is('/briefing') || is('/support-centre/briefing')}
-            onClick={() => router.push(isAllSites ? '/support-centre/briefing' : '/briefing')}
-          />
+          {/* "Manage stock" covers the four sub-views of /stock:
+              Needs attention, All items, Stocktake (the count flow), and
+              Stocktake history. Previously split across two sidebar items
+              ("Monitor stock" + "Count stock") — folded into one so the
+              operator doesn't route-hop between monitoring and counting. */}
+          <NavItem label="Manage stock" icon={Box} compact={compact} badge={stockAttentionCount || undefined} active={is('/stock')} onClick={() => router.push('/stock')} />
+          <NavItem label="Day setup" icon={ClipboardList} compact={compact} active={is('/checklists')} onClick={() => router.push('/checklists')} />
         </NavGroup>
 
         {/* Group 3 — Performance (Manager+)
@@ -338,16 +338,15 @@ export default function Sidebar() {
             active={is('/cogs')}
             onClick={() => router.push('/cogs')}
           />
-          {/* Invoices — matching + credit notes live behind one entry;
-              the area's top bar carries the two tabs. Estate-level
-              surface, so spokes don't see it. */}
+          {/* Invoices — matching. Credit notes sit under Deliveries.
+              Estate-level surface, so spokes don't see it. */}
           {!isSpoke && (
             <NavItem
               label="Invoices"
               icon={FileCheck}
               compact={compact}
               badge={invoiceReviewCount || undefined}
-              active={is('/invoices') || is('/credit-notes')}
+              active={is('/invoices')}
               onClick={() => router.push('/invoices')}
             />
           )}
@@ -361,17 +360,15 @@ export default function Sidebar() {
             active={is('/forecast/ai-demo')}
             onClick={() => router.push('/forecast/ai-demo')}
           /> */}
-          <NavItem
+          {/* Forecast demand, Labour, Guest feedback and Notebook are hidden for now.
+              The pages still exist; uncomment and import their icons to bring them back. */}
+          {/* <NavItem
             label="Forecast demand"
             icon={LineChart}
             compact={compact}
             active={pathname === '/forecast'}
             onClick={() => router.push('/forecast')}
           />
-          {/* Labour — the labour guide by day part, last week's hours
-              against guide beside what they cost, and the estate
-              ranking. The rota rebalance itself runs in the Command
-              Centre; this is where its output lives. */}
           <NavItem
             label="Labour"
             icon={Users}
@@ -392,7 +389,7 @@ export default function Sidebar() {
             compact={compact}
             active={is('/notebook')}
             onClick={() => router.push('/notebook')}
-          />
+          /> */}
           {/* Activity sits in Performance so the audit log is grouped
               with the other "look back at what happened" surfaces
               (forecast accuracy, notebook reflections). */}
@@ -429,7 +426,6 @@ export default function Sidebar() {
           <NavItem label="Manage suppliers" icon={MapPin} compact={compact} active={is('/suppliers')} onClick={() => router.push('/suppliers')} />
           {/* "Manage users" lives under Settings now — there's no
               point hosting two paths into the same screen. */}
-          <NavItem label="Manage checklists" icon={ClipboardList} compact={compact} active={is('/checklists')} onClick={() => router.push('/checklists')} />
           <NavItem label="Configure settings" icon={Settings} compact={compact} active={is('/settings')} onClick={() => router.push('/settings')} />
         </NavGroup>
 

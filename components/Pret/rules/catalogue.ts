@@ -235,8 +235,8 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'count-recall', area: 'counting', kind: 'rule',
-    sentence: 'When a recall is issued, block ordering the item and send every affected shop a recall check.',
-    when: 'recall-issued', then: [{ effect: 'block', detail: 'Ordering the item' }, { effect: 'task', detail: 'Recall check at each shop' }],
+    sentence: 'When a recall is issued, send every affected shop a recall check, and block ordering at those shops if the recall asks.',
+    when: 'recall-issued', then: [{ effect: 'task', detail: 'Recall check at each shop' }, { effect: 'block', detail: 'Ordering the item, if the recall asks' }],
     where: ALL, from: '2026-09-07', setBy: LEAH, reqs: ['INV-022', 'CNT-005'], firedLastWeek: 0,
   },
   {
@@ -321,6 +321,18 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CAS-001', 'CAS-004'], firedLastWeek: 21,
   },
   {
+    id: 'cash-safe-twice', area: 'cash', kind: 'rule',
+    sentence: 'The safe is counted at least twice a day. A shop cannot close the day until it has been.',
+    when: 'cash-close-started', if: 'Fewer than two safe counts today', then: [{ effect: 'block', detail: 'Closing the day' }],
+    where: ALL, from: '2026-12-15', setBy: RUTH, reqs: ['CAS-001'],
+  },
+  {
+    id: 'cash-safe-change', area: 'cash', kind: 'rule',
+    sentence: 'Taking change from the safe means counting the safe again. There is no limit on safe counts in a day.',
+    when: 'cash-count-saved', if: 'Change is taken from the safe', then: [{ effect: 'task', detail: 'Count the safe' }],
+    where: ALL, from: '2026-12-15', setBy: RUTH, reqs: ['CAS-001'],
+  },
+  {
     id: 'cash-tolerance', area: 'cash', kind: 'rule',
     sentence: 'A till or safe more than £15 out needs a comment, and Ops and Audit are told.',
     when: 'cash-count-saved', if: 'More than £15 out', then: [{ effect: 'ask-reason', detail: 'A comment' }, { effect: 'notify', detail: 'Ops and Audit' }],
@@ -383,7 +395,7 @@ export const SEED_CATALOGUE: CatalogueEntry[] = [
   },
   {
     id: 'cash-change-cutoff', area: 'cash', kind: 'schedule',
-    sentence: 'Change is ordered in the Loomis portal by 11:00 for delivery the next day.',
+    sentence: 'Change from Loomis is counted by sealed bag against the receipt, then paid back as its own banking.',
     where: ALL, from: '2026-09-07', setBy: RUTH, reqs: ['CM035'],
   },
   {

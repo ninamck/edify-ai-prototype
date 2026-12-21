@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { Fragment, useState, useMemo } from 'react';
 import Stepper from './Stepper';
 import StatusBadge from './StatusBadge';
 import ResponsiveDataList, { Column } from './ResponsiveDataList';
@@ -8,10 +8,29 @@ import { PO, POLine, VarianceResolution, poItemCount, poTotal } from './mockData
 import AddAlternativeProductModal, { type AlternativeProductPrefill, type StagedAlternative } from './AddAlternativeProductModal';
 import { ScanCaptureModal, AddCatalogueItemModal, type CatalogueExtra } from './ReceivingModals';
 import { formatPrice } from '@/components/Suppliers/fixtures';
-import { BASE_CURRENCY, formatDual, fxRateLabel } from '@/lib/currency';
-import { Camera, X } from 'lucide-react';
+import { BASE_CURRENCY, formatDual, formatMoney, fxRateLabel, type CurrencyCode } from '@/lib/currency';
+import { Camera, Check, ChevronDown, Plus, X } from 'lucide-react';
 import ClaimSheet, { PhotoPicker } from './ClaimSheet';
-import { TEMP_GROUPS, claimValue, countReason, describeClaim, reasonById, takenOutOfStock, tempGroupOf, tempProblem, tooWarm, type Claim, type TempCheck, type TempGroup } from './claims';
+import { TEMP_GROUPS, claimValue, countReason, describeClaim, photoCount, reasonById, overLimit, takenOutOfStock, tempGroupOfLine, tempPhotoSlots, tempPhotosDone, tempProblem, tooWarm, type Claim, type TempCheck, type TempGroup } from './claims';
+import BflClaimSheet from './pret/BflClaimSheet';
+import { CommodityBanner, DoorCountdown, RefuseSheet, RefusedChip, SettledNote, TooLateNote, type CommodityOutcome } from './pret/BflDoor';
+import { useDeliveryNow } from './pret/bflDeliveries';
+import { cutoffOf, exceptionChip, settledQty } from './pret/bflRules';
+import { PRET_PO_PREFIX, commodityOf } from './pret/pretPos';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+
+/** What a Pret BFL delivery adds at the door: refusals, the bad-morning records, and which claims BFL investigates. */
+export type BflDoorResult = {
+  refusals: Record<string, { code: string; qty: number }>;
+  /** Claim id to why BFL investigates it. */
+  investigate: Record<string, string>;
+  arrived: Record<string, number>;
+  closed?: { problems: string[]; reading?: string };
+  commodity?: { group: string; outcome: CommodityOutcome };
+};
+
+/** What BFL charges for on a settled line; everything else is charged as ordered. */
+const expectedOf = (l: POLine) => (l.bflException ? settledQty(l.bflException, l.expectedQty, l.asn ?? l.expectedQty) : l.expectedQty);
 
 interface ReceivedLine {
   poLineId: string;
@@ -40,6 +59,8 @@ interface ReceivingScreenProps {
     claims: Claim[];
     /** "Chilled 3°C", one per group probed, for the delivery record. */
     temperatures: string[];
+    /** Pret's BFL deliveries only. */
+    bfl?: BflDoorResult;
   }) => void;
   onBack: () => void;
   onAddPO: () => void;
@@ -51,10 +72,13 @@ const RESOLUTION_OPTIONS: VarianceResolution[] = [
   'Accept short',
 ];
 
-function getVarianceLabel(expected: number, received: number): { label: string; variant: 'success' | 'warning' | 'error' } | null {
+/** "Short 2 · £3.80": the units, then what they're worth at the order price. */
+function getVarianceLabel(expected: number, received: number, price: number, currency: CurrencyCode = BASE_CURRENCY): { label: string; variant: 'success' | 'warning' | 'error' } | null {
   if (received === expected) return null;
-  if (received < expected) return { label: `Short ${expected - received}`, variant: 'error' };
-  return { label: `Over ${received - expected}`, variant: 'warning' };
+  const units = Math.abs(expected - received);
+  const worth = formatMoney(units * price, currency);
+  if (received < expected) return { label: `Short ${units} · ${worth}`, variant: 'error' };
+  return { label: `Over ${units} · ${worth}`, variant: 'warning' };
 }
 
 export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: ReceivingScreenProps) {
@@ -62,15 +86,24 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
 
   const [receivedMap, setReceivedMap] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
-    allLines.forEach(l => { map[l.id] = l.asn ?? l.expectedQty; });
+    allLines.forEach(l => { map[l.id] = l.arrived ?? (l.bflException ? expectedOf(l) : l.asn ?? l.expectedQty); });
     return map;
   });
 
   // A line the supplier's ASN already says it sent short is settled as short until someone says otherwise.
   const [resolutionMap, setResolutionMap] = useState<Record<string, VarianceResolution>>(() =>
-    Object.fromEntries(allLines.filter(l => l.asn !== undefined && l.asn < l.expectedQty).map(l => [l.id, 'Accept short' as const])),
+    Object.fromEntries(allLines.filter(l => !l.bflException && l.asn !== undefined && l.asn < l.expectedQty).map(l => [l.id, 'Accept short' as const])),
   );
-  const hasAsn = allLines.some(l => l.asn !== undefined);
+
+  // Pret's BFL deliveries: the 11:00 cut-off, refusals, and a whole commodity missing.
+  const bfl = pos.some(p => p.id.startsWith(PRET_PO_PREFIX) && p.supplier === 'BFL');
+  const { activeSiteId } = useActiveSite();
+  const now = useDeliveryNow();
+  const late = bfl && !!now && now >= cutoffOf(now);
+  const [refusals, setRefusals] = useState<Record<string, { code: string; qty: number }>>({});
+  const [refuseFor, setRefuseFor] = useState<POLine | null>(null);
+  const [commodityOutcome, setCommodityOutcome] = useState<CommodityOutcome | undefined>();
+  const refusedOn = (lineId: string) => refusals[lineId]?.qty ?? 0;
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [attachedFile, setAttachedFile] = useState<string | null>(null);
   const [alternatives, setAlternatives] = useState<StagedAlternative[]>([]);
@@ -191,31 +224,76 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   // Foreign-currency deliveries lock the FX rate at receipt — surfaced as a
   // banner so the operator knows the inventory value will match the invoice.
   const foreignCurrency = pos.find(p => p.currency && p.currency !== BASE_CURRENCY)?.currency;
+  // The four figures the shop checks against the delivery note. A substitute line isn't
+  // part of the order, only of what was sent. Mixed currencies can't add up to one total.
+  const figures = (() => {
+    const lines = pos.flatMap(p => p.lines);
+    const ordered = lines.filter(l => l.bflException?.kind !== 'substitute');
+    const sum = (ls: POLine[], qty: (l: POLine) => number) => ls.reduce((s, l) => s + qty(l), 0);
+    const money = (ls: POLine[], qty: (l: POLine) => number) => (foreignCurrency ? null : formatMoney(ls.reduce((s, l) => s + l.price * qty(l), 0), BASE_CURRENCY));
+    const sentQty = (l: POLine) => l.asn ?? l.expectedQty;
+    const sender = pos.length === 1 ? pos[0].supplier : 'Supplier';
+    const out: { label: string; value: string }[] = [
+      { label: 'Items ordered', value: String(sum(ordered, l => l.expectedQty)) },
+    ];
+    const orderedValue = pos.length === 1 && foreignCurrency ? poTotal(pos[0]) : money(ordered, l => l.expectedQty);
+    if (orderedValue) out.push({ label: 'Ordered total', value: orderedValue });
+    if (lines.some(l => l.asn !== undefined)) {
+      out.push({ label: `Items ${sender} sent`, value: String(sum(lines, sentQty)) });
+      const sentValue = money(lines, sentQty);
+      if (sentValue) out.push({ label: `${sender} total`, value: sentValue });
+    }
+    return out;
+  })();
+
+  // A whole commodity (all the bread) at nought, though BFL's notice says it was sent.
+  const missing = (() => {
+    if (!bfl) return null;
+    const byGroup = new Map<string, { label: string; lines: POLine[] }>();
+    for (const l of allLines) {
+      const g = !l.bflException && commodityOf(l.name);
+      if (!g) continue;
+      const entry = byGroup.get(g.id) ?? { label: g.label, lines: [] };
+      entry.lines.push(l);
+      byGroup.set(g.id, entry);
+    }
+    for (const [id, g] of byGroup) {
+      if (g.lines.every(l => (receivedMap[l.id] ?? 0) === 0 && (l.asn ?? l.expectedQty) > 0)) return { id, ...g };
+    }
+    return null;
+  })();
+  const commodityIds = new Set(missing?.lines.map(l => l.id));
+  const resolutionOf = (l: POLine): VarianceResolution | undefined => {
+    if (missing && commodityIds.has(l.id)) return commodityOutcome ? (commodityOutcome === 'lost' ? 'Request credit note' : 'Coming in another delivery') : undefined;
+    const r = resolutionMap[l.id];
+    return late && r === 'Request credit note' ? undefined : r;
+  };
 
   const varianceLines = allLines.filter(
-    l => !substitutedLineIds.has(l.id) && (receivedMap[l.id] ?? l.expectedQty) !== l.expectedQty,
+    l => !substitutedLineIds.has(l.id) && (receivedMap[l.id] ?? l.expectedQty) !== expectedOf(l),
   );
-  const unresolvedVariances = varianceLines.filter(l => !resolutionMap[l.id]);
+  const unresolvedVariances = varianceLines.filter(l => !resolutionOf(l));
   const canConfirm = unresolvedVariances.length === 0;
 
   // A short line resolved with credit becomes a claim on its own: the count says how many and why.
   const countClaims: Claim[] = varianceLines.flatMap(l => {
     const arrived = receivedMap[l.id] ?? l.expectedQty;
-    if (resolutionMap[l.id] !== 'Request credit note' || arrived >= l.expectedQty) return [];
+    const expected = expectedOf(l);
+    if (resolutionOf(l) !== 'Request credit note' || arrived >= expected) return [];
     // Below the ASN, the credit is for what the supplier said it sent and didn't.
-    const sent = l.asn !== undefined && arrived < l.asn ? l.asn : l.expectedQty;
+    const sent = !l.bflException && l.asn !== undefined && arrived < l.asn ? l.asn : expected;
     return [{ id: `count-${l.id}`, lineId: l.id, reason: countReason(arrived), qty: sent - arrived, price: l.price }];
   });
   const claimsOn = (lineId: string) => claims.filter(c => c.lineId === lineId);
 
-  const tempGroups = TEMP_GROUPS.map(g => ({ group: g, lines: allLines.filter(l => !substitutedLineIds.has(l.id) && tempGroupOf(l.name)?.id === g.id) })).filter(t => t.lines.length > 0);
+  const tempGroups = TEMP_GROUPS.map(g => ({ group: g, lines: allLines.filter(l => !substitutedLineIds.has(l.id) && tempGroupOfLine(l)?.id === g.id) })).filter(t => t.lines.length > 0);
   // Rejecting a warm group claims whatever of it is still going into stock, with the one probe photo as evidence.
   const tempClaims: Claim[] = tempGroups.flatMap(({ group, lines }) => {
     const t = temps[group.id];
-    if (!tooWarm(group, t) || !t?.photo) return [];
+    if (!tooWarm(group, t) || !tempPhotosDone(group, t)) return [];
     return lines.flatMap(l => {
-      const qty = (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id);
-      return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: l.price, detail: t.reading, photo: t.photo }] : [];
+      const qty = (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(claims, l.id) - refusedOn(l.id);
+      return qty > 0 ? [{ id: `temp-${l.id}`, lineId: l.id, reason: 'temperature' as const, qty, price: l.price, detail: t!.reading, photos: t!.photos }] : [];
     });
   });
   const stockClaims = [...claims, ...tempClaims];
@@ -223,24 +301,65 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   const creditTotal = allClaims.reduce((s, c) => s + claimValue(c), 0);
   const tempBlocker = tempGroups.map(({ group }) => tempProblem(group, temps[group.id])).find(Boolean) ?? null;
   const setTemp = (id: TempGroup['id'], patch: Partial<TempCheck>) => setTemps(prev => ({ ...prev, [id]: { reading: '', ...prev[id], ...patch } }));
-  const canAccept = canConfirm && !tempBlocker;
+  const outOfStock = (lineId: string) => takenOutOfStock(stockClaims, lineId) + refusedOn(lineId);
+  const bflBlocker = bfl && missing && !commodityOutcome ? `Record what BFL said about the missing ${missing.label} before you accept.` : null;
+  const canAccept = canConfirm && !tempBlocker && !bflBlocker;
+
+  // A refusal or a claim can't take more out than arrived.
+  const roomOn = (lineId: string, except?: string) => {
+    const arrived = receivedMap[lineId] ?? 0;
+    return arrived - takenOutOfStock(stockClaims.filter(c => c.id !== except), lineId) - refusedOn(lineId);
+  };
+
+  const bflResult = (): BflDoorResult => {
+    const investigate: Record<string, string> = {};
+    for (const c of allClaims) {
+      if (missing && commodityOutcome === 'lost' && commodityIds.has(c.lineId)) investigate[c.id] = `All the ${missing.label} was missing and BFL couldn't recover it`;
+    }
+    return {
+      refusals,
+      investigate,
+      arrived: Object.fromEntries(allLines.map(l => [l.id, receivedMap[l.id] ?? l.expectedQty])),
+      ...(missing && commodityOutcome ? { commodity: { group: missing.label, outcome: commodityOutcome } } : {}),
+    };
+  };
 
   const handleConfirm = () => {
     onConfirm({
       invoiceNumber,
       lines: allLines.map(l => ({
         poLineId: l.id,
-        receivedQty: (receivedMap[l.id] ?? l.expectedQty) - takenOutOfStock(stockClaims, l.id),
-        resolution: resolutionMap[l.id] ?? (stockClaims.some(c => c.lineId === l.id) ? 'Request credit note' : undefined),
+        receivedQty: (receivedMap[l.id] ?? l.expectedQty) - outOfStock(l.id),
+        resolution: resolutionOf(l) ?? (stockClaims.some(c => c.lineId === l.id) ? 'Request credit note' : undefined),
       })),
       alternatives,
       extras,
       claims: allClaims,
       temperatures: tempGroups.map(({ group }) => {
         const t = temps[group.id]!;
-        return `${group.label} ${t.reading}°C${tooWarm(group, t) ? ', rejected' : ''}`;
+        return `${group.label} ${t.reading}°C${tooWarm(group, t) ? ', rejected' : overLimit(group, t) ? `, kept: ${t.reason!.trim()}` : ''}`;
       }),
+      ...(bfl ? { bfl: bflResult() } : {}),
     });
+  };
+
+  // A wrong product sent back becomes a refusal (code K); one kept is added to the delivery so BFL can recharge it.
+  const saveBflClaim = (line: POLine, claim: Claim) => {
+    if (claim.reason === 'wrong' && claim.kept === false) {
+      setRefusals(prev => ({ ...prev, [line.id]: { code: 'K', qty: (prev[line.id]?.qty ?? 0) + claim.qty } }));
+      setClaims(prev => prev.filter(c => c.id !== claim.id));
+      setExtras(prev => prev.filter(e => e.id !== `recharge-${claim.id}`));
+      setClaimFor(null);
+      return;
+    }
+    setClaims(prev => (prev.some(c => c.id === claim.id) ? prev.map(c => (c.id === claim.id ? claim : c)) : [...prev, claim]));
+    setExtras(prev => {
+      const rest = prev.filter(e => e.id !== `recharge-${claim.id}`);
+      if (claim.reason !== 'wrong' || !claim.kept) return rest;
+      const name = claim.detail?.trim() || 'Wrong product kept';
+      return [...rest, { id: `recharge-${claim.id}`, productId: 'bfl-recharge', name: `${name} (kept, BFL recharges)`, sku: 'BFL-RECHARGE', unit: line.unit, qty: claim.qty, price: line.price }];
+    });
+    setClaimFor(null);
   };
 
   const columns: Column<DisplayRow>[] = [
@@ -256,7 +375,16 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
               <div style={{ fontWeight: 600, fontSize: '13px', color: substituted ? 'var(--color-text-secondary)' : 'var(--color-text-primary)', textDecoration: substituted ? 'line-through' : 'none' }}>
                 {row.line.name}
               </div>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>{row.line.sku} · {row.line.unit}</div>
+              <div title={row.line.sku} style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>{row.line.sku} · {row.line.unit}</div>
+              {bfl && <SettledNote line={row.line} />}
+              {refusals[row.line.id] && (
+                <RefusedChip
+                  code={refusals[row.line.id].code}
+                  qty={refusals[row.line.id].qty}
+                  unit={row.line.unit}
+                  onRemove={() => setRefusals(prev => { const next = { ...prev }; delete next[row.line.id]; return next; })}
+                />
+              )}
               {claimsOn(row.line.id).map(c => (
                 <ClaimChip
                   key={c.id}
@@ -289,20 +417,19 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     },
     {
       key: 'expected',
-      header: 'Expected',
-      mobileRole: 'subtitle',
-      width: '90px',
+      header: 'Ordered',
+      width: '72px',
       render: (row) => {
         if (row.kind !== 'po') return <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>—</span>;
         return <span style={expectedPillStyle}>{row.line.expectedQty}</span>;
       },
     },
-    ...(hasAsn ? [{
+    {
       key: 'asn',
-      header: 'ASN',
-      width: '90px',
+      header: 'Sent',
+      width: '72px',
       render: (row: DisplayRow) => {
-        if (row.kind !== 'po' || row.line.asn === undefined) return <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>—</span>;
+        if (row.kind !== 'po' || row.line.asn === undefined) return <span style={{ color: 'var(--color-text-muted)', fontSize: '13px' }} title="No shipping notice for this line">—</span>;
         const short = row.line.expectedQty - row.line.asn;
         return (
           <span
@@ -313,11 +440,12 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           </span>
         );
       },
-    }] : []),
+    },
     {
       key: 'received',
       header: 'Received',
-      width: '160px',
+      width: '140px',
+      align: 'center',
       render: (row) => {
         if (row.kind === 'alt') {
           return (
@@ -358,7 +486,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
     },
     {
       key: 'price',
-      header: 'Unit Price',
+      header: 'Unit price',
       width: '90px',
       render: (row) => {
         if (row.kind === 'po') {
@@ -389,38 +517,52 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         if (substitutedLineIds.has(row.line.id)) {
           return <StatusBadge status="Substitution sent" variant="warning" />;
         }
-        const v = getVarianceLabel(row.line.expectedQty, receivedMap[row.line.id] ?? row.line.expectedQty);
-        if (!v) return stockClaims.some(c => c.lineId === row.line.id) ? <StatusBadge status="Claimed" variant="warning" /> : <StatusBadge status="OK" variant="success" />;
+        const v = getVarianceLabel(expectedOf(row.line), receivedMap[row.line.id] ?? row.line.expectedQty, row.line.price, poForLine(row.line.id).currency);
+        if (!v && row.line.bflException) return <StatusBadge status={exceptionChip(row.line.bflException)} variant="info" />;
+        if (!v && refusals[row.line.id]) return <StatusBadge status="Refused" variant="warning" />;
+        if (!v) return stockClaims.some(c => c.lineId === row.line.id) ? <StatusBadge status="Claimed" variant="warning" /> : <span style={OK_STYLE}><Check size={15} aria-hidden /> OK</span>;
         return <StatusBadge status={v.label} variant={v.variant} />;
       },
     },
     {
       key: 'actions',
       header: '',
-      width: '140px',
+      width: '130px',
       align: 'right',
       render: (row) => {
         if (row.kind === 'alt') {
-          return <button onClick={() => removeAlternative(row.alt.id)} style={removeBtnStyle}>Remove</button>;
+          return <button className="rs-ghost" onClick={() => removeAlternative(row.alt.id)} style={removeBtnStyle}>Remove</button>;
         }
         if (row.kind === 'extra') {
-          return <button onClick={() => removeExtra(row.extra.id)} style={removeBtnStyle}>Remove</button>;
+          return <button className="rs-ghost" onClick={() => removeExtra(row.extra.id)} style={removeBtnStyle}>Remove</button>;
         }
         if (substitutedLineIds.has(row.line.id)) return null;
-        const arrived = receivedMap[row.line.id] ?? row.line.expectedQty;
-        const room = arrived - takenOutOfStock(stockClaims, row.line.id);
+        const room = roomOn(row.line.id);
         if (room <= 0) return null;
+        const e = row.line.bflException;
+        const canClaim = !late && (!e || e.kind === 'substitute' || e.kind === 'part');
+        const canRefuse = bfl && (!e || e.kind === 'substitute' || e.kind === 'part');
         return (
-          <button onClick={() => setClaimFor({ line: row.line })} style={substituteBtnStyle} aria-label={`Request credit on ${row.line.name}`}>
-            Request credit
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' }}>
+            {canClaim && (
+              <button className="rs-ghost" onClick={() => setClaimFor({ line: row.line })} style={substituteBtnStyle} aria-label={`Request credit on ${row.line.name}`}>
+                Request credit
+              </button>
+            )}
+            {canRefuse && (
+              <button className="rs-ghost" onClick={() => setRefuseFor(row.line)} style={substituteBtnStyle} aria-label={`Refuse ${row.line.name} at the door`}>
+                Refuse
+              </button>
+            )}
+          </div>
         );
       },
     },
   ];
 
   return (
-    <div style={{ fontFamily: 'var(--font-primary)' }}>
+    <div style={{ fontFamily: 'var(--font-primary)', ...COOL_TOKENS } as React.CSSProperties}>
+      <style>{`.rs-ghost:hover { background: rgba(0, 28, 53, 0.06); color: var(--color-text-primary) !important }`}</style>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
         <button
@@ -431,15 +573,17 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         </button>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>Receive Items</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>{pos.length === 1 ? [pos[0].supplier, pos[0].drop].filter(Boolean).join(' · ') : `Receive ${pos.length} orders`}</h1>
+          {bfl && now && <DoorCountdown now={now} />}
+        </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           {/* Less-frequent "add something to this delivery" actions live in
               one menu; the scan flow keeps its own button as the hero path. */}
           <div style={{ position: 'relative' }}>
-            <button onClick={() => (addMenuOpen ? closeAddMenu() : setAddMenuOpen(true))} style={secondaryBtnStyle}>
-              Add{' '}
-              <span aria-hidden style={{ fontSize: '10px', verticalAlign: '1px' }}>▾</span>
+            <button onClick={() => (addMenuOpen ? closeAddMenu() : setAddMenuOpen(true))} aria-expanded={addMenuOpen} aria-haspopup="menu" style={secondaryBtnStyle}>
+              <Plus size={16} aria-hidden /> Add <ChevronDown size={14} aria-hidden style={{ marginLeft: '-2px', color: 'var(--color-text-secondary)' }} />
             </button>
             {addMenuOpen && (
               <>
@@ -506,8 +650,40 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
               </>
             )}
           </div>
-          <button onClick={() => setScanCapture(true)} style={secondaryBtnStyle}>Add GRN</button>
+          <button onClick={() => setScanCapture(true)} style={secondaryBtnStyle}><Camera size={16} aria-hidden /> Add GRN</button>
         </div>
+      </div>
+
+      {/* What's being received: one line per order, no box */}
+      <div style={{ display: 'grid', gap: '16px', marginBottom: '20px' }}>
+        <div style={{ display: 'grid', gap: '4px', minWidth: 0 }}>
+          {pos.map(po => {
+            const itemCount = poItemCount(po);
+            const parts = [
+              po.poNumber,
+              `${itemCount} line${itemCount !== 1 ? 's' : ''}`,
+              po.site,
+              `Sent ${po.dateSent}`,
+              ...(po.lines.every(l => l.asn === undefined) ? ['No ASN'] : []),
+            ];
+            return (
+              <div key={po.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                {pos.length > 1 && <span style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{[po.supplier, po.drop].filter(Boolean).join(' · ')}</span>}
+                {parts.map((p, i) => <Fragment key={p}>{i > 0 && <span aria-hidden>·</span>}<span>{p}</span></Fragment>)}
+                {pos.length > 1 && <><span aria-hidden>·</span><span style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{poTotal(po)}</span></>}
+                {po.status !== 'Sent' && <StatusBadge status={po.status} />}
+              </div>
+            );
+          })}
+        </div>
+        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px 24px', margin: 0 }}>
+          {figures.map(f => (
+            <div key={f.label} style={{ minWidth: 0 }}>
+              <dt style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{f.label}</dt>
+              <dd style={{ margin: '2px 0 0', fontSize: '24px', fontWeight: 700, lineHeight: 1.15, color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {/* FX rate-lock banner for foreign-currency deliveries */}
@@ -535,43 +711,27 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         </div>
       )}
 
-      {/* PO summary cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
-        {pos.map(po => {
-          const total = poTotal(po);
-          const itemCount = poItemCount(po);
-          return (
-            <div
-              key={po.id}
-              style={{
-                padding: '16px 18px',
-                borderRadius: '10px',
-                border: '1px solid var(--color-border-subtle)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--color-text-primary)' }}>{po.poNumber}</span>
-                  <StatusBadge status={po.status} />
-                </div>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{total}</span>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{po.supplier}</span>
-                <span>·</span>
-                <span>{po.site}</span>
-                <span>·</span>
-                <span>{itemCount} item{itemCount !== 1 ? 's' : ''}</span>
-                <span>·</span>
-                <span>Sent {po.dateSent}</span>
-              </div>
+      {tempGroups.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--color-border-subtle)', background: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px 24px' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>Temperatures on arrival</h3>
+              <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>Probe one item from each group.</p>
             </div>
-          );
-        })}
-      </div>
+            {tempGroups.map(({ group }) => (
+              <TempInput key={group.id} group={group} check={temps[group.id]} onChange={patch => setTemp(group.id, patch)} />
+            ))}
+          </div>
+          {tempGroups.map(({ group }) => (
+            <TempNote key={group.id} group={group} check={temps[group.id]} onChange={patch => setTemp(group.id, patch)} />
+          ))}
+        </div>
+      )}
 
+      {late && <TooLateNote />}
+      {missing && <CommodityBanner label={missing.label} lines={missing.lines.length} outcome={commodityOutcome} onOutcome={setCommodityOutcome} />}
       {/* Line items table */}
-      <div style={{ border: '1px solid var(--color-border-subtle)', borderRadius: '10px', overflow: 'hidden', background: '#fff' }}>
+      <div style={{ border: '1px solid var(--color-border-subtle)', borderRadius: '12px', overflowX: 'auto', background: '#fff' }}>
         <ResponsiveDataList
           columns={columns}
           data={tableData}
@@ -584,26 +744,6 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         />
       </div>
 
-      {tempGroups.length > 0 && (
-        <div style={{ marginTop: '24px', padding: '18px', borderRadius: '10px', border: '1px solid var(--color-border-subtle)', background: '#fff' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Temperatures on arrival</h3>
-          <p style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
-            Probe one item from each group before you put it away.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {tempGroups.map(({ group, lines }) => (
-              <TempRow
-                key={group.id}
-                group={group}
-                check={temps[group.id]}
-                claimed={tempClaims.filter(c => lines.some(l => l.id === c.lineId)).reduce((s, c) => s + claimValue(c), 0)}
-                onChange={patch => setTemp(group.id, patch)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Variance resolution section */}
       {varianceLines.length > 0 && (
         <div style={{ marginTop: '24px' }}>
@@ -612,7 +752,9 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {varianceLines.map(line => {
-              const v = getVarianceLabel(line.expectedQty, receivedMap[line.id]);
+              const v = getVarianceLabel(expectedOf(line), receivedMap[line.id], line.price, poForLine(line.id).currency);
+              const byBfl = commodityIds.has(line.id);
+              const resolution = resolutionOf(line);
               return (
                 <div
                   key={line.id}
@@ -632,8 +774,14 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                     <span style={{ fontWeight: 600, fontSize: '13px', color: 'var(--color-text-primary)' }}>{line.name}</span>
                     {v && <StatusBadge status={v.label} variant={v.variant} />}
                   </div>
+                  {byBfl ? (
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                      {resolution ?? 'Waiting for what BFL said'}
+                    </span>
+                  ) : (
                   <select
-                    value={resolutionMap[line.id] ?? ''}
+                    value={resolution ?? ''}
+                    aria-label={`Resolve ${line.name}`}
                     onChange={(e) => setResolution(line.id, e.target.value as VarianceResolution)}
                     style={{
                       padding: '8px 12px',
@@ -647,16 +795,17 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
                     }}
                   >
                     <option value="" disabled>Select resolution…</option>
-                    {RESOLUTION_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    {RESOLUTION_OPTIONS.filter(opt => !(late && opt === 'Request credit note')).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                   </select>
-                  {line.asn !== undefined && line.asn < line.expectedQty && (
+                  )}
+                  {!line.bflException && !byBfl && line.asn !== undefined && line.asn < line.expectedQty && (
                     <div style={{ width: '100%', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
                       {`${poForLine(line.id).supplier}'s shipping notice already says ${line.expectedQty - line.asn} short${resolutionMap[line.id] === 'Accept short' ? ', so it starts as Accept short' : ''}.`}
                     </div>
                   )}
-                  {resolutionMap[line.id] === 'Coming in another delivery' && (
+                  {resolution === 'Coming in another delivery' && (
                     <div style={{ width: '100%', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-                      The remaining {line.expectedQty - (receivedMap[line.id] ?? line.expectedQty)} stays
+                      The remaining {expectedOf(line) - (receivedMap[line.id] ?? line.expectedQty)} stays
                       on {poForLine(line.id).poNumber} — it&rsquo;ll be waiting in Awaiting Delivery to
                       receive when the rest arrives.
                     </div>
@@ -846,7 +995,7 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
               const line = allLines.find(l => l.id === c.lineId);
               return (
                 <li key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-                  <span><strong style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{line?.name}</strong>: {describeClaim(c)}{c.photo ? ', photo attached' : ''}</span>
+                  <span><strong style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{line?.name}</strong>: {describeClaim(c)}{photoCount(c) > 1 ? `, ${photoCount(c)} photos attached` : photoCount(c) ? ', photo attached' : ''}</span>
                   <span style={{ whiteSpace: 'nowrap', fontWeight: 600, color: 'var(--color-text-primary)' }}>£{claimValue(c).toFixed(2)}</span>
                 </li>
               );
@@ -860,8 +1009,8 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
 
       {/* Confirm button */}
       <div style={{ marginTop: '28px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-        {canConfirm && tempBlocker && (
-          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{tempBlocker}</span>
+        {canConfirm && (tempBlocker || bflBlocker) && (
+          <span role="status" style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{tempBlocker || bflBlocker}</span>
         )}
         <button
           disabled={!canAccept}
@@ -883,7 +1032,32 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
         </button>
       </div>
 
-      {claimFor && (
+      {claimFor && bfl && (
+        <BflClaimSheet
+          line={claimFor.line}
+          arrived={receivedMap[claimFor.line.id] ?? claimFor.line.expectedQty}
+          claimedElsewhere={claimsOn(claimFor.line.id).filter(c => c.id !== claimFor.claim?.id).reduce((n, c) => n + c.qty, 0) + refusedOn(claimFor.line.id)}
+          claim={claimFor.claim}
+          mode="door"
+          siteId={activeSiteId}
+          deliveredOn={now ?? new Date()}
+          onSave={c => saveBflClaim(claimFor.line, c)}
+          onClose={() => setClaimFor(null)}
+        />
+      )}
+      {refuseFor && (
+        <RefuseSheet
+          line={refuseFor}
+          max={roomOn(refuseFor.id)}
+          defaultCode={refuseFor.bflException?.kind === 'substitute' ? 'M' : undefined}
+          onSave={r => {
+            setRefusals(prev => ({ ...prev, [refuseFor.id]: { code: r.code, qty: (prev[refuseFor.id]?.code === r.code ? prev[refuseFor.id].qty : 0) + r.qty } }));
+            setRefuseFor(null);
+          }}
+          onClose={() => setRefuseFor(null)}
+        />
+      )}
+      {claimFor && !bfl && (
         <ClaimSheet
           line={claimFor.line}
           supplier={poForLine(claimFor.line.id).supplier}
@@ -928,40 +1102,77 @@ export default function ReceivingScreen({ pos, onConfirm, onBack, onAddPO }: Rec
   );
 }
 
-function TempRow({ group, check, claimed, onChange }: { group: TempGroup; check?: TempCheck; claimed: number; onChange: (patch: Partial<TempCheck>) => void }) {
+function TempInput({ group, check, onChange }: { group: TempGroup; check?: TempCheck; onChange: (patch: Partial<TempCheck>) => void }) {
   const id = `temp-${group.id}`;
   const warm = tooWarm(group, check);
-  const within = !!check?.reading.trim() && !warm && !Number.isNaN(Number(check.reading));
+  const over = overLimit(group, check);
+  const within = !!check?.reading.trim() && !warm && !over && !Number.isNaN(Number(check.reading));
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <label htmlFor={id} style={{ flex: 1, fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
-        {within && <StatusBadge status="Within limit" variant="success" />}
-        {warm && <StatusBadge status="Rejected" variant="error" />}
-        <div style={{ display: 'inline-flex', alignItems: 'center', width: '140px', height: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: `1.5px solid ${warm ? 'var(--color-error)' : 'var(--color-border)'}`, background: '#fff' }}>
-          <input
-            id={id}
-            inputMode="decimal"
-            value={check?.reading ?? ''}
-            onChange={e => onChange({ reading: e.target.value.replace(/[^\d.-]/g, '') })}
-            placeholder={`${group.limit} or below`}
-            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: '15px', fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
-          />
-          <span aria-hidden style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>°C</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <label htmlFor={id} style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{group.label}</label>
+      <div style={{ display: 'inline-flex', alignItems: 'center', width: '96px', height: '40px', padding: '0 10px', boxSizing: 'border-box', borderRadius: '8px', border: `1.5px solid ${warm ? 'var(--color-error)' : over ? 'var(--color-warning)' : 'var(--color-border)'}`, background: '#fff' }}>
+        <input
+          id={id}
+          inputMode="decimal"
+          value={check?.reading ?? ''}
+          onChange={e => onChange({ reading: e.target.value.replace(/[^\d.-]/g, '') })}
+          placeholder={String(group.limit)}
+          aria-describedby={`${id}-limit`}
+          style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: '15px', fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
+        />
+        <span aria-hidden style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>°C</span>
+      </div>
+      <span id={`${id}-limit`} hidden>{group.limit}°C or below</span>
+      {within && <span style={OK_STYLE}><Check size={15} aria-hidden /> OK</span>}
+      {over && <StatusBadge status="Above limit" variant="warning" />}
+      {warm && <StatusBadge status="Rejected" variant="error" />}
+    </div>
+  );
+}
+
+/** What a reading outside the limit needs: a reason, or the photos before the group goes back. */
+function TempNote({ group, check, onChange }: { group: TempGroup; check?: TempCheck; onChange: (patch: Partial<TempCheck>) => void }) {
+  const id = `temp-${group.id}`;
+  if (tooWarm(group, check)) {
+    const slots = tempPhotoSlots(group);
+    return (
+      <div role="group" aria-label={`${group.label} photos`} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <strong style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+          {group.label}: add {slots.length === 2 ? 'both' : `all ${slots.length}`} photos
+        </strong>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '8px 12px' }}>
+          {slots.map(s => (
+            <div key={s.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', minWidth: 0 }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>{s.label}</span>
+              <PhotoPicker
+                photo={check?.photos?.[s.key]}
+                of={s.of}
+                onChange={photo => {
+                  const next = { ...check?.photos };
+                  if (photo) next[s.key] = photo; else delete next[s.key];
+                  onChange({ photos: next });
+                }}
+              />
+            </div>
+          ))}
         </div>
       </div>
-
-      {warm && (
-        <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-            <strong style={{ color: 'var(--color-text-primary)' }}>{check!.reading}°C is above {group.limit}°C, so send these back.</strong>{' '}
-            {claimed > 0
-              ? `Edify claims £${claimed.toFixed(2)} from the supplier and keeps them out of stock.`
-              : 'Add a photo of the probe reading and Edify claims them from the supplier. Re-probed and it passed? Change the reading.'}
-          </span>
-          <PhotoPicker photo={check!.photo} of="the probe reading" onChange={photo => onChange({ photo })} />
-        </div>
-      )}
+    );
+  }
+  if (!overLimit(group, check)) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <label htmlFor={`${id}-why`} style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
+        <strong style={{ color: 'var(--color-text-primary)' }}>{group.label} at {check!.reading}°C is over your {group.limit}°C limit, but safe up to {group.reject}°C.</strong>{' '}
+        Keep it and say why it read high. No credit is raised.
+      </label>
+      <input
+        id={`${id}-why`}
+        value={check?.reason ?? ''}
+        onChange={e => onChange({ reason: e.target.value })}
+        placeholder="What happened?"
+        style={{ height: '40px', padding: '0 12px', boxSizing: 'border-box', borderRadius: '8px', border: '1.5px solid var(--color-border)', background: '#fff', fontSize: '14px', fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
+      />
     </div>
   );
 }
@@ -1008,54 +1219,72 @@ function AddMenuItem({ title, desc, onClick }: { title: string; desc: string; on
   );
 }
 
+/** Navy-tinted hairlines and navy grey text, in place of the warm grey tokens (UI standards D2). */
+const COOL_TOKENS = {
+  '--color-border-subtle': 'rgba(0, 28, 53, 0.12)',
+  '--color-border': 'rgba(0, 28, 53, 0.22)',
+  '--color-text-secondary': 'rgba(0, 28, 53, 0.75)',
+  '--color-text-muted': 'rgba(0, 28, 53, 0.75)',
+  '--color-bg-hover': '#F3F5F9',
+};
+
+const OK_STYLE: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 600, color: 'var(--color-success)' };
+
 const secondaryBtnStyle: React.CSSProperties = {
-  padding: '8px 16px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  minHeight: '40px',
+  padding: '0 16px',
   borderRadius: '8px',
   background: '#fff',
   border: '1px solid var(--color-border)',
   fontSize: '13px',
-  fontWeight: 600,
+  fontWeight: 700,
   fontFamily: 'var(--font-primary)',
   color: 'var(--color-text-primary)',
   cursor: 'pointer',
 };
 
 const substituteBtnStyle: React.CSSProperties = {
-  padding: '6px 10px',
+  minHeight: '40px',
+  padding: '0 10px',
   borderRadius: '8px',
-  background: '#fff',
-  border: '1px solid var(--color-border)',
-  fontSize: '12px',
+  background: 'transparent',
+  border: 'none',
+  fontSize: '13px',
   fontWeight: 600,
   fontFamily: 'var(--font-primary)',
-  color: 'var(--color-accent-deep)',
+  color: 'var(--color-text-secondary)',
   cursor: 'pointer',
   whiteSpace: 'nowrap',
 };
 
 const expectedPillStyle: React.CSSProperties = {
   display: 'inline-block',
-  padding: '4px 12px',
-  borderRadius: '100px',
-  background: 'var(--color-bg-hover)',
-  fontSize: '14px',
+  padding: '4px 0',
+  fontSize: '15px',
+  fontVariantNumeric: 'tabular-nums',
   fontWeight: 700,
   color: 'var(--color-text-primary)',
 };
 
 const asnShortPillStyle: React.CSSProperties = {
   ...expectedPillStyle,
+  padding: '4px 12px',
+  borderRadius: '100px',
   background: 'var(--color-warning-light)',
   color: 'var(--color-warning)',
   boxShadow: 'inset 0 0 0 1px var(--color-warning-border)',
 };
 
 const removeBtnStyle: React.CSSProperties = {
-  padding: '6px 10px',
+  minHeight: '40px',
+  padding: '0 10px',
   borderRadius: '8px',
-  background: '#fff',
-  border: '1px solid var(--color-border)',
-  fontSize: '12px',
+  background: 'transparent',
+  border: 'none',
+  fontSize: '13px',
   fontWeight: 600,
   fontFamily: 'var(--font-primary)',
   color: 'var(--color-text-secondary)',

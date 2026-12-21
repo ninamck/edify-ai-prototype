@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { cashNow } from '@/components/Pret/cashClock';
 import { useState, type CSSProperties } from 'react';
-import { Minus, Plus } from 'lucide-react';
 import * as ui from '../supportCentreUi';
+import NumberStepper from '../NumberStepper';
 import { useCashShop } from './useCashShop';
 import { Notice, SignOff, usePasswordSignOff, type Signature } from './CashUi';
 import { DENOMS, money, round2, type CashShop } from '../cashFixtures';
@@ -25,26 +25,10 @@ const bagDetail = (b: ChangeBag) => `${b.id.startsWith('n') ? 'Bundle' : 'Bag'} 
 const H2: CSSProperties = { ...ui.h2, fontSize: 18 };
 const GROUP_H: CSSProperties = { margin: '0 0 4px', fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--color-text-secondary)' };
 const LIST: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid var(--color-border-subtle)' };
-const STEP_BTN: CSSProperties = {
-  width: 44, height: 44, flexShrink: 0, borderRadius: 8, border: '1px solid var(--color-border)', background: '#ffffff',
-  color: 'var(--color-text-primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-};
-
 function BagStepper({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
-  const n = Math.max(0, Math.floor(Number(value) || 0));
-  const set = (v: number) => onChange(v > 0 ? String(v) : '');
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-      <button type="button" aria-label={`One fewer bag of ${name}`} disabled={n === 0} onClick={() => set(n - 1)}
-        style={{ ...STEP_BTN, opacity: n === 0 ? 0.4 : 1, cursor: n === 0 ? 'not-allowed' : 'pointer' }}>
-        <Minus size={18} aria-hidden />
-      </button>
-      <input aria-label={`Bags of ${name}`} inputMode="numeric" placeholder="0" value={value} onChange={e => onChange(e.target.value.replace(/\D/g, ''))}
-        style={{ ...ui.input, width: 56, height: 44, boxSizing: 'border-box', textAlign: 'center', fontSize: 16, fontWeight: 700 }} />
-      <button type="button" aria-label={`One more bag of ${name}`} onClick={() => set(n + 1)} style={STEP_BTN}>
-        <Plus size={18} aria-hidden />
-      </button>
-    </div>
+    <NumberStepper name={`bag of ${name}`} inputLabel={`Bags of ${name}`} blankAtZero
+      value={Math.max(0, Math.floor(Number(value) || 0))} onChange={n => onChange(n > 0 ? String(n) : '')} />
   );
 }
 

@@ -44,24 +44,24 @@ type ActionId = 'warn' | 'run' | 'chase';
 const ACTIONS: Record<ActionId, { label: string; full: string; doneText: string }> = {
   warn: { label: 'Warn them', full: 'Warn Heathrow', doneText: 'Sent to Marta and Raj' },
   run: { label: 'Send them', full: "Send Islington's short items on Victoria Hub's 10:30 run", doneText: "Added to Victoria Hub's 10:30 run" },
-  chase: { label: 'Chase them', full: 'Chase Bidfood', doneText: "Emailed Bidfood's depot" },
+  chase: { label: 'Chase them', full: 'Chase BFL', doneText: "Emailed BFL's depot" },
 };
 
 /** The drops behind each thing that needs Leah, numbered as they are on the timeline. */
-const NUMBERED: Record<string, number> = { 'gw-fd': 1, 'is-hub1': 2, 'kx-bid': 3 };
+const NUMBERED: Record<string, number> = { 'gw-bfl': 1, 'is-hub1': 2, 'kx-bfl': 3 };
 
 type Status = 'need' | 'watch' | 'fine';
 const SHOP_NOTES: { siteId: string; status: Status; text: string; action?: ActionId }[] = [
-  { siteId: 'fitzroy-heathrow', status: 'need', action: 'warn', text: "Lunch salads run short if Gatwick's 11:00 run goes without Fresh Direct." },
+  { siteId: 'fitzroy-heathrow', status: 'need', action: 'warn', text: "Lunch salads run short if Gatwick's 11:00 run goes without its BFL delivery." },
   { siteId: 'fitzroy-islington', status: 'need', action: 'run', text: "The 06:00 Hub run came in 18 items short. Victoria Hub's 10:30 run can bring them." },
-  { siteId: 'fitzroy-kings-cross', status: 'need', action: 'chase', text: "Bidfood hasn't come and hasn't said why. Priya knows." },
-  { siteId: 'fitzroy-gatwick', status: 'watch', text: 'Fresh Direct now says 09:30. Edify tells you if it slips again.' },
-  { siteId: 'fitzroy-espresso', status: 'fine', text: `Arla came 16 items short. Edify asked for a ${money(23.2)} credit.` },
+  { siteId: 'fitzroy-kings-cross', status: 'need', action: 'chase', text: "BFL hasn't come and hasn't said why. Priya knows." },
+  { siteId: 'fitzroy-gatwick', status: 'watch', text: 'BFL now says 09:30. Edify tells you if it slips again.' },
+  { siteId: 'fitzroy-espresso', status: 'fine', text: `BFL came 12 bottles of milk short. The ${money(17.64)} claim is with BFL.` },
 ];
 
 const HANDLED = [
-  { at: '06:02', text: `Asked Arla for a ${money(23.2)} credit for Victoria Hub's short dairy, 16 items.` },
-  { at: '06:05', text: "Told Priya at King's Cross that Bidfood was late." },
+  { at: '06:05', text: "Told Priya at King's Cross that BFL was late." },
+  { at: '06:40', text: `Sent Victoria Hub's claim to BFL for 12 bottles of milk that didn't come, ${money(17.64)}.` },
 ];
 
 type OpenTask = { id: string; title: string; done: number; total: number; due: Date };
@@ -241,14 +241,14 @@ function Hero({ wide, done, onAct }: { wide: boolean; done: boolean; onAct: () =
       </div>
       <h2 style={{ margin: '8px 0 0', fontSize: 19, lineHeight: 1.25, fontWeight: 700 }}>Heathrow&apos;s lunch is at risk</h2>
       <ol aria-label="What's affected" style={{ margin: '10px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-        <li style={{ ...chip, background: '#FF8FA6', color: NAVY }}>Fresh Direct · 4½ hours late</li>
+        <li style={{ ...chip, background: '#FF8FA6', color: NAVY }}>BFL · 4½ hours late</li>
         <ArrowRight size={14} aria-hidden />
         <li style={chip}>Gatwick Hub</li>
         <ArrowRight size={14} aria-hidden />
         <li style={chip}>Heathrow T5 · 11:00 run</li>
       </ol>
       <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.5 }}>
-        Fresh Direct was due at Gatwick Hub by 05:00 and the driver now says 09:30. Gatwick builds Heathrow&apos;s 11:00 run from this produce, so salads will be short at lunch unless Marta plans for it.
+        BFL was due at Gatwick Hub by 05:00 and the driver now says 09:30. Gatwick builds Heathrow&apos;s 11:00 run from what&apos;s on it, so salads will be short at lunch unless Marta plans for it.
       </p>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 14 }}>

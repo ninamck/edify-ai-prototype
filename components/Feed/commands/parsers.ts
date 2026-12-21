@@ -24,6 +24,7 @@ import type { CommandIntent, AmbiguityChoice } from './types';
 import { parseRotaRebalance } from './rota/parseRota';
 import { parseVarianceSweep } from './rota/parseSweep';
 import { isSendTask } from '@/components/Pret/tasks/parseTask';
+import { isDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
 
 // ─── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -960,7 +961,12 @@ export function parseCommand(text: string): CommandIntent | null {
     if (/^\/(rota|roster|labour)\b/i.test(trimmed)) return parseRotaRebalance(trimmed) ?? { commandId: 'rota-rebalance', args: {}, confidence: 1 };
     if (/^\/sweep\b/i.test(trimmed))        return parseVarianceSweep(trimmed) ?? { commandId: 'variance-sweep', args: {}, confidence: 1 };
     if (/^\/(task|checklist)\b/i.test(trimmed)) return { commandId: 'send-task', args: { text: trimmed }, confidence: 1 };
+    if (/^\/daily\b/i.test(trimmed)) return { commandId: 'add-daily-task', args: { text: trimmed }, confidence: 1 };
   }
+
+  // A daily task is a standing part of the day plan, not a one-off send,
+  // so it is checked before sending.
+  if (isDailyTask(trimmed)) return { commandId: 'add-daily-task', args: { text: trimmed }, confidence: 0.95 };
 
   // Sending a task reads people and times that other parsers would
   // claim ("count", "waste"), so it goes first.

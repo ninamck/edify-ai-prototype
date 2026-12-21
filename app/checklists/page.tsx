@@ -1,11 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, ClipboardList, Edit2, Clock, MapPin, Users, History, AlertTriangle, Bell, Send } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
-import { scheduleLabel, useTaskSchedules } from '@/components/Pret/tasks/taskStore';
+import TasksTab from '@/components/Pret/dayplan/plans/TasksTab';
+import { useDayPlans } from '@/components/Pret/dayplan/plans/store';
+import { CHECKLISTS, listOf } from '@/components/Pret/dayplan/plans/data';
+import { planChecklistId, planChecklistTemplates, registerPlanChecklists } from '@/components/Pret/dayplan/plans/shopRecords';
+import { usePretState } from '@/components/Pret/pretStore';
+import { CHECKLISTS_TAB_KEY, type ChecklistsTab } from './tabs';
 import { MOCK_USERS } from './mockData';
 import { useChecklistStore, mergeTemplates, mergeHistoryInstances } from './templatesStore';
 import type { ChecklistTemplate, Frequency, UserRole } from './types';
@@ -52,7 +57,7 @@ function Pill({ label, color }: { label: string; color?: { bg: string; text: str
   );
 }
 
-function TemplateCard({ template, onEdit, onSend, schedules }: { template: ChecklistTemplate; onEdit: () => void; onSend?: () => void; schedules?: string[] }) {
+function TemplateCard({ template, onEdit, onSend, usedBy }: { template: ChecklistTemplate; onEdit: () => void; onSend?: () => void; usedBy?: string[] }) {
   const notifyNames = template.notifyUserIds
     .map((id) => MOCK_USERS.find((u) => u.id === id)?.name)
     .filter(Boolean)
@@ -95,14 +100,14 @@ function TemplateCard({ template, onEdit, onSend, schedules }: { template: Check
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            {template.assignedRoles.map((r) => (
+            {!usedBy?.length && template.assignedRoles.map((r) => (
               <Pill key={r} label={ROLE_LABELS[r]} color={ROLE_COLORS[r]} />
             ))}
-            {schedules?.length ? (
-              schedules.map((label) => <Pill key={label} label={label} />)
+            {usedBy ? (
+              <Pill label={usedBy.length ? `Used by ${listOf(usedBy)}` : 'Sent when needed'} />
             ) : (
               <>
-                <Pill label={schedules ? 'Sent when needed' : FREQUENCY_LABELS[template.frequency]} />
+                <Pill label={FREQUENCY_LABELS[template.frequency]} />
                 {template.timeOfDay && (
                   <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
                     <Clock size={11} />
@@ -204,16 +209,38 @@ export default function ManageChecklistsPage() {
   const templates = mergeTemplates(store.templates).filter((t) => !t.hidden);
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const { activeSiteId, brand } = useActiveSite();
-  const [schedules] = useTaskSchedules();
   const [sending, setSending] = useState<ChecklistTemplate | null>(null);
+  const [newTask, setNewTask] = useState(false);
   const pret = brand === 'pret';
+  // Chosen in the top bar, which the layout draws.
+  const [tab] = usePretState<ChecklistsTab>(CHECKLISTS_TAB_KEY, 'tasks');
 
+  // For Pret the task holds the time; a checklist is what a task opens, or something sent when needed.
+  const { draft } = useDayPlans();
+  const taskChecklists = CHECKLISTS.filter((c) => draft.tasks.some((t) => t.kind === 'checklist' && t.checklist === c.name));
+  const taskKey = taskChecklists.map((c) => c.name).join('|');
+  useEffect(() => {
+    if (pret) registerPlanChecklists(CHECKLISTS.filter((c) => taskKey.split('|').includes(c.name)));
+  }, [pret, taskKey]);
+  const usedBy = (tpl: ChecklistTemplate) =>
+    draft.tasks.filter((t) => t.kind === 'checklist' && t.checklist && planChecklistId(t.checklist) === tpl.id).map((t) => t.title);
+  const inTasks = planChecklistTemplates(taskChecklists).map((t) => store.templates.find((s) => s.id === t.id) ?? t);
 
-  const filtered = templates.filter((t) => {
+  const byFilter = (t: ChecklistTemplate) => {
     if (activeFilter === 'active') return t.active;
     if (activeFilter === 'inactive') return !t.active;
     return true;
-  }).sort((a, b) => (pret ? Number(!a.id.startsWith('pret-')) - Number(!b.id.startsWith('pret-')) : 0));
+  };
+  const filtered = templates.filter(byFilter).sort((a, b) => (pret ? Number(!a.id.startsWith('pret-')) - Number(!b.id.startsWith('pret-')) : 0));
+  const card = (tpl: ChecklistTemplate) => (
+    <TemplateCard
+      key={tpl.id}
+      template={tpl}
+      onEdit={() => router.push(`/checklists/${tpl.id}`)}
+      onSend={pret ? () => setSending(tpl) : undefined}
+      usedBy={pret ? usedBy(tpl) : undefined}
+    />
+  );
 
   const history = mergeHistoryInstances(store.instances);
   const recentFlagged = history.filter((inst) => {
@@ -291,14 +318,16 @@ export default function ManageChecklistsPage() {
       }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-            Checklists
+            {pret && tab === 'tasks' ? 'Tasks' : 'Checklists'}
           </h1>
           <p style={{ margin: '2px 0 0', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>
-            {templates.filter((t) => t.active).length} active · {templates.length} total
+            {pret
+              ? tab === 'tasks' ? `${draft.tasks.length} tasks` : `${inTasks.length + templates.length} checklists`
+              : `${templates.filter((t) => t.active).length} active · ${templates.length} total`}
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        {(!pret || tab === 'checklists') && <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             onClick={() => router.push('/checklists/settings/alerts')}
             style={{
@@ -339,43 +368,63 @@ export default function ManageChecklistsPage() {
             <Plus size={15} strokeWidth={2.5} />
             Create checklist
           </button>
-        </div>
+        </div>}
+        {pret && tab === 'tasks' && (
+          <button
+            type="button"
+            onClick={() => setNewTask(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', borderRadius: '9px', background: 'var(--color-accent-active)', border: 'none', fontSize: '13px', fontWeight: 600, color: '#F4F1EC', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}
+          >
+            <Plus size={15} strokeWidth={2.5} />
+            New task
+          </button>
+        )}
+        {newTask && <SendChecklistDialog senderSite="all-sites" initialKind="repeat" onClose={() => setNewTask(false)} />}
       </div>
 
-      {/* Filter tabs */}
-      <div style={{
-        display: 'flex',
-        gap: '4px',
-        marginBottom: '20px',
-        background: 'var(--color-bg-surface)',
-        padding: '4px',
-        borderRadius: '9px',
-        width: 'fit-content',
-      }}>
-        {(['all', 'active', 'inactive'] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setActiveFilter(f)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '7px',
-              border: 'none',
-              fontSize: '12px',
-              fontWeight: activeFilter === f ? 700 : 500,
-              background: activeFilter === f ? '#fff' : 'transparent',
-              color: activeFilter === f ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-              cursor: 'pointer',
-              fontFamily: 'var(--font-primary)',
-              boxShadow: activeFilter === f ? '0 1px 3px rgba(0, 28, 53,0.1)' : 'none',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}
-          </button>
-        ))}
+      {pret && tab === 'tasks' ? (
+        <div role="tabpanel" aria-label="Tasks"><TasksTab /></div>
+      ) : (
+      <div role={pret ? 'tabpanel' : undefined} aria-label={pret ? 'Checklists' : undefined}>
+      {/* Filter, in the production tab bar chrome */}
+      <div role="group" aria-label="Show checklists" style={{ display: 'inline-flex', alignItems: 'center', maxWidth: '100%', overflowX: 'auto', padding: 3, borderRadius: 999, background: 'var(--color-bg-track)', marginBottom: '20px' }}>
+        {(['all', 'active', 'inactive'] as const).map((f) => {
+          const on = activeFilter === f;
+          const n = [...(pret ? inTasks : []), ...templates].filter((t) => (f === 'all' ? true : f === 'active' ? t.active : !t.active)).length;
+          return (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setActiveFilter(f)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, height: 40, padding: '0 18px', borderRadius: 999, border: 'none', background: on ? 'var(--color-accent-active)' : 'transparent', color: on ? 'var(--color-text-on-active)' : 'var(--color-text-secondary)', fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-primary)', whiteSpace: 'nowrap', cursor: 'pointer' }}
+            >
+              {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}
+              <span style={{ minWidth: 18, padding: '1px 6px', borderRadius: 999, fontSize: 12, fontWeight: 700, lineHeight: 1.25, textAlign: 'center', background: on ? 'rgba(255,255,255,0.25)' : 'var(--color-border-subtle)', color: on ? 'var(--color-text-on-active)' : 'var(--color-text-secondary)' }}>
+                {n}<span className="sr-only">{n === 1 ? " checklist" : " checklists"}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Template list */}
+      {pret ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {[
+            { id: 'used', label: 'Used in tasks', help: 'The task decides when it happens and who does it.', items: inTasks.filter(byFilter) },
+            { id: 'sent', label: 'Sent when needed', help: 'Not in any task. Send one to shops when you need it.', items: filtered },
+          ].filter((g) => g.items.length).map((g) => (
+            <section key={g.id} aria-labelledby={`ckl-${g.id}`} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <h2 id={`ckl-${g.id}`} style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)' }}>{g.label}</h2>
+                <p style={{ margin: '2px 0 0', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)' }}>{g.help}</p>
+              </div>
+              {g.items.map(card)}
+            </section>
+          ))}
+        </div>
+      ) : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {filtered.length === 0 ? (
           <div style={{
@@ -387,17 +436,12 @@ export default function ManageChecklistsPage() {
             No checklists found
           </div>
         ) : (
-          filtered.map((tpl) => (
-            <TemplateCard
-              key={tpl.id}
-              template={tpl}
-              onEdit={() => router.push(`/checklists/${tpl.id}`)}
-              onSend={pret ? () => setSending(tpl) : undefined}
-              schedules={pret && (tpl.id.startsWith('pret-') || tpl.id.startsWith('tpl-task-')) ? schedules.filter((x) => x.templateId === tpl.id).map(scheduleLabel) : undefined}
-            />
-          ))
+          filtered.map(card)
         )}
       </div>
+      )}
+      </div>
+      )}
       {sending && <SendChecklistDialog template={sending} senderSite={activeSiteId} onClose={() => setSending(null)} />}
     </div>
   );

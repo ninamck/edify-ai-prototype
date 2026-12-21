@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
-import { deliveriesAt } from '@/components/Pret/briefing/briefingData';
+import { ChevronRight, Minus, Plus, X } from 'lucide-react';
+import { formatTime, isoDate } from '@/app/assisted-ordering/basket/format';
+import { deliveriesAt, statusAt, type DeliveryDrop } from '@/components/Pret/briefing/briefingData';
 import { reasonsFor, useForecastAdjustments } from '@/components/Pret/forecastAdjustments';
-import { STAFF_SHOP, staffScreenAt } from '@/components/Pret/staffTv/staffTvData';
-import { firstName, teamAt } from '@/components/Pret/tasks/teams';
+import { cutOffs, useShopOrders, type ShopOrders } from '@/components/Pret/orderDesk';
+import { firstName } from '@/components/Pret/tasks/teams';
 import { NAVY, PALE, primaryBtn, srOnly } from './AskEdify';
 import { DAY, FORECAST_DUE, hm, type Plan, type PlanItem } from './planner';
 import { runTotals, TOMORROW, type Phases, type Tomorrow, type TomorrowLine } from './tomorrowData';
@@ -222,14 +223,15 @@ export function TomorrowCheck({ tomorrow, today, now, name, role, wide, onClose,
 
 // ── The card ────────────────────────────────────────────────────────
 
-export function TomorrowCard({ tomorrow, plan, siteId, today, now, check, onOpen }: {
+export function TomorrowCard({ tomorrow, plan, siteId, today, now }: {
   tomorrow: Tomorrow;
   plan: Plan;
   siteId: string;
   today: Date;
   now: number;
+  /** No longer shown: shops don't see the forecast in Edify. */
   check?: PlanItem;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const { values } = useTomorrowValues(tomorrow);
   const day = dayAfter(today);
@@ -238,17 +240,20 @@ export function TomorrowCard({ tomorrow, plan, siteId, today, now, check, onOpen
   const pct = tomorrow.lastWeek ? Math.round(((total - tomorrow.lastWeek) / tomorrow.lastWeek) * 100) : 0;
   const runs = runTotals(lines, tomorrow.runs);
   const through = lines.filter(l => !l.fixed).reduce((s, l) => s + l.value, 0);
-  const checked = check?.state === 'done' && !check.doneText?.startsWith("Pret's");
-  const status = checked ? `Checked ${check!.doneText}` : check?.state === 'done' ? "Pret's figures used" : 'Not checked yet';
-
+  const clock = hm(Math.min(now, DAY - 1));
   const drops = deliveriesAt(siteId)
-    .map(d => ({ at: d.window[0], what: /Hub run/.test(d.what) ? d.what : d.from }))
-    .sort((a, b) => a.at.localeCompare(b.at));
-  const rota = siteId === STAFF_SHOP ? staffScreenAt({ clock: now }).tomorrow : null;
-  const on = (rota
-    ? rota.rows.map(r => ({ at: hm(r.shift.start), who: r.short.split(' ')[0] }))
-    : teamAt(siteId).filter(m => m.shift).map(m => ({ at: m.shift!.slice(0, 5), who: firstName(m.name) }))
-  ).sort((a, b) => a.at.localeCompare(b.at));
+    .map(d => ({ ...d, today: todayNote(d, clock) }))
+    .sort((a, b) => a.window[0].localeCompare(b.window[0]));
+  // BFL needs two days: tomorrow's drop is the order that closed yesterday,
+  // so read the orders as they stood just before today's cut-off.
+  const orderAt = useMemo(() => {
+    const d = new Date(today);
+    d.setHours(0, now, 0, 0);
+    const cut = cutOffs(d).last?.cutOffAt;
+    return cut && cut.toDateString() === d.toDateString() ? new Date(cut.getTime() - 60_000) : d;
+  }, [today, now]);
+  const order = useShopOrders(orderAt).find(o => o.siteId === siteId);
+  const bfl = order ? orderLine(order, isoDate(day)) : null;
   const booked = plan.items
     .filter(i => i.at >= DAY && i.at < 2 * DAY && i.state !== 'done')
     .map(i => ({ at: hm(i.at - DAY), what: i.title }));
@@ -256,14 +261,11 @@ export function TomorrowCard({ tomorrow, plan, siteId, today, now, check, onOpen
 
   return (
     <section aria-labelledby="tomorrow-card-title" style={{ background: '#fff', borderRadius: 16, padding: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-        <h2 id="tomorrow-card-title" style={{ margin: 0, fontSize: 13, fontWeight: 400 }}>{`Tomorrow · ${shortDate(day)}`}</h2>
-        <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 9px', borderRadius: 100, whiteSpace: 'nowrap', background: checked ? CHANGED_BG : '#fff', border: checked ? '1.5px solid transparent' : `1.5px solid ${NAVY}` }}>{status}</span>
-      </div>
+      <h2 id="tomorrow-card-title" style={{ margin: 0, fontSize: 13, fontWeight: 400 }}>{`Tomorrow · ${shortDate(day)}`}</h2>
       <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, marginTop: 2 }}>{`${total} items`}</div>
-      <div style={{ fontSize: 13 }}>{[checked ? "Pret's forecast, with your changes" : "Pret's forecast", vsLastWeek].filter(Boolean).join(' · ')}</div>
+      <div style={{ fontSize: 13 }}>{["Pret's forecast", vsLastWeek].filter(Boolean).join(' · ')}</div>
 
-      <Group title="Production">
+      <Group title="Production" href="/production/plan?day=tomorrow" linkText="Open tomorrow's plan">
         {tomorrow.makesHere ? (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -281,24 +283,79 @@ export function TomorrowCard({ tomorrow, plan, siteId, today, now, check, onOpen
         ) : <div style={{ fontSize: 13 }}>The Hub makes it from your figures</div>}
       </Group>
 
-      {drops.length > 0 && <Group title="Deliveries"><TimeList rows={drops.map(d => [d.at, d.what])} /></Group>}
-      <Group title="On">
-        <TimeList rows={on.map(o => [o.at, o.who])} columns={2} />
-        {rota && rota.off.length > 0 && <div style={{ fontSize: 13, color: muted, marginTop: 4 }}>{`Off: ${rota.off.join(', ')}`}</div>}
-      </Group>
+      {drops.length > 0 && (
+        <Group title="Deliveries">
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {drops.map(d => (
+              <li key={d.id} style={{ display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.4, minWidth: 0 }}>
+                <span style={{ width: 38, flex: 'none', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{d.window[0]}</span>
+                <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <span style={{ fontWeight: 600 }}>{d.from === 'BFL' ? `BFL, due by ${d.window[1]}` : `${d.what} from ${d.from}, due by ${d.window[1]}`}</span>
+                  {d.from === 'BFL' && <span style={{ color: muted }}>Chilled, ambient and frozen together</span>}
+                  {d.from === 'BFL' && bfl && <span style={{ color: muted }}>{bfl}</span>}
+                  {d.today && <span style={{ color: muted }}>{d.today}</span>}
+                  {d.from === 'BFL' && <Link href="/assisted-ordering" style={{ ...linkBtn, padding: '2px 0', fontSize: 13, alignSelf: 'flex-start', color: NAVY }}>Open the order</Link>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      )}
       {booked.length > 0 && <Group title="Booked"><TimeList rows={booked.map(b => [b.at, b.what])} /></Group>}
-
-      <button type="button" onClick={onOpen} style={{ ...linkBtn, marginTop: 8, fontSize: 13, textDecoration: 'none' }}>
-        {check?.state === 'open' ? "Check tomorrow's forecast" : "See tomorrow's forecast"}
-      </button>
     </section>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+
+/** Where tomorrow's BFL order stands: still open, or closed and on its way to BFL. */
+function orderLine(shop: ShopOrders, tomorrowIso: string): string | null {
+  const size = (lines: number, total: number) => (lines ? ` · ${plural(lines, 'line')} · ${money(total)}` : '');
+  const { last, next } = shop;
+  if (last.deliveryDate === tomorrowIso) {
+    const status = last.status === 'acknowledged' ? 'BFL confirmed it'
+      : last.status === 'waiting' ? 'Waiting for BFL to confirm'
+        : last.status === 'failed' ? 'Not through to BFL yet. Edify is retrying'
+          : `Edify sends it to BFL at ${formatTime(last.sentAt)}`;
+    return `Order ${last.po}${size(last.lines, last.total)}. ${status}.`;
+  }
+  if (next.deliveryDate === tomorrowIso) {
+    const status = next.status === 'held' ? `${plural(next.held.length, 'line')} waiting for ${firstName(next.approver.name)} to approve`
+      : next.status === 'untouched' ? "Edify's figures go unless you change them"
+        : `Last changed by ${firstName(next.lastChange?.by ?? next.approver.name)}`;
+    return `Order open until ${formatTime(next.cutOffAt)}${size(next.lines, next.total)}. ${status}.`;
+  }
+  return null;
+}
+
+/** How the same drop went today, when it didn't go to plan. */
+function todayNote(d: DeliveryDrop, clock: string): string | null {
+  const s = statusAt(d, clock);
+  if (s === 'short') return `Today it came ${d.short?.items ?? ''} items short.`.replace('  ', ' ');
+  if (s === 'late') return `Today it was late, in at ${d.arrivedAt ?? d.cameAt}.`;
+  if (s === 'missing') return `Today's hasn't come yet.${d.note ? ` ${d.note}.` : ''}`;
+  return null;
+}
+
+function Group({ title, href, linkText, children }: { title: string; href?: string; linkText?: string; children: ReactNode }) {
+  const head = (
+    <h3 style={{ margin: '0 0 5px', fontSize: 12.5, fontWeight: 700, color: muted, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+      {title}
+      {href && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: NAVY, textDecoration: 'underline', textUnderlineOffset: 2 }}>{linkText}<ChevronRight size={14} aria-hidden /></span>}
+    </h3>
+  );
+  if (href) {
+    return (
+      <Link href={href} className="tmr-link" style={{ display: 'block', borderTop: line, marginTop: 10, padding: '8px 6px 6px', marginInline: -6, borderRadius: 8, color: 'inherit', textDecoration: 'none' }}>
+        <style>{'.tmr-link:hover{background:#F4F6FC}.tmr-link:focus-visible{outline:2px solid #08205E;outline-offset:2px}'}</style>
+        {head}
+        {children}
+      </Link>
+    );
+  }
   return (
     <div style={{ borderTop: line, marginTop: 10, paddingTop: 8 }}>
-      <h3 style={{ margin: '0 0 5px', fontSize: 12.5, fontWeight: 700, color: muted }}>{title}</h3>
+      {head}
       {children}
     </div>
   );

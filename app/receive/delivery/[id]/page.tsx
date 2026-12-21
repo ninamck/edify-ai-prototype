@@ -6,8 +6,10 @@ import PretDeliveryPage from '@/components/Receiving/pret/PretDeliveryPage';
 
 function Inner() {
   const { id } = useParams<{ id: string }>();
-  const line = useSearchParams().get('line') ?? undefined;
-  return <PretDeliveryPage id={decodeURIComponent(id)} openLine={line} />;
+  const params = useSearchParams();
+  const line = params.get('line') ?? undefined;
+  const claim = params.get('claim') ?? undefined;
+  return <PretDeliveryPage id={decodeURIComponent(id)} openLine={line} openClaim={claim} />;
 }
 
 export default function DeliveryPage() {

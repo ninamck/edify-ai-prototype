@@ -13,7 +13,7 @@ import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from './briefingData';
  * so they survive an email client and a screen reader.
  */
 
-const Narrow = createContext(false);
+export const Narrow = createContext(false);
 export const useNarrow = () => useContext(Narrow);
 
 export type BriefingView = 'app' | 'phone' | 'email';
@@ -68,7 +68,7 @@ export function BriefingFrame({
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
-  const [barOpen, setBarOpen] = useState(true);
+  const [barOpen, setBarOpen] = useState(false);
   const smallScreen = useMediaQuery('(max-width: 640px)');
   const narrow = view === 'phone' || smallScreen;
 

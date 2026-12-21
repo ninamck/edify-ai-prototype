@@ -17,6 +17,8 @@ type Tab = 'pending' | 'all' | 'received';
 
 interface CreditNoteListProps {
   onView: (id: string) => void;
+  /** All sites: add a Shop column. */
+  showSite?: boolean;
 }
 
 function statusVariant(status: CreditNoteStatus): BadgeVariant {
@@ -29,7 +31,7 @@ function statusVariant(status: CreditNoteStatus): BadgeVariant {
   }
 }
 
-export default function CreditNoteList({ onView }: CreditNoteListProps) {
+export default function CreditNoteList({ onView, showSite }: CreditNoteListProps) {
   const [tab, setTab] = useState<Tab>('pending');
   const [search, setSearch] = useState('');
   const isMobile = useMediaQuery('(max-width: 640px)');
@@ -52,6 +54,7 @@ export default function CreditNoteList({ onView }: CreditNoteListProps) {
         (cn) =>
           cn.ref.toLowerCase().includes(q) ||
           cn.supplier.toLowerCase().includes(q) ||
+          !!cn.site?.toLowerCase().includes(q) ||
           cn.reason.toLowerCase().includes(q),
       );
     }
@@ -173,7 +176,7 @@ export default function CreditNoteList({ onView }: CreditNoteListProps) {
           >
             <thead>
               <tr>
-                {['Credit Note #', 'Supplier', 'Raised', 'Days Outstanding', 'Amount', 'Reason', 'Status', ''].map(
+                {['Credit Note #', 'Supplier', ...(showSite ? ['Shop'] : []), 'Raised', 'Days Outstanding', 'Amount', 'Reason', 'Status', ''].map(
                   (h) => (
                     <th
                       key={h}
@@ -195,7 +198,7 @@ export default function CreditNoteList({ onView }: CreditNoteListProps) {
             </thead>
             <tbody>
               {filtered.map((cn) => (
-                <CreditNoteRow key={cn.id} creditNote={cn} onView={() => onView(cn.id)} />
+                <CreditNoteRow key={cn.id} creditNote={cn} showSite={showSite} onView={() => onView(cn.id)} />
               ))}
             </tbody>
           </table>
@@ -205,7 +208,7 @@ export default function CreditNoteList({ onView }: CreditNoteListProps) {
   );
 }
 
-function CreditNoteRow({ creditNote: cn, onView }: { creditNote: CreditNote; onView: () => void }) {
+function CreditNoteRow({ creditNote: cn, showSite, onView }: { creditNote: CreditNote; showSite?: boolean; onView: () => void }) {
   const isOverdue = cn.status === 'Overdue';
   const daysColor = isOverdue
     ? '#B01038'
@@ -244,6 +247,11 @@ function CreditNoteRow({ creditNote: cn, onView }: { creditNote: CreditNote; onV
       >
         {cn.supplier}
       </td>
+      {showSite && (
+        <td style={{ padding: '12px 14px', borderBottom: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}>
+          {cn.site ?? 'Pret Victoria Hub'}
+        </td>
+      )}
       <td
         style={{
           padding: '12px 14px',

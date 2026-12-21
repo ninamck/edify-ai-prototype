@@ -35,21 +35,18 @@ export type DeliveryDrop = {
   cameAt?: string;
 };
 
+/** Pret shops only order from BFL: one delivery a day, chilled, ambient and frozen together. Spokes also get Hub runs. */
 export const DELIVERIES: DeliveryDrop[] = [
-  { id: 'vh-bid', siteId: 'fitzroy-espresso', from: 'Bidfood', what: 'Ambient', window: ['04:00', '05:00'], status: 'arrived', arrivedAt: '04:41' },
-  { id: 'vh-fd', siteId: 'fitzroy-espresso', from: 'Fresh Direct', what: 'Produce', window: ['04:30', '05:30'], status: 'arrived', arrivedAt: '05:20' },
-  { id: 'vh-arla', siteId: 'fitzroy-espresso', from: 'Arla', what: 'Dairy', window: ['05:00', '06:00'], status: 'short', arrivedAt: '05:55', short: { items: 16, lines: ['Semi-skimmed milk 2L, 8 of 20', 'Oat milk 1L, 8 of 12'] } },
+  { id: 'vh-bfl', siteId: 'fitzroy-espresso', from: 'BFL', what: 'Delivery', window: ['04:00', '05:00'], status: 'short', arrivedAt: '04:41', short: { items: 12, lines: ['Milk Semi Skimmed, 12 bottles short'] } },
   { id: 'kx-hub1', siteId: 'fitzroy-kings-cross', from: 'Victoria Hub', what: 'Hub run 1', window: ['05:00', '05:30'], status: 'arrived', arrivedAt: '05:18' },
-  { id: 'kx-bid', siteId: 'fitzroy-kings-cross', from: 'Bidfood', what: 'Ambient', window: ['05:00', '06:00'], status: 'missing', note: 'No update from Bidfood', cameAt: '09:10' },
+  { id: 'kx-bfl', siteId: 'fitzroy-kings-cross', from: 'BFL', what: 'Delivery', window: ['05:00', '06:00'], status: 'missing', note: 'No update from BFL', cameAt: '09:10' },
   { id: 'kx-hub2', siteId: 'fitzroy-kings-cross', from: 'Victoria Hub', what: 'Hub run 2', window: ['10:30', '11:00'], status: 'due' },
   { id: 'hr-hub1', siteId: 'fitzroy-heathrow', from: 'Gatwick Hub', what: 'Hub run 1', window: ['04:00', '04:30'], status: 'arrived', arrivedAt: '04:22' },
-  { id: 'hr-fd', siteId: 'fitzroy-heathrow', from: 'Fresh Direct', what: 'Produce', window: ['06:00', '07:00'], status: 'late', arrivedAt: '07:38' },
+  { id: 'hr-bfl', siteId: 'fitzroy-heathrow', from: 'BFL', what: 'Delivery', window: ['06:00', '07:00'], status: 'late', arrivedAt: '07:38' },
   { id: 'hr-hub2', siteId: 'fitzroy-heathrow', from: 'Gatwick Hub', what: 'Hub run 2', window: ['11:00', '11:30'], status: 'due' },
   { id: 'is-hub1', siteId: 'fitzroy-islington', from: 'Victoria Hub', what: 'Hub run 1', window: ['06:00', '06:30'], status: 'short', arrivedAt: '06:24', short: { items: 18, lines: ['Classic Super Club, 9 of 24', 'Tuna Mayo Baguette, 5 of 12', 'Egg & Cress, 3 of 10', 'Fruit pots, 1 of 8'] } },
-  { id: 'is-arla', siteId: 'fitzroy-islington', from: 'Arla', what: 'Dairy', window: ['07:30', '08:30'], status: 'due' },
-  { id: 'gw-bid', siteId: 'fitzroy-gatwick', from: 'Bidfood', what: 'Ambient', window: ['03:30', '04:30'], status: 'arrived', arrivedAt: '04:05' },
-  { id: 'gw-fd', siteId: 'fitzroy-gatwick', from: 'Fresh Direct', what: 'Produce', window: ['04:00', '05:00'], status: 'missing', note: 'Driver says 09:30', cameAt: '09:35' },
-  { id: 'gw-arla', siteId: 'fitzroy-gatwick', from: 'Arla', what: 'Dairy', window: ['04:30', '05:30'], status: 'arrived', arrivedAt: '05:02' },
+  { id: 'is-bfl', siteId: 'fitzroy-islington', from: 'BFL', what: 'Delivery', window: ['05:00', '06:00'], status: 'arrived', arrivedAt: '05:31' },
+  { id: 'gw-bfl', siteId: 'fitzroy-gatwick', from: 'BFL', what: 'Delivery', window: ['04:00', '05:00'], status: 'missing', note: 'Driver says 09:30', cameAt: '09:35' },
 ];
 
 export const deliveriesAt = (siteId: string) => DELIVERIES.filter(d => d.siteId === siteId);
@@ -81,9 +78,7 @@ export function countByStatus(drops: DeliveryDrop[]): Record<DeliveryStatus, num
 
 /** Share of drops that arrived on time and in full, each week, oldest first. */
 export const SUPPLIER_ON_TIME: { supplier: string; weeks: number[] }[] = [
-  { supplier: 'Fresh Direct', weeks: [97, 95, 88, 81] },
-  { supplier: 'Bidfood', weeks: [94, 95, 93, 92] },
-  { supplier: 'Arla', weeks: [98, 99, 97, 96] },
+  { supplier: 'BFL', weeks: [97, 95, 88, 81] },
   { supplier: 'Hub runs', weeks: [99, 98, 99, 97] },
 ];
 

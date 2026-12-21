@@ -61,6 +61,8 @@ export type BasketLine = {
   stockAsOf: string;
   stockSource: 'live' | 'stocktake';
   forecast: UseDay[];
+  /** The next delivery after this one. Every line has to last until then, whoever added it. */
+  needUntil?: string;
   incoming: Delivery[];
   overdue: Delivery[];
   lastOrders: PastOrder[];

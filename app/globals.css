@@ -6,6 +6,7 @@
   --color-bg-nav:          #001C35;
   --color-bg-surface:      #FFFFFF;
   --color-bg-hover:        #F5F4F2;
+  --color-bg-track:        #ECEBE9;  /* tab and filter track, as the production NavTabBar */
 
   /* BORDERS — --color-border outlines fields, dropdowns and outline buttons,
      so it must stay at 3:1 on white (WCAG 1.4.11). */

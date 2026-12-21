@@ -2,21 +2,26 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { BriefingFrame, DemoGroup, Masthead, Part, Segmented, SignOff } from '@/components/Pret/briefing/BriefingKit';
+import { BriefingFrame, DemoGroup, Masthead, Narrow, Part, Segmented, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
 import { personFor } from '@/components/Pret/people';
-import { usePretState } from '@/components/Pret/pretStore';
+import { clearPretState, usePretState } from '@/components/Pret/pretStore';
 import { greeting } from '@/components/Pret/tasks/TaskBriefing';
 import { usePendingSync } from '@/components/Pret/tasks/TaskSteps';
 import { cancelTask, useSentTasks } from '@/components/Pret/tasks/taskStore';
 import { firstName, memberNamed, shopName, shopOf, teamAt } from '@/components/Pret/tasks/teams';
 import { useShopTodo } from '@/components/Pret/tasks/todo';
-import { briefOf, clearRecalls, raiseDemoRecall, recallsFor, useRecalls, type Recall } from '@/components/Pret/recall/recallStore';
+import { briefOf, clearRecalls, lotOf, raiseDemoRecall, recallsFor, useRecalls, type Recall } from '@/components/Pret/recall/recallStore';
 import DayStrip from './DayStrip';
 import ShopHome from './ShopHome';
+import ShopHomeRefined, { type Look } from './ShopHomeRefined';
 import { useTomorrowValues } from './Tomorrow';
 import { CUTOFF, DAY, dayKey, FORECAST_CHECK, groupsOf, hm, PACE, planDay, toMin, type DemoEvent, type DemoState, type Plan, type PlanItem, type Reading } from './planner';
 import { TOMORROW, tomorrowAt } from './tomorrowData';
+import { resetDayPlans, useDayPlans } from './plans/store';
+import { plannedFor } from './plans/shopDay';
+import { shopWidgets } from './plans/data';
+import { materialisePlanChecklists } from './plans/shopRecords';
 
 const ink = 'var(--color-text-primary)';
 const muted = 'var(--color-text-secondary)';
@@ -51,7 +56,7 @@ function withRecalls(demo: DemoState, recalls: Recall[], siteId: string): DemoSt
       at: Math.min(sentAt, demo.clock),
       sentAt,
       dueAt: minutes(recall.dueAt),
-      title: `Recall: ${recall.product}, batch ${recall.batch}`,
+      title: `Recall: ${recall.product}, ${lotOf(recall)}`,
       detail: recall.why,
       href: `/stock/recall/${recall.id}`,
       recall: briefOf(recall),
@@ -63,13 +68,21 @@ function withRecalls(demo: DemoState, recalls: Recall[], siteId: string): DemoSt
 
 // ── The page ────────────────────────────────────────────────────────
 
-/** A shop's day plan: the To do list and the briefing in one, re-planned as the day changes. */
-export default function DayPlan({ siteId }: { siteId: string }) {
+/** Everything a shop's day plan runs on, so the page and the panel behind the Edify mark show the same plan. */
+export function useDayPlan(siteId: string) {
   const person = personFor(siteId);
   const me = memberNamed(person.name);
   const todo = useShopTodo(siteId);
   usePendingSync(siteId);
-  const [today] = useState(() => new Date());
+  const [today, setToday] = useState(() => new Date());
+  // The mark in the header stays mounted for days, so it moves on to the new day at midnight.
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = new Date();
+      if (dayKey(now) !== dayKey(today)) setToday(now);
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [today]);
   const [saved, setDemo] = usePretState<DemoState>(`day-plan-${siteId}`, seed(siteId));
   const [sent] = useSentTasks();
   const [recalls] = useRecalls();
@@ -80,12 +93,24 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const tomorrow = useMemo(() => tomorrowAt(siteId), [siteId]);
   const { changes, adjustments } = useTomorrowValues(tomorrow);
   const forecast = useMemo(() => (tomorrow ? { changes } : null), [tomorrow, changes]);
-  const plan = useMemo(() => planDay({ siteId, todo, demo, me, today, approval, forecast }), [siteId, todo, demo, me, today, approval, forecast]);
-  const start = me?.shift ? toMin(me.shift) : plan.open;
+  const [look, setLook] = usePretState<LookChoice>('day-plan-look', 'cream');
+  const waste = look !== 'today';
+  const { live } = useDayPlans();
+  // One GM runs the shop from opening to close, so the whole day is theirs and there's no handover by default.
+  const gm = useMemo(() => {
+    const shop = shopOf(siteId);
+    if (!me || !shop) return me;
+    return { ...me, shift: `${hm(Math.min(me.shift ? toMin(me.shift) : DAY, toMin(shop.open)))}-${hm(toMin(shop.close) + 30)}` };
+  }, [me, siteId]);
+  // Every look runs on the plan the Support Centre published, which follows Pret's Macromatix workflow.
+  const planned = useMemo(() => plannedFor(live, siteId, gm, dayKey(today)), [live, siteId, gm, today]);
+  useEffect(() => { materialisePlanChecklists(planned, siteId, today); }, [planned, siteId, today]);
+  const plan = useMemo(() => planDay({ siteId, todo, demo, me: gm, today, approval, forecast, waste, planned }), [siteId, todo, demo, gm, today, approval, forecast, waste, planned]);
+  const start = gm?.shift ? toMin(gm.shift) : plan.open;
   const firstVersion = demo.firstVersion;
   const morning = useMemo(
-    () => planDay({ siteId, todo, demo: { clock: start, events: [], undone: [], ticked: {}, firstVersion }, me, today, forecast: forecast && { ...forecast, changes: 0 } }),
-    [siteId, todo, start, me, today, forecast, firstVersion],
+    () => planDay({ siteId, todo, demo: { clock: start, events: [], undone: [], ticked: {}, firstVersion }, me: gm, today, forecast: forecast && { ...forecast, changes: 0 }, planned }),
+    [siteId, todo, start, gm, today, forecast, firstVersion, planned],
   );
 
   const toggleUndo = (id: string) => setDemo(d => ({ ...d, undone: d.undone.includes(id) ? d.undone.filter(x => x !== id) : [...d.undone, id] }));
@@ -99,6 +124,10 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
   const trigger = (kind: DemoEvent['kind']) => {
     const live = demo.events.find(e => e.kind === kind && e.at <= demo.clock);
+    if (kind === 'slip') {
+      setDemo(d => ({ ...d, events: d.events.some(e => e.kind === 'slip') ? d.events.filter(e => e.kind !== 'slip') : [...d.events, { id: 'ev-slip', kind, at: 0 }] }));
+      return;
+    }
     if (kind === 'recall') {
       demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
       setDemo(d => ({ ...d, events: d.events.filter(e => e.kind !== 'recall') }));
@@ -109,7 +138,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
     setDemo(d => ({
       ...d,
       events: [
-        ...d.events.filter(e => e.kind === 'recall' || e.kind === 'fridge'),
+        ...d.events.filter(e => e.kind === 'recall' || e.kind === 'fridge' || e.kind === 'slip'),
         ...(live ? [] : [{ id: `ev-${kind}-${d.clock}`, kind, at: d.clock }]),
       ],
     }));
@@ -124,6 +153,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
   const reset = () => {
     demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
     clearRecalls();
+    clearPretState(k => k.startsWith('day-plan-ticked-at-'));
     setDemo(d => ({ ...seed(siteId), firstVersion: d.firstVersion }));
     for (const l of tomorrow?.lines ?? []) {
       if (adjustments.find(tomorrow!.kitchen, l.skuId, TOMORROW)) adjustments.remove(tomorrow!.kitchen, l.skuId, TOMORROW);
@@ -132,12 +162,63 @@ export default function DayPlan({ siteId }: { siteId: string }) {
 
   // Reopening on a new day starts the demo again, so yesterday's recall, ticks and undos don't carry over.
   useEffect(() => {
-    if (demo.day === dayKey(today)) return;
+    // Only ever forwards: a plan still on yesterday must not wind back one that's already moved on.
+    if (demo.day && demo.day >= dayKey(today)) return;
     demo.events.filter(e => e.kind === 'recall').forEach(cancelRecall);
     setDemo(d => ({ ...d, events: [], undone: [], ticked: {}, day: dayKey(today) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo.day, today]);
 
+  const homeProps = {
+    plan,
+    siteId,
+    now: demo.clock,
+    today,
+    name: person.name,
+    onUndo: toggleUndo,
+    onTick: tick,
+    tomorrow,
+    role: person.role,
+    widgets: shopWidgets(live, siteId, person.role),
+    onCheckForecast: () => tick(FORECAST_CHECK),
+    onUncheckForecast: () => untick(FORECAST_CHECK),
+    onLogFridge: logFridge,
+    onRemoveEvent: (id: string) => setDemo(d => ({ ...d, events: d.events.filter(e => e.id !== id) })),
+  };
+
+  return { person, demo, setDemo, look, setLook, plan, morning, start, today, trigger, reset, untick, homeProps };
+}
+
+/** How long after a job falls due Edify keeps nudging. After that it stays in the plan but stops waking the mark. */
+const NUDGE_FOR = 60;
+
+/**
+ * What wakes the Edify mark: anything urgent, recalls, and jobs due now or
+ * late within the last hour. Deliveries are the supplier's job and the
+ * forecast is only to read, so neither counts.
+ */
+export function needsYouNow(plan: Plan, now: number): PlanItem[] {
+  const due = groupsOf(plan, now).now.filter(i => i.kind !== 'delivery' && i.kind !== 'forecast');
+  const pressing = due.filter(i => i.urgent || i.kind === 'recall' || (i.state === 'late' && now - (i.due ?? i.at) <= NUDGE_FOR));
+  // The day plan shows three jobs as "now" and the rest of a run, like closing, under the rest of the shift.
+  const onTime = due.filter(i => !pressing.includes(i) && i.state !== 'late').slice(0, 3);
+  return [...pressing, ...onTime];
+}
+
+/** The day plan in the panel by the Edify mark, as cards or as a feed, with the rest of the day a tap away. */
+export function DayPlanPanel({ siteId, layout = 'cards' }: { siteId: string; layout?: 'cards' | 'feed' }) {
+  const { look, homeProps, untick } = useDayPlan(siteId);
+  return (
+    <Narrow.Provider value>
+      <ShopHomeRefined key={layout} look={look === 'blue' ? 'blue' : 'cream'} layout={layout} showMe={false} {...homeProps} onUntick={untick} />
+    </Narrow.Provider>
+  );
+}
+
+/** A shop's day plan: the To do list and the briefing in one, re-planned as the day changes. */
+export default function DayPlan({ siteId }: { siteId: string }) {
+  const { person, demo, setDemo, look, setLook, morning, start, today, trigger, reset, untick, homeProps } = useDayPlan(siteId);
+  const [layout, setLayout] = usePretState<'cards' | 'feed'>('day-plan-panel-layout', 'feed');
   const shiftStart = hm(start);
   const subjectCount = morning.items.filter(i => i.state !== 'done' && i.at < (morning.shift?.[1] ?? DAY)).length;
 
@@ -147,33 +228,19 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
       other={{ href: '/support-centre/briefing', label: "Support Centre's briefing" }}
-      controlsTop={<VersionSwitch firstVersion={!!demo.firstVersion} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />}
+      controlsTop={
+        <>
+          <VersionSwitch firstVersion={!!demo.firstVersion} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />
+          <Segmented label="Look" options={[...LOOKS]} value={look} onChange={setLook} />
+          {look !== 'today' && <Segmented label="Layout" options={[...LAYOUTS]} value={layout} onChange={setLayout} />}
+        </>
+      }
       controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} />}
       reset={{ label: 'Reset', onClick: reset }}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}
       screen
     >
-      <ShopHome
-        plan={plan}
-        siteId={siteId}
-        now={demo.clock}
-        today={today}
-        name={person.name}
-        onUndo={toggleUndo}
-        onTick={tick}
-        onAssign={(id, who) => setDemo(d => {
-          const assigned = { ...d.assigned };
-          if (who) assigned[id] = who;
-          else delete assigned[id];
-          return { ...d, assigned };
-        })}
-        tomorrow={tomorrow}
-        role={person.role}
-        onCheckForecast={() => tick(FORECAST_CHECK)}
-        onUncheckForecast={() => untick(FORECAST_CHECK)}
-        onLogFridge={logFridge}
-        onRemoveEvent={id => setDemo(d => ({ ...d, events: d.events.filter(e => e.id !== id) }))}
-      />
+      {look === 'today' ? <ShopHome {...homeProps} /> : <ShopHomeRefined key={layout} look={look} layout={layout} {...homeProps} onUntick={untick} />}
     </BriefingFrame>
   );
 }
@@ -214,6 +281,10 @@ function DemoBar({ demo, siteId, onClock, onEvent }: {
         <button type="button" aria-pressed={live('ahead')} onClick={() => onEvent('ahead')} style={pill(live('ahead'))}>Sales {PACE.ahead}% ahead</button>
         <button type="button" aria-pressed={live('behind')} onClick={() => onEvent('behind')} style={pill(live('behind'))}>Sales {-PACE.behind}% behind</button>
         <button type="button" aria-pressed={live('recall')} onClick={() => onEvent('recall')} style={pill(live('recall'))}>Leah sends a recall</button>
+        <button type="button" aria-pressed={live('slip')} onClick={() => onEvent('slip')} style={pill(live('slip'))}>Slow morning, jobs missed</button>
+      </DemoGroup>
+      <DemoGroup label="Support Centre plan">
+        <button type="button" onClick={resetDayPlans} style={pill(false)}>Back to Pret&apos;s workflow</button>
       </DemoGroup>
     </>
   );
@@ -223,6 +294,18 @@ const VERSIONS = [
   { id: 'replans', label: 'Edify re-plans' },
   { id: 'fixed', label: 'First version: fixed plan' },
 ] as const;
+
+type LookChoice = 'today' | Look;
+/** Shared with the panel by the Edify mark, so both show the same layout. */
+const LAYOUTS: { id: 'cards' | 'feed'; label: string }[] = [
+  { id: 'feed', label: 'Feed (new)' },
+  { id: 'cards', label: 'Cards' },
+];
+const LOOKS: { id: LookChoice; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'cream', label: 'Refined, cream' },
+  { id: 'blue', label: 'Refined, blue' },
+];
 
 function VersionSwitch({ firstVersion, onVersion }: { firstVersion: boolean; onVersion: (firstVersion: boolean) => void }) {
   return <Segmented label="Version" options={[...VERSIONS]} value={firstVersion ? 'fixed' : 'replans'} onChange={v => onVersion(v === 'fixed')} />;

@@ -67,7 +67,7 @@ export function useBasket(now: Date, site: BasketSite = DEFAULT_BASKET_SITE) {
     return saved && new Date(saved.savedAt).getTime() > cutOffs(now).last.cutOffAt.getTime() ? saved : null;
   });
 
-  const recalled = useRecallBlocks();
+  const recalled = useRecallBlocks(site.id);
   const [liveDemo] = useState(readLiveDemo);
   const stockFresh = useMemo(() => freshnessAt(now, liveDemo), [now, liveDemo]);
   const fixtures = useMemo<Fixtures>(

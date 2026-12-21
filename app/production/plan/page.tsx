@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import RecipeFirstGrid from '@/components/Production/RecipeFirstGrid';
 import DaySelectorStrip from '@/components/Production/DaySelectorStrip';
 import { useRole } from '@/components/Production/RoleContext';
@@ -51,6 +51,14 @@ export default function ProductionPlanPage() {
   const { siteId } = useProductionSite();
   const { isConfirmed, isDayUnlocked } = usePlanConfirm();
   const [selectedDate, setSelectedDate] = useState(DEMO_TODAY);
+  // `?day=tomorrow` (from the day plan's Tomorrow card) opens on tomorrow.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('day') !== 'tomorrow') return;
+    const d = new Date(`${DEMO_TODAY}T12:00:00`);
+    d.setDate(d.getDate() + 1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedDate(d.toLocaleDateString('en-CA'));
+  }, []);
   const site = getSite(siteId) ?? PRET_SITES[0];
 
   // SPOKE + linked STANDALONE swap to the spoke-order workflow. HYBRID and

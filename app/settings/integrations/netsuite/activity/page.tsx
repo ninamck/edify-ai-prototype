@@ -39,7 +39,7 @@ export default function JournalActivityPage() {
   const elsewhere = ACTIVITY_DATES.filter(d => d !== date && toFix(d) > 0);
 
   const exportCsv = () => downloadCsv(`netsuite-journals-${date}.csv`, [
-    ['Reference', 'Shop', 'Journal', 'Business date', 'Status', 'Debits', 'Credits', 'Cause', 'NetSuite journal id', 'Adjusts'],
+    ['External ID', 'Shop', 'Journal', 'Business date', 'Status', 'Debits', 'Credits', 'Cause', 'NetSuite journal id', 'Adjusts'],
     ...journals.map(j => [
       j.reference, SHOP_BY_ID.get(j.shopId)?.name ?? j.shopId, journalTypeName(j.type), j.date, STATUS_LABEL[j.status],
       (j.debits / 100).toFixed(2), (j.credits / 100).toFixed(2), causes.find(c => c.id === j.causeId)?.title ?? '', j.nsId ?? '', j.adjusts ?? '',
@@ -266,7 +266,7 @@ function AllJournals({ journals, causes, causeFilter, onClearCause, onOpen }: {
   return (
     <Card id="all-journals" title="All journals">
       <div role="group" aria-label="Filter journals" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <SearchBox id="ns-journal-search" label="Search by shop" value={query} onChange={reset(setQuery)} placeholder="Search by shop, number or reference" />
+        <SearchBox id="ns-journal-search" label="Search by shop" value={query} onChange={reset(setQuery)} placeholder="Search by shop, number or external ID" />
         <StyledSelect aria-label="Journal type" width={240} height={38} value={type} onChange={e => reset(setType)(e.target.value)}>
           <option value="all">All journal types</option>
           {JOURNAL_TYPES.filter(t => t.defined).map(t => <option key={t.key} value={t.key}>{t.name}</option>)}
@@ -287,7 +287,7 @@ function AllJournals({ journals, causes, causeFilter, onClearCause, onOpen }: {
       <div style={tableWrap}>
         <table style={table}>
           <caption style={srOnly}>Journals</caption>
-          <thead><tr><Th>Shop</Th><Th>Journal</Th><Th>Reference</Th><Th align="right">Debits</Th><Th align="right">Credits</Th><Th>Status</Th><Th><span style={srOnly}>Open</span></Th></tr></thead>
+          <thead><tr><Th>Shop</Th><Th>Journal</Th><Th>External ID</Th><Th align="right">Debits</Th><Th align="right">Credits</Th><Th>Status</Th><Th><span style={srOnly}>Open</span></Th></tr></thead>
           <tbody>
             {shown.map(j => {
               const c = j.causeId ? causes.find(x => x.id === j.causeId) : undefined;

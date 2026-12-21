@@ -108,7 +108,7 @@ The three levels for "Let Edify do it" are the autonomy setting from the vision 
 | A line counted more than £50 out needs a second person to recount it | Count saved | Line over £50 out | Ask a second person | Station and airport shops | INV-012, CNT-011 |
 | When stock looks wrong, Edify asks the shop to count that line | Stock looks wrong | | Let Edify do it: acts and reports | Every shop | CNT-004 |
 | Corrections to a saved count, cash count or delivery need the shop manager's approval, never from the person who made the change | Record corrected | | Need approval: shop manager | Every shop | CNT-012, CAS-015, REC-005, SEC-002 |
-| When a recall is issued, block ordering the item and send every affected shop a recall check | Recall issued | | Block; Create a task | Every shop | INV-022, CNT-005 |
+| When a recall is issued, send every affected shop a recall check, and block ordering at those shops if the recall asks | Recall issued | | Create a task; Block, if the recall asks | Every shop | INV-022, CNT-005 |
 | After the month closes, stock changes are blocked until Ops reopens the period | Month closes | | Block; Need approval: Ops to reopen | Every shop | INV-023 |
 | Shops more than £500 out at month end go on the close list | Month closes | Over £500 out | Notify: Support Centre | Every shop | INV-024 |
 | Every delivery needs a second person to check it | Delivery confirmed | | Ask a second person | Every shop | REC-006, SEC-002 |

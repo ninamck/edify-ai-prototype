@@ -160,21 +160,24 @@ function coveredDays(basket: BasketState): Map<string, string> {
     const next = deliveryOptions(supplier, fixtures.today, 14).find((o) => o.date > order.deliveryDate!)?.date;
     if (!next) continue;
     for (let date = order.deliveryDate; date < next; date = addDays(date, 1)) {
-      days.set(date, date === order.deliveryDate ? `${order.supplierName} arrives` : `Covered by ${order.supplierName}`);
+      days.set(date, date === order.deliveryDate ? `${order.supplierName} delivery` : `Covered by ${order.supplierName}`);
     }
+    // Demo only: the Pret story shows a second BFL delivery on the Friday. The order data doesn't model it.
+    let friday = addDays(order.deliveryDate, 1);
+    while (parseIsoDate(friday).getDay() !== 5) friday = addDays(friday, 1);
+    days.set(friday, `${order.supplierName} delivery`);
   }
   return days;
 }
 
 function SalesForecastStrip({ tiles, today, covered }: { tiles: ForecastTile[]; today: string; covered: Map<string, string> }) {
   return (
-    <ul className={s.strip} aria-label="Sales forecast. The days your orders cover are highlighted">
+    <ul className={s.strip} aria-label="Sales forecast">
       {tiles.map((tile) => {
         const label = relativeDayName(tile.date, today);
         const cover = covered.get(tile.date);
         return (
-          <li key={tile.date} className={cx(s.tile, cover ? s.tileHero : s.tileQuiet)}>
-            {cover && <div className={s.tileCover}>{cover}</div>}
+          <li key={tile.date} className={s.tile}>
             <div className={s.tileLabel}>{label}</div>
             <div className={s.tileAmount}>{tile.amount === null ? 'No forecast' : formatMoneyRounded(tile.amount)}</div>
             <div className={s.tileChange}>
@@ -182,6 +185,7 @@ function SalesForecastStrip({ tiles, today, covered }: { tiles: ForecastTile[]; 
                 ? 'May be out of date'
                 : tile.change !== null && `${formatSignedPercent(tile.change)} vs last ${parseIsoDate(tile.date).toLocaleDateString('en-GB', { weekday: 'short' })}`}
             </div>
+            {cover && <div className={s.tileCover}>{cover}</div>}
           </li>
         );
       })}
@@ -291,8 +295,12 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
 
   const continueShopping = () => {
     const input = searchRef.current?.querySelector('input');
-    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    input?.focus({ preventScroll: true });
+    const scroller = searchRef.current?.closest<HTMLElement>(`.${s.scroll}`);
+    if (!input || !scroller) return;
+    // scrollIntoView also scrolls the layout's clipped wrapper, which lifts the bottom bar off the screen edge.
+    const offset = input.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    scroller.scrollTo({ top: scroller.scrollTop + offset - scroller.clientHeight / 2, behavior: 'smooth' });
+    input.focus({ preventScroll: true });
   };
 
   return (
@@ -318,14 +326,26 @@ export default function BasketView({ basket, now }: { basket: BasketState; now: 
                 <>
                   <section className={s.card} aria-labelledby="done-for-today">
                     <div className={s.restCard}>
-                      <h2 id="done-for-today" className={s.sectionTitle}>Done for today</h2>
-                      <p className={s.restBody}>
-                        {`${formatShortDate(main.deliveryDate!)}'s order is open. Edify works it out again tomorrow morning with the latest sales and counts, and it closes ${goesAt}. Any line nobody changes takes Edify's latest figure then.`}
-                      </p>
-                      <p className={s.restBody}>
-                        {`Nothing to do tonight, unless you already know about something for ${formatShortDate(main.deliveryDate!)}, like a catering order. Frozen lines can still go on ${formatShortDate(closedToday.deliveryDate)}'s delivery.`}
-                      </p>
                       <div>
+                        <h2 id="done-for-today" className={s.sectionTitle}>Done for today</h2>
+                        <p className={s.restLead}>Nothing to do tonight.</p>
+                      </div>
+                      <dl className={s.restFacts}>
+                        <dt>Next order</dt>
+                        <dd>{formatShortDate(main.deliveryDate!)}</dd>
+                        <dt>Edify updates it</dt>
+                        <dd>Tomorrow morning, with the latest sales and counts</dd>
+                        {goesAt && (
+                          <>
+                            <dt>Closes</dt>
+                            <dd>{goesAt}. Lines nobody changes take Edify&apos;s latest figure.</dd>
+                          </>
+                        )}
+                        <dt>Frozen lines</dt>
+                        <dd>Can still go on {formatShortDate(closedToday.deliveryDate)}&apos;s delivery</dd>
+                      </dl>
+                      <div className={s.restAction}>
+                        <span className={s.restBody}>Know something for {formatShortDate(main.deliveryDate!)}, like a catering order?</span>
                         <Button onClick={() => setLookNow(true)}>Look at it now</Button>
                       </div>
                     </div>

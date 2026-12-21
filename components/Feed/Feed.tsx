@@ -103,6 +103,8 @@ import RotaNudgeCard from '@/components/Feed/commands/cards/RotaNudgeCard';
 import RotaEstateCard from '@/components/Feed/commands/cards/RotaEstateCard';
 import VarianceSweepCard from '@/components/Feed/commands/cards/VarianceSweepCard';
 import SendTaskCard from '@/components/Pret/tasks/SendTaskCard';
+import AddDailyTaskCard from '@/components/Pret/dayplan/plans/AddDailyTaskCard';
+import type { Task as DailyTask } from '@/components/Pret/dayplan/plans/data';
 import type { TaskAsk } from '@/components/Pret/tasks/parseTask';
 import { sweepEstate } from '@/components/Feed/commands/rota/sweep';
 import { nudgeFor } from '@/components/Feed/commands/rota/nudge';
@@ -647,6 +649,7 @@ const WORKSPACE_MSG_TYPES = new Set<string>([
   'cmd-rota-rebalance',
   'cmd-variance-sweep',
   'cmd-send-task',
+  'cmd-add-daily-task',
 ]);
 
 /** Cards that need the full workspace width: the rota grid lays seven
@@ -694,6 +697,7 @@ const WORKSPACE_POINTER_LABELS: Record<string, string> = {
   'cmd-rota-rebalance': 'Rebalancing the rota',
   'cmd-variance-sweep': 'Morning variance sweep',
   'cmd-send-task': 'Sending a task',
+  'cmd-add-daily-task': 'Adding a daily task',
 };
 
 /** Working-state row for the in-Feed wizard. Mirrors
@@ -5562,6 +5566,18 @@ type ComposerProps = {
   onAttachFile?: (fileName: string) => void;
   /** Called when the user clears the attached file chip. */
   onClearAttachment?: () => void;
+  /** Focus the textarea on mount with the cursor after any seeded text. */
+  autoFocusEnd?: boolean;
+};
+
+type SpeechRec = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
 };
 
 function ClaudeComposer({
@@ -5577,6 +5593,7 @@ function ClaudeComposer({
   attachedFileName,
   onAttachFile,
   onClearAttachment,
+  autoFocusEnd,
 }: ComposerProps) {
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
   /** Hidden file input — opened by the paperclip button. Any
@@ -5598,6 +5615,42 @@ function ClaudeComposer({
         el.setSelectionRange(len, len);
       }
     });
+  }
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!autoFocusEnd || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [autoFocusEnd]);
+
+  /** Dictation through the browser's speech recognition (Chrome and
+   *  Safari). Words land in the composer after whatever is already typed. */
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<SpeechRec | null>(null);
+  useEffect(() => () => recognitionRef.current?.stop(), []);
+  function toggleVoice() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+    const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Recognition) return;
+    const rec = new Recognition();
+    const before = value && !value.endsWith(' ') ? `${value} ` : value;
+    rec.lang = 'en-GB';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (e) => onChange(before + Array.from(e.results, (r) => r[0].transcript).join(''));
+    rec.onend = () => {
+      recognitionRef.current = null;
+      setListening(false);
+      textareaRef.current?.focus();
+    };
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
   }
 
   // The popover is portalled to document.body so it can escape the
@@ -6026,10 +6079,13 @@ function ClaudeComposer({
             document.body,
           )}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, justifyContent: 'flex-end' }}>
+          {listening && <span role="status" style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>Listening…</span>}
           <button
             type="button"
-            aria-label="Voice input"
+            aria-label={listening ? 'Stop listening' : 'Voice input'}
+            aria-pressed={listening}
             disabled={disabled}
+            onClick={toggleVoice}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -6038,9 +6094,9 @@ function ClaudeComposer({
               height: '32px',
               borderRadius: '10px',
               border: 'none',
-              background: 'transparent',
+              background: listening ? 'var(--color-accent-active, #001C35)' : 'transparent',
               cursor: disabled ? 'not-allowed' : 'pointer',
-              color: 'var(--color-text-muted)',
+              color: listening ? '#fff' : 'var(--color-text-muted)',
             }}
           >
             <Mic size={16} strokeWidth={2} />
@@ -6824,6 +6880,7 @@ export default function Feed({
   autoSendTableTitle,
   alreadyPinned,
   autoStartFlow,
+  composerSeed,
   enableNoteCapture,
   onUserMessageCountChange,
   onPinTable,
@@ -6869,6 +6926,8 @@ export default function Feed({
   alreadyPinned?: Set<AnalyticsChartId>;
   /** If set, auto-start the named guided flow on mount (e.g. from an external "Ask Quinn" entry point). */
   autoStartFlow?: 'recipe' | 'integrity' | 'pos-match' | 'rota' | 'sweep';
+  /** Text the composer starts with, focused with the cursor at the end. */
+  composerSeed?: string;
   /** Shows the "Note for Edify" quick action in the composer. Sending a
    *  message that starts with "Note:" logs it straight to the notebook. */
   enableNoteCapture?: boolean;
@@ -6890,7 +6949,7 @@ export default function Feed({
       ? [{ id: 'q-seed', role: 'quinn', text: seedUserPrompt }]
       : [],
   );
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(composerSeed ?? '');
   /** Filename of the paperclip-attached file. Pure UI state — we
    *  never read the actual file. When set, the composer renders an
    *  attached-file chip and `sendMessage` mocks a supplier-sheet
@@ -9487,7 +9546,7 @@ export default function Feed({
     // detectors that fire on words inside it ("the wrap recipe changed").
     if (explicitChart === undefined && !tableOpts && !awaitingRecipeName) {
       const taskIntent = parseCommand(text);
-      if (taskIntent?.commandId === 'send-task') {
+      if (taskIntent?.commandId === 'send-task' || taskIntent?.commandId === 'add-daily-task') {
         commandRunner.runCommand(taskIntent, { userText: text });
         return;
       }
@@ -10666,6 +10725,19 @@ export default function Feed({
                             />
                           );
                         })()}
+                        {m.msgType === 'cmd-add-daily-task' && (() => {
+                          const args = m.cmdArgsJson ? (JSON.parse(m.cmdArgsJson) as { task: DailyTask; notes: string[] }) : null;
+                          if (!args) return null;
+                          return (
+                            <AddDailyTaskCard
+                              task={args.task}
+                              notes={args.notes}
+                              state={commandRunner.cmdStates[m.id] ?? m.cmdState ?? 'pending'}
+                              onAdded={(summary) => commandRunner.finishSendTask(m.id, summary)}
+                              onCancel={() => commandRunner.cancelCard(m.id)}
+                            />
+                          );
+                        })()}
                         {/* ── Product wizard (add or replace) ─────────── */}
                         {m.msgType === 'cmd-product-purpose' && (() => {
                           const args = m.cmdArgsJson ? (JSON.parse(m.cmdArgsJson) as {
@@ -11356,6 +11428,7 @@ export default function Feed({
                   attachedFileName={attachedFileName}
                   onAttachFile={setAttachedFileName}
                   onClearAttachment={() => setAttachedFileName(null)}
+                  autoFocusEnd={!!composerSeed}
                 />
               </div>
 

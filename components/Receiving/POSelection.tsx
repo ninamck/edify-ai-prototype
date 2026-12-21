@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Camera } from 'lucide-react';
+import { useState, useMemo, type ReactNode } from 'react';
+import { Camera, ChevronRight } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { MOCK_POS, poItemCount, poTotal, PO } from './mockData';
 
@@ -12,24 +12,29 @@ interface POSelectionProps {
   onPhoto?: (poId: string) => void;
   /** The shop's own orders, listed first. Other shops' are left out. */
   pinned?: PO[];
+  /** Shown at the end of the search row, such as Take a photo. */
+  toolbar?: ReactNode;
 }
 
-const PINNED_PREFIX = 'po-pret-';
+const HAIRLINE = 'rgba(0, 28, 53, 0.12)';
+const FIELD_EDGE = 'rgba(0, 28, 53, 0.22)';
+const META = 'rgba(0, 28, 53, 0.75)';
 
-export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] }: POSelectionProps) {
+
+export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [], toolbar }: POSelectionProps) {
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const sites = useMemo(() => {
-    const all = [...pinned, ...MOCK_POS.filter(p => !p.id.startsWith(PINNED_PREFIX))].map(p => p.site);
+    const all = pinned.map(p => p.site);
     return Array.from(new Set(all));
   }, [pinned]);
 
   const awaitingPOs = useMemo(() => {
-    const rest = MOCK_POS.filter(p => !p.id.startsWith(PINNED_PREFIX));
+    // Pret shops only order from BFL, so the list is the shop's own orders; the old example orders stay off it.
     const live = pinned.map(p => ({ ...p, status: MOCK_POS.find(m => m.id === p.id)?.status ?? p.status }));
-    let list = [...live, ...rest].filter(p => p.status === 'Sent' || p.status === 'Partially Received');
+    let list = live.filter(p => p.status === 'Sent' || p.status === 'Partially Received');
     if (siteFilter !== 'all') list = list.filter(p => p.site === siteFilter);
     if (search) list = list.filter(p => p.supplier.toLowerCase().includes(search.toLowerCase()) || p.poNumber.toLowerCase().includes(search.toLowerCase()));
     return list;
@@ -69,7 +74,7 @@ export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] 
       )}
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
         <input
           type="text"
           placeholder="Search supplier or PO…"
@@ -78,9 +83,10 @@ export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] 
           style={{
             flex: 1,
             minWidth: '200px',
-            padding: '9px 14px',
+            minHeight: '44px',
+            padding: '0 14px',
             borderRadius: '8px',
-            border: '1px solid var(--color-border)',
+            border: `1px solid ${FIELD_EDGE}`,
             fontSize: '13px',
             fontFamily: 'var(--font-primary)',
             outline: 'none',
@@ -91,9 +97,10 @@ export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] 
           value={siteFilter}
           onChange={(e) => setSiteFilter(e.target.value)}
           style={{
-            padding: '9px 14px',
+            minHeight: '44px',
+            padding: '0 14px',
             borderRadius: '8px',
-            border: '1px solid var(--color-border)',
+            border: `1px solid ${FIELD_EDGE}`,
             fontSize: '13px',
             fontFamily: 'var(--font-primary)',
             background: '#fff',
@@ -103,6 +110,7 @@ export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] 
           <option value="all">All sites</option>
           {sites.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
+        {toolbar}
       </div>
 
       {/* Content */}
@@ -118,102 +126,81 @@ export default function POSelection({ onReceive, canPhoto, onPhoto, pinned = [] 
   );
 }
 
-/* ──────────── Awaiting PO cards ──────────── */
+/* ──────────── Awaiting deliveries: one list, a row each ──────────── */
 
 function AwaitingList({ pos, selected, onToggle, onReceiveSingle, canPhoto, onPhoto }: { pos: PO[]; selected: Set<string>; onToggle: (id: string) => void; onReceiveSingle: (id: string) => void; canPhoto?: (id: string) => boolean; onPhoto?: (id: string) => void }) {
   if (pos.length === 0) {
-    return <p style={{ textAlign: 'center', padding: '32px', color: 'var(--color-text-secondary)', fontSize: '14px' }}>No purchase orders awaiting delivery.</p>;
+    return <p style={{ textAlign: 'center', padding: '32px', color: META, fontSize: '14px' }}>No purchase orders awaiting delivery.</p>;
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {pos.map(po => (
-        <div
-          key={po.id}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '14px',
-            padding: '16px',
-            borderRadius: '10px',
-            border: selected.has(po.id) ? '1.5px solid var(--color-accent-active)' : '1px solid var(--color-border-subtle)',
-            background: selected.has(po.id) ? 'rgba(34,68,68,0.03)' : '#fff',
-            transition: 'all 0.15s',
-          }}
-        >
-          {/* Checkbox */}
-          <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', flexShrink: 0 }}>
-            <input
-              type="checkbox"
-              checked={selected.has(po.id)}
-              onChange={() => onToggle(po.id)}
-              style={{ width: '18px', height: '18px', accentColor: 'var(--color-accent-active)', cursor: 'pointer' }}
-            />
-          </label>
-
-          {/* Details */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--color-text-primary)' }}>{po.poNumber}</span>
-              <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>— {po.supplier}</span>
-              <StatusBadge status={po.status} />
-            </div>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '8px', fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span>{po.site}</span>
-              <span>·</span>
-              <span>{poItemCount(po)} items</span>
-              <span>·</span>
-              <span>{poTotal(po)}</span>
-              <span>·</span>
-              <span>{po.when ?? `Sent ${po.dateSent}`}</span>
-            </div>
-          </div>
-
-          {onPhoto && canPhoto?.(po.id) && (
-            <button
-              type="button"
-              onClick={() => onPhoto(po.id)}
-              aria-label={`Take a photo of the paperwork for ${po.poNumber}`}
-              title="Take a photo"
-              style={{
-                width: '44px',
-                height: '44px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '8px',
-                background: '#fff',
-                border: '1px solid var(--color-border)',
-                color: 'var(--color-text-primary)',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              <Camera size={18} aria-hidden />
-            </button>
-          )}
-
-          {/* Receive button */}
-          <button
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, background: '#fff', border: `1px solid ${HAIRLINE}`, borderRadius: '12px', overflow: 'hidden' }}>
+      {pos.map((po, n) => {
+        const on = selected.has(po.id);
+        return (
+          <li
+            key={po.id}
+            className="po-row"
             onClick={() => onReceiveSingle(po.id)}
             style={{
-              padding: '8px 18px',
-              borderRadius: '8px',
-              background: 'var(--color-bg-hover)',
-              border: '1px solid var(--color-border)',
-              fontSize: '13px',
-              fontWeight: 600,
-              fontFamily: 'var(--font-primary)',
-              color: 'var(--color-text-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              minHeight: '68px',
+              padding: '10px 12px 10px 16px',
+              borderTop: n ? `1px solid ${HAIRLINE}` : 'none',
+              background: on ? 'var(--color-review-light)' : undefined,
               cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
             }}
           >
-            Receive
-          </button>
-        </div>
-      ))}
-    </div>
+            <label onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '44px', cursor: 'pointer', flexShrink: 0 }}>
+              <input
+                type="checkbox"
+                checked={on}
+                onChange={() => onToggle(po.id)}
+                aria-label={`Select ${po.supplier} ${po.poNumber} to receive with others`}
+                style={{ width: '18px', height: '18px', accentColor: 'var(--color-accent-active)', cursor: 'pointer' }}
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onReceiveSingle(po.id); }}
+              aria-label={`Receive ${po.supplier}, ${po.poNumber}`}
+              style={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-primary)' }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--color-text-primary)' }}>
+                  {po.supplier}{po.drop && <span style={{ fontWeight: 500, color: META }}> · {po.drop}</span>}
+                </span>
+                <StatusBadge status={po.status} />
+              </span>
+              <span style={{ display: 'block', marginTop: '3px', fontSize: '13px', color: META }}>
+                {po.poNumber} · {poItemCount(po)} items<span className="po-wide"> · {po.site}</span>
+              </span>
+            </button>
+
+            <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>{poTotal(po)}</span>
+              <span className="po-wide" style={{ display: 'block', marginTop: '3px', fontSize: '12px', color: META }}>{po.when ?? `Sent ${po.dateSent}`}</span>
+            </span>
+
+            {onPhoto && canPhoto?.(po.id) ? (
+              <button
+                type="button"
+                className="po-icon"
+                onClick={(e) => { e.stopPropagation(); onPhoto(po.id); }}
+                aria-label={`Take a photo of the paperwork for ${po.supplier} ${po.poNumber}`}
+                title="Take a photo"
+                style={{ width: '40px', height: '40px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', border: 'none', background: 'transparent', color: 'var(--color-text-primary)', cursor: 'pointer', flexShrink: 0 }}
+              >
+                <Camera size={18} aria-hidden />
+              </button>
+            ) : <span aria-hidden style={{ width: '40px', flexShrink: 0 }} />}
+            <ChevronRight size={18} aria-hidden style={{ color: META, flexShrink: 0 }} />
+          </li>
+        );
+      })}
+      <style>{`.po-row:hover { background: #F7F9FC } .po-icon:hover { background: rgba(0, 28, 53, 0.06) } @media (max-width: 520px) { .po-wide { display: none !important } }`}</style>
+    </ul>
   );
 }
-

@@ -15,7 +15,13 @@ import {
 // ── Edify activity ─────────────────────────────────────────────────
 
 export type WasteEntry = { id: string; shopId: string; date: string; reasonId: string; item: string; quantity: number; value: number; at: string };
-export type Transfer = { id: string; fromId: string; toId: string; date: string; food: number; packaging: number; accepted: boolean };
+/** `food` and `packaging` are what was sent. `rejected` is what the receiving shop turned away, which never posts. */
+export type Transfer = {
+  id: string; fromId: string; toId: string; date: string; food: number; packaging: number; accepted: boolean;
+  rejected?: { food: number; packaging: number; why: string };
+};
+export const receivedFood = (t: Transfer) => t.food - (t.rejected?.food ?? 0);
+export const receivedPackaging = (t: Transfer) => t.packaging - (t.rejected?.packaging ?? 0);
 
 type DayActivity = {
   entries: Map<string, WasteEntry[]>;
@@ -121,7 +127,10 @@ export function activityFor(date: string): DayActivity {
   const isBusinessDate = date === BUSINESS_DATE;
   for (const s of shops) {
     if (isBusinessDate && s.number === KNOWN.example) {
-      addTransfer({ fromId: s.id, toId: `shop-${KNOWN.exampleReceiver}`, food: 4800, packaging: 0, accepted: true });
+      addTransfer({
+        fromId: s.id, toId: `shop-${KNOWN.exampleReceiver}`, food: 4800, packaging: 0, accepted: true,
+        rejected: { food: 620, packaging: 0, why: 'Damaged in transit' },
+      });
       continue;
     }
     if (isBusinessDate && s.number === KNOWN.transferSender) {
@@ -162,16 +171,17 @@ export function transfersTo(shopId: string, date: string): Transfer[] {
   return [...activityFor(date).sent.values()].flat().filter(t => t.toId === shopId);
 }
 
-// ── Reference data as Edify last synced it ─────────────────────────
+// ── Reference data as Edify sees it ────────────────────────────────
 
 const lastSyncBefore = (syncs: string[], at: string) => syncs.filter(s => s <= at).at(-1) ?? null;
 
+/** Accounts as of the last sync. Departments as NetSuite holds them at `at`, because Edify checks them just before every send. */
 export function edifyView(syncs: string[], at: string) {
   const s = lastSyncBefore(syncs, at);
   return {
     accountActive: (code: string) => (s ? activeAt(ACCOUNT_INACTIVE_SINCE[code], s) : true),
     deptExists: (num: string) => DEPT_BY_NUMBER.has(num),
-    deptActive: (num: string) => DEPT_BY_NUMBER.has(num) && (s ? activeAt(DEPT_INACTIVE_SINCE[num], s) : true),
+    deptActive: (num: string) => DEPT_BY_NUMBER.has(num) && activeAt(DEPT_INACTIVE_SINCE[num], at),
   };
 }
 export type EdifyView = ReturnType<typeof edifyView>;
@@ -327,12 +337,12 @@ function buildLines(shop: Shop, date: string, ctx: BuildContext) {
   };
   const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + f(x), 0);
 
-  const food = sent.filter(t => t.food > 0);
-  add('food-send', ownDept, sum(food, t => t.food), food.map(t => t.id), 'transfer');
-  for (const t of food) add('food-recv', deptOf(t.toId), t.food, [t.id], 'transfer');
-  const pack = sent.filter(t => t.packaging > 0);
-  add('pack-send', ownDept, sum(pack, t => t.packaging), pack.map(t => t.id), 'transfer');
-  for (const t of pack) add('pack-recv', deptOf(t.toId), t.packaging, [t.id], 'transfer');
+  const food = sent.filter(t => receivedFood(t) > 0);
+  add('food-send', ownDept, sum(food, receivedFood), food.map(t => t.id), 'transfer');
+  for (const t of food) add('food-recv', deptOf(t.toId), receivedFood(t), [t.id], 'transfer');
+  const pack = sent.filter(t => receivedPackaging(t) > 0);
+  add('pack-send', ownDept, sum(pack, receivedPackaging), pack.map(t => t.id), 'transfer');
+  for (const t of pack) add('pack-recv', deptOf(t.toId), receivedPackaging(t), [t.id], 'transfer');
 
   const targetOf = (e: WasteEntry) => ctx.mappings.reasons[e.reasonId] ?? null;
   for (const [target, lineId] of Object.entries(TARGET_LINE)) {

@@ -44,6 +44,8 @@ export type TaskKind =
   | 'variance-sweep'
   /** A task or checklist sent to shops from the chat. */
   | 'send-task'
+  /** A daily task added to Tasks and checklists from the chat. */
+  | 'add-daily-task'
   /** Data questions the operator asked Edify (analytics, table
    *  queries — anything that produced an answer rather than a
    *  mutation). */

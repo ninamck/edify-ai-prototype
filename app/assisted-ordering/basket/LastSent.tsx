@@ -52,19 +52,6 @@ function Detail({ last }: { last: LastOrder }) {
           {`${r.name} ${last.status === 'closed' ? 'goes' : 'went'} at Edify's ${r.edify}, not ${r.asked}: ${r.approver} hadn't approved it before the order closed.`}
         </p>
       ))}
-      {last.additions.length > 0 && (
-        <ul className={s.lastSentAdds} aria-label="Frozen additions">
-          {last.additions.map((a, i) => (
-            <li key={i}>
-              <span>
-                <strong>Frozen addition:</strong> {a.lines.join(', ')} · {a.by.split(' ')[0]} at {formatTime(a.at)}
-                {a.why ? ` · ${a.why}` : ''}
-              </span>
-              <Badge tone={a.status === 'acknowledged' ? 'ok' : 'warn'}>{a.status === 'acknowledged' ? 'Acknowledged' : 'Waiting for BFL'}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
       <p className={s.lastSentMeta}>
         <Link href="/order-history" className={s.textLink}>See it in Placed</Link>
       </p>

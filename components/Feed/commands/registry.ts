@@ -14,6 +14,7 @@
 
 import { Trash2, Boxes, ChefHat, Settings2, Utensils, Truck, ArrowLeftRight, Building2, CalendarClock, Sunrise, ListChecks } from 'lucide-react';
 import { isSendTask } from '@/components/Pret/tasks/parseTask';
+import { isDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
 import type { ChatCommand } from './types';
 import { parseWaste, parseStock, parseRecipeEdit, parseProduction, parseMenu, parseSupplier, parseProductSwap, parseSiteSetup } from './parsers';
 import { parseRotaRebalance } from './rota/parseRota';
@@ -256,6 +257,22 @@ export const COMMAND_REGISTRY: ChatCommand[] = [
     cardMsgType: 'cmd-send-task',
     requiredArgs: [],
     promptFor: () => 'Who is it for?',
+  },
+  {
+    id: 'add-daily-task',
+    slash: '/daily',
+    chipLabel: 'Add a daily task',
+    chipIcon: CalendarClock,
+    description: 'Add a task that happens every day. Say what, when and who; Edify adds it to Tasks and checklists for you to publish.',
+    examples: [
+      'add a daily task: shift lead checks the fridge seals at 3pm in shops',
+      'add a task every day 30 minutes before close for the team to wipe down the coffee machine',
+      'new task: log waste at close, weekdays, hubs',
+    ],
+    parse: (text) => (isDailyTask(text) ? { commandId: 'add-daily-task', args: { text }, confidence: 0.95 } : null),
+    cardMsgType: 'cmd-add-daily-task',
+    requiredArgs: [],
+    promptFor: () => 'What is the task, and when?',
   },
 ];
 

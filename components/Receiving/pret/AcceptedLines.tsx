@@ -4,12 +4,14 @@ import type { CSSProperties, ReactNode } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { SIDE_LABEL, type Side } from '@/app/assisted-ordering/basket/side';
 import { reasonById } from '../claims';
-import { lineValue, lineVat, type BflDelivery, type DeliveryCredit, type DeliveryLine } from './bflDeliveries';
+import { countedText, lineValue, lineVat, type BflDelivery, type DeliveryCredit, type DeliveryLine } from './bflDeliveries';
+import { exceptionChip, refusalLabel } from './bflRules';
+import { StatusChip } from './ClaimDrawer';
 
 /**
  * Accepted lines laid out as Edify's accepted delivery block: a table on a
- * laptop, flat rows on a phone, "Total Delivered" underneath. The one addition
- * is Request credit on each line while BFL's invoice is still unmatched.
+ * laptop, flat rows on a phone, "Total Delivered" underneath. Each line shows
+ * its claims' status, and can take a special credit at any time.
  */
 
 type Props = {
@@ -17,10 +19,9 @@ type Props = {
   /** Already filtered by search and side, in display order. */
   groups: { side: Side; lines: DeliveryLine[] }[];
   credits: DeliveryCredit[];
-  open: boolean;
-  managerFirstName: string;
   claimedOn: (lineId: string) => number;
   onClaim: (line: DeliveryLine) => void;
+  onOpen: (claimId: string) => void;
 };
 
 const money = (n: number) => n.toFixed(2);
@@ -28,59 +29,43 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 const units = (n: number, unit: string) => `${n} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
 const deliveredAt = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-export default function AcceptedLines({ delivery, groups, credits, open, managerFirstName, claimedOn, onClaim }: Props) {
+export default function AcceptedLines({ delivery, groups, credits, claimedOn, onClaim, onOpen }: Props) {
   const all = groups.flatMap((g) => g.lines);
   const total = all.reduce((s, l) => s + lineValue(l) + lineVat(l), 0);
 
-  const notes = (l: DeliveryLine): ReactNode[] => {
+  const notes = (l: DeliveryLine): ReactNode => {
     const out: ReactNode[] = [];
-    const door = delivery.doorClaims.find((c) => c.lineId === l.id);
-    const note = (key: string, color: string, status: string, what: string, more: string) => (
-      <div key={key} title={`${status}: ${what}. ${more}`} style={{ ...NOTE_LINE, color }}>
-        <span style={{ fontWeight: 600 }}>{status}</span> · {what}
-      </div>
-    );
-    if (door) {
-      out.push(note('door', PINK, 'Credit requested', `${units(door.qty / l.packSize, l.orderUnitPlural)} short`, `At the door, ${shortDate(door.at)}`));
+    const settled = (key: string, text: string) => <span key={key} style={SETTLED}>{text}</span>;
+    if (l.exception) out.push(settled('exception', exceptionChip(l.exception)));
+    if (l.refused) out.push(settled('refused', `${units(l.refused.qty, l.orderUnit)} refused: ${refusalLabel(l.refused.code).toLowerCase()}, code ${l.refused.code}`));
+    for (const c of credits.filter((x) => x.lineId === l.id && x.route !== 'bfl')) {
+      out.push(<StatusChip key={c.id} c={c} prefix={`${countedText(c)} ${c.route === 'refused' ? 'refused' : reasonById(c.reason).label.toLowerCase()}`} onOpen={() => onOpen(c.id)} />);
     }
-    for (const c of credits.filter((x) => x.lineId === l.id)) {
-      const what = `${units(c.qty, c.unit)}, ${reasonById(c.reason).label.toLowerCase()}`;
-      const when = shortDate(c.decidedAt ?? c.at);
-      out.push(
-        c.status === 'sent'
-          ? note(c.id, PINK, 'Credit requested', what, `${c.cnRef}, ${when}`)
-          : c.status === 'waiting'
-            ? note(c.id, 'var(--color-warning)', `Waiting for ${managerFirstName}`, what, `Raised by ${c.by}, ${when}`)
-            : note(c.id, 'var(--color-text-muted)', 'Credit declined', what, `Declined by ${c.decidedBy ?? managerFirstName}, ${when}`),
-      );
-    }
-    return out;
+    return out.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>{out}</div> : null;
   };
 
   const action = (l: DeliveryLine, full?: boolean) => {
-    if (!open) return null;
     const left = l.received * l.packSize - claimedOn(l.id);
+    if (l.received <= 0) return null;
     return (
       <button
         type="button"
         onClick={() => onClaim(l)}
         disabled={left <= 0}
-        aria-label={`Request credit on ${l.name}`}
+        aria-label={`Raise credit on ${l.name}`}
         style={{ ...BTN, opacity: left > 0 ? 1 : 0.45, ...(full ? { alignSelf: 'flex-start', marginTop: 8 } : null) }}
       >
-        Request credit
+        Raise credit
       </button>
     );
   };
 
-  const cols = open ? 11 : 10;
+  const cols = 11;
 
   return (
     <div>
       <div className="pal-table" style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', minWidth: open ? 1070 : 930, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table style={{ width: '100%', minWidth: 1100, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
           <colgroup>
             <col />
             <col style={{ width: 176 }} />
@@ -92,21 +77,21 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
             <col style={{ width: 64 }} />
             <col style={{ width: 58 }} />
             <col style={{ width: 92 }} />
-            {open && <col style={{ width: 152 }} />}
+            <col style={{ width: 184 }} />
           </colgroup>
           <thead>
             <tr>
               <th scope="col" style={TH}>Product</th>
               <th scope="col" style={TH_C}>Delivered</th>
-              <th scope="col" style={TH_C}>Expected</th>
-              <th scope="col" style={TH_C}><abbr title="What BFL's advance shipping notice says it sent" style={{ textDecoration: 'none' }}>ASN</abbr></th>
+              <th scope="col" style={TH_C}>Ordered</th>
+              <th scope="col" style={TH_C}><abbr title="What BFL's advance shipping notice says it sent" style={{ textDecoration: 'none' }}>Sent</abbr></th>
               <th scope="col" style={TH_C}>Received</th>
               <th scope="col" style={TH_C}>UoM</th>
               <th scope="col" style={TH_C}>Price <span style={{ fontWeight: 400 }}>£</span></th>
               <th scope="col" style={TH_C}>VAT <span style={{ fontWeight: 400 }}>£</span></th>
               <th scope="col" style={TH_C}>VAT %</th>
               <th scope="col" style={TH_C}>Line total <span style={{ fontWeight: 400 }}>£</span></th>
-              {open && <th scope="col" style={TH}><span className="pdl-sr">Credit</span></th>}
+              <th scope="col" style={TH}><span className="pdl-sr">Credit</span></th>
             </tr>
           </thead>
           {groups.map((g) => (
@@ -140,7 +125,7 @@ export default function AcceptedLines({ delivery, groups, credits, open, manager
                   <td style={{ ...TD, ...NUM, textAlign: 'center' }}>{money(lineVat(l))}</td>
                   <td style={{ ...TD, ...NUM, textAlign: 'center' }}>{l.vatRate}%</td>
                   <td style={{ ...TD, ...NUM, textAlign: 'center', fontWeight: 600 }}>{money(lineValue(l))}</td>
-                  {open && <td style={{ ...TD, textAlign: 'right' }}>{action(l)}</td>}
+                  <td style={{ ...TD, textAlign: 'right' }}>{action(l)}</td>
                 </tr>
               ))}
             </tbody>
@@ -187,8 +172,6 @@ export const ACCEPTED_LINES_CSS = `
 @media (max-width: 640px) { .pal-table { display: none; } .pal-mobile { display: block; } }
 `;
 
-const PINK = 'var(--color-error)';
-
 const TH: CSSProperties = {
   whiteSpace: 'nowrap',
   borderBottom: '1px solid var(--color-border)',
@@ -203,7 +186,7 @@ const TH_C: CSSProperties = { ...TH, textAlign: 'center' };
 const TD: CSSProperties = { borderBottom: '1px solid var(--color-border-subtle)', padding: '12px 14px', verticalAlign: 'middle' };
 const NUM: CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 const CODE: CSSProperties = { paddingLeft: 24, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, color: 'var(--color-text-muted)' };
-const NOTE_LINE: CSSProperties = { marginTop: 2, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+const SETTLED: CSSProperties = { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 999, border: '1px solid var(--color-border)', background: 'var(--color-bg-hover)', fontSize: 12, fontWeight: 600, color: 'var(--color-text-primary)', whiteSpace: 'nowrap' };
 const EXPECTED: CSSProperties = { display: 'inline-flex', minWidth: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 999, background: 'var(--color-bg-hover)', padding: '4px 10px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' };
 const ASN_SHORT: CSSProperties = { ...EXPECTED, background: 'var(--color-warning-light)', color: 'var(--color-warning)', boxShadow: 'inset 0 0 0 1px var(--color-warning-border)' };
 const GROUP: CSSProperties = { margin: 0, padding: '10px 16px', textAlign: 'left', fontSize: 13, fontWeight: 700, background: 'var(--color-bg-hover)', borderBottom: '1px solid var(--color-border-subtle)' };

@@ -7,7 +7,9 @@ import { Notice } from '@/components/Pret/cash/CashUi';
 import {
   DEPT_BY_NUMBER, LINE_BY_ID, PLACEHOLDERS, REASON_BY_ID, SHOP_BY_ID, SUBSIDIARY_BY_ID, accountLabel, longDate, money, stampLabel, timeOf,
 } from './nsFixtures';
-import { ADJUSTABLE_LINES, STATUS_LABEL, entryById, seedAdjustment, transferById, type Journal, type JournalLine } from './nsEngine';
+import {
+  ADJUSTABLE_LINES, STATUS_LABEL, entryById, receivedFood, receivedPackaging, seedAdjustment, transferById, type Journal, type JournalLine,
+} from './nsEngine';
 import { acceptTransfer, journalTypeName, postAdjustingJournal, retryJournals, useNetSuite } from './nsStore';
 import {
   JournalStatusPill, Td, Th, disabledStyle, inputStyle, labelText, linkBtn, muted, primaryBtn, secondaryBtn, srOnly, subHeading, table, tableWrap,
@@ -50,18 +52,24 @@ function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
 function SourceRows({ line }: { line: JournalLine }) {
   if (line.sourceKind === 'transfer') {
     const transfers = line.sources.map(transferById).filter(t => !!t);
+    const pack = line.slot === 'packaging';
     return (
       <table style={table}>
         <caption style={srOnly}>Transfers behind {line.memo}</caption>
-        <thead><tr><Th>From</Th><Th>To</Th><Th align="right">Food</Th><Th align="right">Packaging</Th><Th>Accepted by receiver</Th></tr></thead>
+        <thead><tr><Th>From</Th><Th>To</Th><Th align="right">Sent</Th><Th>Turned away</Th><Th align="right">Posted</Th><Th>Accepted by receiver</Th></tr></thead>
         <tbody>
-          {transfers.map(t => (
-            <tr key={t!.id}>
-              <Td>{shopName(t!.fromId)}</Td><Td>{shopName(t!.toId)}</Td>
-              <Td align="right">{money(t!.food)}</Td><Td align="right">{money(t!.packaging)}</Td>
-              <Td>{t!.accepted ? 'Yes' : 'No'}</Td>
-            </tr>
-          ))}
+          {transfers.map(t => {
+            const turnedAway = (pack ? t!.rejected?.packaging : t!.rejected?.food) ?? 0;
+            return (
+              <tr key={t!.id}>
+                <Td>{shopName(t!.fromId)}</Td><Td>{shopName(t!.toId)}</Td>
+                <Td align="right">{money(pack ? t!.packaging : t!.food)}</Td>
+                <Td muted>{turnedAway ? `${money(turnedAway)}, ${t!.rejected!.why.toLowerCase()}` : 'None'}</Td>
+                <Td align="right">{money(pack ? receivedPackaging(t!) : receivedFood(t!))}</Td>
+                <Td>{t!.accepted ? (turnedAway ? 'In part' : 'Yes') : 'No'}</Td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     );
@@ -122,7 +130,7 @@ export default function JournalDrawer({ reference, onClose, onOpen }: { referenc
           { label: 'Subsidiary', value: j.subsidiaryId ? SUBSIDIARY_BY_ID.get(j.subsidiaryId)?.name : 'None' },
           { label: 'Business date', value: longDate(j.date) },
           { label: 'Week and period', value: `Week ${PLACEHOLDERS.week}, period ${PLACEHOLDERS.period}` },
-          { label: 'Reference', value: <code style={{ fontSize: 12 }}>{j.reference}</code> },
+          { label: 'External ID', value: <code style={{ fontSize: 12 }}>{j.reference}</code> },
         ]} />
 
         {j.adjusts && (
@@ -335,15 +343,20 @@ export function TransferDrawer({ transferIds, onClose }: { transferIds: string[]
         <div aria-live="polite">{message && <Notice tone="good">{message}</Notice>}</div>
         {transfers.map(t => {
           const accepted = t!.accepted || !!ns.state.accepts[t!.id];
+          const rejected = t!.rejected;
           return (
             <div key={t!.id} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Facts items={[
                 { label: 'Sending shop', value: shopName(t!.fromId) },
                 { label: 'Receiving shop', value: shopName(t!.toId) },
-                { label: 'Food', value: money(t!.food) },
-                { label: 'Packaging', value: money(t!.packaging) },
+                { label: 'Food sent', value: money(t!.food) },
+                { label: 'Packaging sent', value: money(t!.packaging) },
+                ...(rejected ? [
+                  { label: 'Turned away', value: `${money(rejected.food + rejected.packaging)}, ${rejected.why.toLowerCase()}. This part never posts.` },
+                  { label: 'Posts to NetSuite', value: money(receivedFood(t!) + receivedPackaging(t!)) },
+                ] : []),
                 { label: 'Valued at', value: "The sending shop's cost on the day" },
-                { label: 'Accepted by receiver', value: accepted ? <Badge tone="success">Accepted</Badge> : <Badge tone="warning">Not accepted yet</Badge> },
+                { label: 'Accepted by receiver', value: accepted ? <Badge tone="success">{rejected ? 'Accepted in part' : 'Accepted'}</Badge> : <Badge tone="warning">Not accepted yet</Badge> },
               ]} />
               {!accepted && (
                 <>

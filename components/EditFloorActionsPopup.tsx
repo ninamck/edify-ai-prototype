@@ -104,7 +104,7 @@ export const SITE_DESTINATIONS: SiteDestination[] = [
   { id: 'recipes', label: 'Manage recipes', iconKey: 'Star', href: '/recipes', group: 'Setup' },
   { id: 'suppliers', label: 'Manage suppliers', iconKey: 'MapPin', href: '/suppliers', group: 'Setup' },
   { id: 'users', label: 'Manage users', iconKey: 'User', href: '/users', group: 'Setup' },
-  { id: 'checklists', label: 'Manage checklists', iconKey: 'ClipboardList', href: '/checklists', group: 'Setup' },
+  { id: 'checklists', label: 'Day setup', iconKey: 'ClipboardList', href: '/checklists', group: 'Setup' },
   { id: 'settings', label: 'Configure settings', iconKey: 'Settings', href: '/settings', group: 'Setup' },
 ];
 

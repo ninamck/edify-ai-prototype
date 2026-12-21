@@ -14,7 +14,10 @@ import {
   genId,
 } from '@/components/Suppliers/store';
 import { raiseClaims } from '@/components/Receiving/claims';
-import { usePretReceivePos } from '@/components/Receiving/pret/pretPos';
+import { PRET_PO_PREFIX, usePretReceivePos } from '@/components/Receiving/pret/pretPos';
+import { recordDoorReceipt } from '@/components/Receiving/pret/bflClaims';
+import { useDeliveryDemo } from '@/components/Receiving/pret/bflDeliveries';
+import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 
 function EntryContent() {
   const router = useRouter();
@@ -24,6 +27,10 @@ function EntryContent() {
   const [selectedIds, setSelectedIds] = useState<string[]>(() => poParam.split(',').filter(Boolean));
   const [showAddPO, setShowAddPO] = useState(false);
   const pretPos = usePretReceivePos();
+  const { activeSiteId } = useActiveSite();
+  const [demo] = useDeliveryDemo();
+  // The demo panel's toggles change the PO lines, so the count starts again when they do.
+  const demoKey = `${demo.exceptions.join(',')}|${demo.closed}`;
 
   // Not memoised: the shop's Pret orders join MOCK_POS once the clock is known.
   const selectedPOs = selectedIds.map(id => MOCK_POS.find(po => po.id === id)).filter(Boolean) as PO[];
@@ -60,6 +67,7 @@ function EntryContent() {
   return (
     <>
       <ReceivingScreen
+        key={demoKey}
         pos={selectedPOs}
         onConfirm={(data) => {
           // applyReceiptToPOs below trims the live PO lines, so keep the ordered lines for the summary.
@@ -151,6 +159,8 @@ function EntryContent() {
           const variances = data.lines.filter(l => {
             if (substitutedLineIds.has(l.poLineId)) return false;
             const po = poLines.find(pl => pl.id === l.poLineId);
+            // Lines BFL settled, and refusals, need nothing more from the shop.
+            if (po?.bflException || data.bfl?.refusals[l.poLineId]) return false;
             return po && l.receivedQty !== po.expectedQty;
           }).length;
           const supplier = selectedPOs[0].supplier;
@@ -163,9 +173,31 @@ function EntryContent() {
           });
           if (recordedGRN) params.set('grn', recordedGRN.grnNumber);
           if (data.temperatures.length) params.set('temps', data.temperatures.join('|'));
-          if (data.claims.length > 0) {
+          // Pret's BFL order goes into the Pret record, where its claims follow BFL's rules.
+          const bflPo = data.bfl ? selectedPOs.find(p => p.id.startsWith(PRET_PO_PREFIX) && p.supplier === 'BFL') : undefined;
+          const otherClaims = bflPo ? data.claims.filter(c => !bflPo.lines.some(l => l.id === c.lineId)) : data.claims;
+          if (bflPo && data.bfl) {
+            const bfl = data.bfl;
+            const ordered = poLines.filter(pl => pl.id.startsWith(`${bflPo.poNumber}-`));
+            const { delivery } = recordDoorReceipt({
+              po: { ...bflPo, lines: ordered },
+              siteId: activeSiteId,
+              grnNumber: recordedGRN?.grnNumber ?? '',
+              lines: ordered.map(line => ({
+                line,
+                arrived: bfl.arrived[line.id] ?? 0,
+                intoStock: data.lines.find(l => l.poLineId === line.id)?.receivedQty ?? 0,
+                refused: bfl.refusals[line.id],
+              })),
+              claims: data.claims.filter(c => ordered.some(l => l.id === c.lineId)).map(c => ({ ...c, investigate: bfl.investigate[c.id] })),
+              closed: bfl.closed,
+              commodity: bfl.commodity,
+            });
+            params.set('bfl', delivery.id);
+          }
+          if (otherClaims.length > 0) {
             const notes = raiseClaims({
-              claims: data.claims,
+              claims: otherClaims,
               supplier,
               grnNumber: recordedGRN?.grnNumber ?? '',
               by: 'Ed Barry',

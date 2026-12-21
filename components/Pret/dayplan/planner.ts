@@ -1,6 +1,7 @@
 import { arrivedBy, deliveriesAt, statusAt, todayForecast, type DeliveryStatus } from '@/components/Pret/briefing/briefingData';import type { ApprovalAsk } from '@/components/Pret/orderDesk';
 import type { TodoItem } from '@/components/Pret/tasks/todo';
 import { firstName, namesIn, shopOf, teamAt, type TeamMember } from '@/components/Pret/tasks/teams';
+import type { Planned } from './plans/shopDay';
 
 /**
  * A shop's day plan. Edify lays the day out against the clock before the
@@ -51,13 +52,15 @@ export const PACE = { ahead: 18, behind: -15 };
 
 export const RECALL = {
   title: 'Recall: Coronation Mayo, batch L2304',
-  why: 'BFL says batch L2304 may contain mustard, which is not on the label. Take every tub from that batch out of the walk-in, count them, and put them in the returns cage.',
+  why: 'BFL says batch L2304 may contain mustard, which is not on the label.',
   product: 'Coronation Mayo',
   productId: 'pret-coronation-mayo-chef-special-new-pack-size',
   batch: 'L2304',
+  /** The reference on the recall notice. */
+  ref: 'RC-26-118',
   /** What the Hub makes with it, so what comes off the next run. */
   madeInto: 'Coronation Chicken',
-  steps: ['Take every tub from batch L2304 out of the walk-in', 'Count them and photograph a batch label', 'Label them DO NOT USE and put them in the returns cage'],
+  steps: ['Take every tub from batch L2304 out of the walk-in', 'Count them and photograph the label', 'Throw them away once you’ve sent the count'],
 };
 
 /** The forecast takings from opening up to a minute, by part of the day. */
@@ -76,11 +79,12 @@ export function forecastSoFar(siteId: string, minute: number): number {
 export type Reading = { name: string; temp: number };
 
 /** What the shop is told about one recall. `madeInto` is only known for products the Hub cooks with. */
-export type RecallBrief = { product: string; batch: string; steps: string[]; madeInto?: string };
+export type RecallBrief = { product: string; /** "batch L2304" or "use-by 23 Dec". */ lot: string; steps: string[]; madeInto?: string };
 
 export type DemoEvent = {
   id: string;
-  kind: 'ahead' | 'behind' | 'recall' | 'fridge';
+  /** `slip` is a demo switch: the morning's jobs weren't done, so they stay late instead of being assumed done. */
+  kind: 'ahead' | 'behind' | 'recall' | 'fridge' | 'slip';
   at: number;
   recordId?: string;
   taskId?: string;
@@ -151,6 +155,14 @@ export type PlanItem = {
   delivery?: DeliveryStatus;
   recall?: RecallBrief;
   marks: Mark[];
+  /** From the published day plan: head office already set its time, so Edify doesn't re-plan it before opening. */
+  planned?: boolean;
+  /** Plan notes for the row, such as who it falls to when the rota is short. */
+  planMeta?: string[];
+  /** Edify's part in the task, from the plan. */
+  edifyPart?: string;
+  /** Only needed when handing over to another manager. */
+  optional?: boolean;
 };
 
 export type Change = { id: string; text: string; undone: boolean };
@@ -160,16 +172,22 @@ export type Plan = {
   items: PlanItem[];
   log: ChangeGroup[];
   pace: number;
+  /** The shop's usual pace, and when sales moved off it to `pace`, if they did. */
+  basePace?: number;
+  paceFrom?: number;
   rushes: Rush[];
   shift: [number, number] | null;
   open: number;
   close: number;
+  /** Handover jobs nobody has needed yet. */
+  optional?: PlanItem[];
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
-const PROPER = /^(Pret|Victoria|Gatwick|Heathrow|Bidfood|Arla|Fresh|King's|Islington)\b/;
+const PROPER = /^(Pret|Victoria|Gatwick|Heathrow|BFL|Arla|Fresh|King's|Islington)\b/;
 const lower = (t: string) => (PROPER.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 /** Fixtures say "7:40am", records say "07:40". */
 export function clock(t: string): string {
@@ -271,10 +289,14 @@ function deliveryItems(siteId: string, now: number): PlanItem[] {
 
 // ── The plan ────────────────────────────────────────────────────────
 
-export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
+export function planDay({ siteId, todo, demo, me, today, approval, waste, planned }: {
   siteId: string; todo: TodoItem[]; demo: DemoState; me?: TeamMember; today: Date; approval?: ApprovalAsk | null;
-  /** Pret's forecast for tomorrow, and how many lines the GM has changed. */
+  /** Not used: shops don't check the forecast in Edify. */
   forecast?: { changes: number } | null;
+  /** Waste jobs: a prompt after each rush and a check at close. Only the refined day plan shows them so far. */
+  waste?: boolean;
+  /** The published day plan for this shop. It replaces the scheduled checklists and cash jobs. */
+  planned?: Planned[];
 }): Plan {
   const now = demo.clock;
   const replan = !demo.firstVersion;
@@ -305,10 +327,68 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
   const repeats = (t: TodoItem) => /^(Schedule|Rule)/.test(t.from);
   const stale = (t: TodoItem) => !!t.due && startOfDay(t.due) < startOfDay(today) && t.status !== 'done' && repeats(t);
 
+  // With a published plan, its tasks replace the scheduled records. A scheduled checklist that matches one lends it its record.
+  const records = todo.filter(t => !eventRecords.has(t.id) && !stale(t));
+  const scheduled = (t: TodoItem) => !!planned && /^Schedule/.test(t.from);
+  // Edify's extra counts become part of the plan's stock count, and its essentials check part of the plan's order.
+  const planCount = planned?.find(p => p.screen === 'stock-count');
+  const planOrder = planned?.find(p => p.screen === 'order');
+  // Each addition is one of Edify's planning changes, so undoing it takes it back out.
+  const allCounts = planCount ? records.filter(t => t.href?.startsWith('/stock?tab=stocktake')) : [];
+  const spot = allCounts.find(t => t.from === 'Edify');
+  const counts = allCounts.filter(t => t !== spot || !demo.undone.includes('plan:spot'));
+  const essentials = planOrder ? records.filter(t => /^Rule/.test(t.from) && /order/i.test(t.title)) : [];
+  const folded = new Set([...allCounts, ...essentials].map(t => t.id));
+  const countLine = (t: TodoItem) => lower(t.title.replace(/^Count /, '').replace(/ before \d\d:\d\d$/, ''));
+  const countLines = counts.map(countLine);
+  const spotCount = counts.find(t => t === spot && t.status !== 'done');
+  // Anything well past its time was done by whoever had it: the demo clock doesn't replay the morning.
+  const slipped = demo.events.some(e => e.kind === 'slip');
+  const fromPlan = (p: Planned, record?: TodoItem): PlanItem => {
+    const rec = record ? fromTodo(record, now, today, siteId) : null;
+    const tickedAt = demo.ticked[p.id];
+    const ticked = tickedAt !== undefined && tickedAt <= now;
+    const done = rec?.state === 'done' || ticked || (!p.optional && !slipped && now >= p.due + 30);
+    const isCount = p === planCount && countLines.length > 0;
+    const href = rec?.href ?? (isCount ? counts.find(t => t.status !== 'done')?.href : undefined) ?? p.href;
+    const tickable = !!p.read || !href;
+    return {
+      id: p.id,
+      kind: 'task',
+      title: p.title,
+      detail: p.detail ?? rec?.detail ?? (isCount ? spotCount?.why : undefined),
+      from: 'Scheduled',
+      at: p.at,
+      due: p.due,
+      fixed: p.fixed,
+      planned: true,
+      optional: p.optional,
+      who: [],
+      state: done ? 'done' : now > p.due && !p.optional ? 'late' : 'open',
+      doneText: !done ? undefined : ticked ? hm(tickedAt) : rec?.state === 'done' ? rec.doneText : hm(p.due - 5),
+      href: tickable ? undefined : href,
+      cta: done || tickable ? undefined : rec?.cta ?? 'Start',
+      tickable,
+      progress: rec?.progress,
+      marks: [],
+      planMeta: isCount ? [...(p.meta ?? []), `Includes ${listOf(countLines)}`] : p.meta,
+      edifyPart: p.edify,
+    };
+  };
   const items: PlanItem[] = [
-    ...todo.filter(t => !eventRecords.has(t.id) && !stale(t)).map(t => fromTodo(t, now, today, siteId)),
+    ...records.filter(t => !scheduled(t) && !folded.has(t.id)).map(t => {
+      const item = fromTodo(t, now, today, siteId);
+      const ticked = demo.ticked[t.id];
+      return item.state !== 'done' && ticked !== undefined && ticked <= now ? { ...item, state: 'done' as const, doneText: hm(ticked), cta: undefined } : item;
+    }),
     ...deliveryItems(siteId, now),
+    ...(planned ?? [])
+      .filter(p => p.screen !== 'forecast' && p.screen !== 'order')
+      .map(p => fromPlan(p, records.find(r => r.id === p.checklist?.record))),
   ];
+  // Handover jobs wait to one side until someone uses them; once done they join the day.
+  const optional = items.filter(i => i.optional && i.state !== 'done');
+  for (const i of optional) items.splice(items.indexOf(i), 1);
 
   const orderDone = now >= CUTOFF || demo.ticked.order !== undefined;
   const order: PlanItem = {
@@ -326,6 +406,11 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     cta: orderDone ? undefined : 'Check the order',
     marks: [],
   };
+  const essentialsOpen = essentials.filter(t => t.status !== 'done' && t.why && !demo.undone.includes('plan:essentials'));
+  if (planOrder) {
+    const meta = [...(planOrder.meta ?? []), ...essentialsOpen.map(t => `Essentials: ${lower(t.why!)}`)];
+    Object.assign(order, { title: planOrder.title, at: planOrder.at, planned: true, planMeta: meta.length ? meta : undefined, edifyPart: planOrder.edify });
+  }
   if (approval && !orderDone) {
     const asker = approval.heldBy.split(' ')[0];
     const lines = approval.lines === 1 ? '1 line is' : `${approval.lines} lines are`;
@@ -340,32 +425,48 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
   }
   items.push(order);
 
-  // The GM's first job: look at Pret's forecast for tomorrow. It's optional, so it never goes late;
-  // if nobody checks it, Pret's figures stand at the deadline.
-  let check: PlanItem | null = null;
-  if (forecast) {
-    const checkedAt = demo.ticked[FORECAST_CHECK];
-    const checked = checkedAt !== undefined && checkedAt <= now && checkedAt < FORECAST_DUE;
-    const lapsed = !checked && now >= FORECAST_DUE;
-    const changes = forecast.changes === 0 ? 'no changes' : forecast.changes === 1 ? '1 change' : `${forecast.changes} changes`;
-    check = {
-      id: FORECAST_CHECK,
-      kind: 'forecast',
-      title: "Check tomorrow's forecast",
+  // Shops don't see or check Pret's forecast in Edify, so there's no forecast job.
+
+  // Waste gets logged as it happens. Most of it happens in a rush, so Edify asks once after each one;
+  // a prompt nobody answers drops off after 45 minutes and the closing check picks up what's left.
+  if (waste) {
+    // A published plan has its own waste task, so Edify doesn't add prompts on top.
+    for (const r of planned ? [] : rushes) {
+      const id = `waste:${r.label}`;
+      const tickedAt = demo.ticked[id];
+      const done = tickedAt !== undefined && tickedAt <= now;
+      if (!done && now > r.to + 45) continue;
+      items.push({
+        id,
+        kind: 'task',
+        title: `Log any waste from the ${lower(r.label)}`,
+        detail: 'Drops, remakes and wrong orders. Tell Edify what went, or tick it if nothing did.',
+        from: 'Edify',
+        at: r.to,
+        fixed: true,
+        who: [],
+        state: done ? 'done' : 'open',
+        doneText: done ? hm(tickedAt) : undefined,
+        tickable: true,
+        marks: [],
+      });
+    }
+    if (!planned?.some(p => p.screen === 'log-waste')) items.push({
+      id: 'waste:close',
+      kind: 'task',
+      title: 'End-of-day waste check',
+      detail: "Log anything left that can't be sold tomorrow as out of date. Edify already has what the team logged through the day.",
       from: 'Pret',
-      at: shift ? shift[0] : open,
-      due: FORECAST_DUE,
-      flexible: true,
-      who: myName ? [myName] : [],
-      state: checked || lapsed ? 'done' : 'open',
-      doneText: checked ? `${hm(checkedAt)}, ${changes}` : lapsed ? `Pret's figures used at ${hm(FORECAST_DUE)}` : undefined,
-      action: 'forecast',
-      cta: 'Check it',
+      at: close - 30,
+      due: close,
+      fixed: true,
+      who: [],
+      needsManager: true,
+      state: now > close ? 'late' : 'open',
+      href: '/log-waste',
+      cta: 'Start',
       marks: [],
-    };
-    items.push(check);
-    if (checked) order.detail = `${order.detail} It uses tomorrow's forecast as you checked it at ${hm(checkedAt)}.`;
-    else if (lapsed) order.detail = `${order.detail} It uses Pret's forecast for tomorrow as it came in.`;
+    });
   }
 
   const open_ = (i: PlanItem) => i.state !== 'done';
@@ -377,8 +478,10 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
 
   // Before opening: keep the rushes clear of anything that can be done earlier.
   begin('plan', open - 30, 'Planned your day');
+  if (spot && spot.status !== 'done') change('plan:spot', `Added ${countLine(spot)} to the ${lower(planCount!.title)}`);
+  if (essentials.some(t => t.status !== 'done' && t.why)) change('plan:essentials', `Added the essentials check to ${planOrder!.title}`);
   const floor = shift ? Math.max(shift[0], open) : open;
-  for (const item of replan ? items.filter(movable).sort(byAt) : []) {
+  for (const item of replan ? items.filter(i => movable(i) && !i.planned).sort(byAt) : []) {
     // A deadline at the end of a rush still means doing it during the rush.
     const rush = rushes.find(r => item.at > r.from && item.at <= r.to);
     if (!rush) continue;
@@ -392,12 +495,14 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
   }
 
   let pace = BASE_PACE[siteId] ?? 0;
+  let paceFrom: number | undefined;
 
   for (const ev of happened) {
     const t = ev.at;
     if (ev.kind === 'ahead' || ev.kind === 'behind') {
       const ahead = ev.kind === 'ahead';
       pace = PACE[ev.kind];
+      paceFrom = t;
       if (!replan) continue;
       begin(ev.id, t, `Sales ${ahead ? `${PACE.ahead}% ahead of` : `${-PACE.behind}% behind`} forecast`);
       const run = shop?.hub ? undefined : nextHubRun(t + 20);
@@ -512,7 +617,7 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     }
 
     if (ev.kind === 'recall') {
-      const brief = ev.recall ?? { product: RECALL.product, batch: RECALL.batch, steps: RECALL.steps, madeInto: RECALL.madeInto };
+      const brief = ev.recall ?? { product: RECALL.product, lot: `batch ${RECALL.batch}`, steps: RECALL.steps, madeInto: RECALL.madeInto };
       begin(ev.id, t, `Leah sent a recall of ${brief.product}`);
       const record = todo.find(x => x.id === ev.recordId);
       const base = record ? fromTodo(record, now, today, siteId) : null;
@@ -567,20 +672,6 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
     }
   }
 
-  // A check that hasn't happened yet waits out the rush, as long as it still lands before the deadline.
-  const waited = check?.state === 'open' ? rushes.filter(r => r.from <= now && r.from > check!.at && r.to + 15 < FORECAST_DUE).pop() : undefined;
-  if (replan && check && waited) {
-    const to = waited.to + 15;
-    begin(`forecast:${waited.label}`, waited.from, `The ${lower(waited.label)} started`);
-    const id = `forecast:${waited.label}:move`;
-    const text = `Moved from ${hm(check.at)} to ${hm(to)}, after the ${lower(waited.label)}`;
-    if (change(id, `${text.replace('Moved', "Moved check tomorrow's forecast")}. Still before ${hm(FORECAST_DUE)}`)) {
-      // Once the new time comes round the move has done its job, so only the log keeps it.
-      if (now < to) check.marks.push({ text, changeId: id });
-      check.at = to;
-    }
-  }
-
   // Tasks belong to the shop. The manager can give one to someone, and it's theirs from then on.
   for (const i of items) {
     const to = demo.assigned?.[i.id];
@@ -592,7 +683,7 @@ export function planDay({ siteId, todo, demo, me, today, approval, forecast }: {
 
   items.sort((a, b) => a.at - b.at || Number(!!b.urgent) - Number(!!a.urgent));
   log.sort((a, b) => a.at - b.at);
-  return { items, log: log.filter(g => g.changes.length || (replan && g.id !== 'plan')), pace, rushes, shift, open, close };
+  return { items, log: log.filter(g => g.changes.length || (replan && g.id !== 'plan')), pace, basePace: BASE_PACE[siteId] ?? 0, paceFrom, rushes, shift, open, close, optional };
 }
 
 // ── Reading the plan ────────────────────────────────────────────────
@@ -628,4 +719,44 @@ export function hourlyForecast(siteId: string, plan: Plan): { hour: number; valu
   };
   const sum = hours.reduce((s, h) => s + weight(h), 0) || 1;
   return hours.map(h => ({ hour: h, value: (total * weight(h)) / sum }));
+}
+
+/**
+ * How an hour sold against its forecast, as a multiplier. The shop's usual pace until sales moved,
+ * the new pace after, and a steady wobble of a few percent so no two hours read the same.
+ */
+export function hourFactor(siteId: string, plan: Plan, hour: number): number {
+  const mid = hour * 60 + 30;
+  const pace = plan.paceFrom !== undefined && mid >= plan.paceFrom ? plan.pace : plan.basePace ?? plan.pace;
+  const seed = [...`${siteId}${hour}`].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+  return 1 + pace / 100 + ((seed % 13) - 6) / 100;
+}
+
+export type Segment = { label: string; from: number; to: number };
+
+/** The day in parts: before, during and between the rushes. */
+export function segmentsOf(plan: Plan): Segment[] {
+  const out: Segment[] = [];
+  let cursor = plan.open;
+  plan.rushes.forEach((r, k) => {
+    if (r.from > cursor) out.push({ label: k === 0 ? 'Opening' : r.from <= 12 * 60 + 30 ? 'Mid-morning' : 'Afternoon', from: cursor, to: r.from });
+    out.push({ label: r.label.replace(/ rush$/, ''), from: r.from, to: r.to });
+    cursor = r.to;
+  });
+  if (plan.close > cursor) out.push({ label: cursor < 15 * 60 ? 'Afternoon' : 'Evening', from: cursor, to: plan.close });
+  return out;
+}
+
+/** Sold against forecast for a part of the day, up to `now`, in percent. Null if it hasn't started. */
+export function segmentPace(siteId: string, plan: Plan, bars: { hour: number; value: number }[], seg: Segment, now: number): number | null {
+  const end = Math.min(seg.to, now);
+  if (end <= seg.from) return null;
+  let forecast = 0;
+  let sold = 0;
+  for (const b of bars) {
+    const mins = Math.max(0, Math.min(end, (b.hour + 1) * 60) - Math.max(seg.from, b.hour * 60));
+    forecast += (b.value * mins) / 60;
+    sold += (b.value * hourFactor(siteId, plan, b.hour) * mins) / 60;
+  }
+  return forecast ? Math.round((sold / forecast - 1) * 100) : null;
 }

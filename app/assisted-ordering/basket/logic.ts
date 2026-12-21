@@ -15,6 +15,11 @@ export function stockFigure(quantity: number, line: Pick<BasketLine, 'stockUnit'
   return `${trimNumber(quantity)} ${unit}`;
 }
 
+/** A stock quantity in the unit the line is ordered in: 26 bottles in crates of 6 is "4.3 crates". */
+export function packFigure(quantity: number, line: Pick<BasketLine, 'orderUnit' | 'orderUnitPlural' | 'packSize'>): string {
+  return orderFigure(quantity / line.packSize, line);
+}
+
 /** True when the stock unit says the same thing as the order unit, e.g. bottles. */
 export function sameUnits(line: Pick<BasketLine, 'packSize' | 'stockUnit' | 'orderUnitPlural'>): boolean {
   return line.packSize === 1 && line.stockUnit === line.orderUnitPlural;
@@ -71,7 +76,7 @@ export function lineStatus(line: BasketLine, quantity: number, deliveryDate: str
   if (line.priceUp) return { kind: 'strong', text: `Price up ${line.priceUp}%` };
   if (line.overdue.length > 0) {
     const missing = line.overdue.reduce((s, d) => s + d.quantity, 0);
-    return { kind: 'strong', text: `${stockFigure(missing, line)} not arrived` };
+    return { kind: 'strong', text: `${packFigure(missing, line)} not arrived` };
   }
   const runsOut = runsOutOn(line, deliveryDate);
   if (runsOut) return { kind: 'badge', text: runsOut === today ? 'Runs out today' : `Runs out ${weekdayShort(runsOut)}` };
@@ -79,7 +84,7 @@ export function lineStatus(line: BasketLine, quantity: number, deliveryDate: str
   const notable = line.incoming.filter((d) => !d.routine);
   if (notable.length > 0) {
     const next = notable[0];
-    return { kind: 'quiet', text: `${stockFigure(next.quantity, line)} arriving ${weekdayShort(next.date)}` };
+    return { kind: 'quiet', text: `${packFigure(next.quantity, line)} arriving ${weekdayShort(next.date)}` };
   }
   return null;
 }
@@ -105,7 +110,9 @@ export const REASON_PROMPTS = {
 } as const;
 
 export function needOverWindow(line: BasketLine): number {
-  return line.forecast.reduce((sum, day) => sum + day.quantity, 0);
+  return line.forecast
+    .filter((day) => !line.needUntil || day.date < line.needUntil)
+    .reduce((sum, day) => sum + day.quantity, 0);
 }
 
 export function lastOrdersText(line: BasketLine): string {
@@ -132,10 +139,10 @@ export function packContents(line: Pick<BasketLine, 'orderUnit' | 'packSize' | '
   return `${name} of ${trimNumber(line.packSize)} ${line.packSize === 1 ? SINGULAR_UNITS[line.stockUnit] ?? line.stockUnit : line.stockUnit}`;
 }
 
-/** "14 · 14 · 13" for the last three same weekdays. */
+/** "1.2 · 1.2 · 1" for the last three same weekdays, in the unit the line is ordered in. */
 export function lastUseText(line: BasketLine): string {
   if (line.lastUse.length === 0) return 'None';
-  return line.lastUse.map((u) => trimNumber(u.quantity)).join(' · ');
+  return line.lastUse.map((u) => trimNumber(u.quantity / line.packSize)).join(' · ');
 }
 
 /** "About 14 a day" */

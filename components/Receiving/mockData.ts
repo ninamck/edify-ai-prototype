@@ -2,6 +2,7 @@ import { isMultiCurrencyDemo } from '@/lib/demoConfig';
 import type { CurrencyCode } from '@/lib/currency';
 import { BASE_CURRENCY, formatMoney, fxRate } from '@/lib/currency';
 import { CAPTURE_POS } from './capture/samples';
+import type { LineException } from './pret/bflRules';
 
 export type POStatus = 'Draft' | 'Sent' | 'Partially Received' | 'Fully Received' | 'Closed' | 'Cancelled';
 export type GRNStatus = 'Created' | 'Pending Invoice' | 'Matched' | 'Variance — Awaiting Resolution' | 'Closed';
@@ -24,6 +25,12 @@ export interface POLine {
   /** How many master `unit`s each ordered line item contains (e.g. a "15pk"
    *  egg line = 15 eggs). Lets the WAC math normalise across pack sizes. */
   unitsPerLineItem?: number;
+  /** Pret's BFL lines: what BFL's ASN or invoice already settled. */
+  bflException?: LineException;
+  /** How it's stored, when the catalogue says. Decides which temperature probe covers it. */
+  storage?: 'ambient' | 'chilled' | 'frozen';
+  /** Demo: how many actually arrived, when it differs from the ASN (a whole commodity missing). */
+  arrived?: number;
 }
 
 export interface PO {
@@ -35,6 +42,8 @@ export interface PO {
   dateSent: string;
   /** Shown instead of "Sent {dateSent}", for orders where when it arrives matters more. */
   when?: string;
+  /** Which of a supplier's drops this is, when it sends more than one ("Ambient", "Hub run 2"). */
+  drop?: string;
   lines: POLine[];
   /**
    * Transaction currency the PO (and its line prices) is denominated in —
@@ -620,12 +629,15 @@ export const MOCK_COMPLETED_DELIVERIES: GRN[] = [
     : []),
 ];
 
+/** A substitute line is what came instead of an ordered line, so it isn't part of the order. */
+const orderedLines = (po: PO) => po.lines.filter(l => l.bflException?.kind !== 'substitute');
+
 export function poItemCount(po: PO): number {
-  return po.lines.length;
+  return orderedLines(po).length;
 }
 
 export function poTotal(po: PO): string {
-  const t = po.lines.reduce((sum, l) => sum + l.price * l.expectedQty, 0);
+  const t = orderedLines(po).reduce((sum, l) => sum + l.price * l.expectedQty, 0);
   const currency = po.currency ?? BASE_CURRENCY;
   if (currency === BASE_CURRENCY) return formatMoney(t, BASE_CURRENCY);
   // Dual display for foreign-currency POs: supplier amount + base equivalent.

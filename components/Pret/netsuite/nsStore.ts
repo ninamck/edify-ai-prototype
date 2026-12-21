@@ -208,7 +208,7 @@ export function deriveModel(state: NsState) {
   const deptMissing = shopMatches.filter(m => m.problem === 'no-department').length;
   const referenceLists = [
     {
-      id: 'departments', name: 'Departments', lastSynced: stampLabel(lastSync),
+      id: 'departments', name: 'Departments', lastSynced: 'Checked just before every send',
       status: deptInactive || deptMissing ? `${deptInactive} inactive, ${deptMissing} missing` : 'All shops matched',
       ok: !deptInactive && !deptMissing,
     },

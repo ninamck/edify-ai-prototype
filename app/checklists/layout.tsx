@@ -6,10 +6,13 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter, usePathname } from 'next/navigation';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import { shopOf } from '@/components/Pret/tasks/teams';
+import { usePretState } from '@/components/Pret/pretStore';
+import { CHECKLISTS_TAB_KEY, DAY_PLANS_PATH, TASK_MANAGEMENT_TABS, type ChecklistsTab } from './tabs';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
 function getPageTitle(pathname: string): string {
+  if (pathname.startsWith(DAY_PLANS_PATH)) return 'Day setup';
   if (pathname.endsWith('/actions')) return 'Actions';
   if (pathname.includes('/actions/')) return 'Corrective action';
   if (pathname.endsWith('/settings/alerts')) return 'Alert settings';
@@ -20,7 +23,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.endsWith('/history')) return 'History';
   if (pathname.endsWith('/new')) return 'Create checklist';
   if (/\/checklists\/[^/]+$/.test(pathname) && !pathname.endsWith('/complete') && !pathname.endsWith('/history')) return 'Edit checklist';
-  return 'Manage checklists';
+  return 'Day setup';
 }
 
 export default function ChecklistsLayout({ children }: { children: React.ReactNode }) {
@@ -34,9 +37,19 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
   const isHistory = pathname.includes('/history');
   const isAction = pathname.includes('/actions');
   const isReport = pathname.includes('/report/');
+  const [tab, setTab] = usePretState<ChecklistsTab>(CHECKLISTS_TAB_KEY, 'tasks');
+  const dayPlans = pathname.startsWith(DAY_PLANS_PATH);
+  const showTabs = brand === 'pret' && (pathname === '/checklists' || dayPlans);
+  const pickTab = (id: string) => {
+    if (id === 'day-plans') return router.push(DAY_PLANS_PATH);
+    setTab(id as ChecklistsTab);
+    if (pathname !== '/checklists') router.push('/checklists');
+  };
 
   function handleBack() {
-    if (isReport) {
+    if (dayPlans) {
+      router.push(pathname === DAY_PLANS_PATH ? '/' : DAY_PLANS_PATH);
+    } else if (isReport) {
       const id = pathname.split('/').pop();
       router.push(id ? `/checklists/history/${id}` : '/checklists/history');
     } else if (pathname.includes('/actions/')) {
@@ -84,6 +97,7 @@ export default function ChecklistsLayout({ children }: { children: React.ReactNo
       >
       <AreaTopBar
         title={title}
+        stateTabs={showTabs ? { items: TASK_MANAGEMENT_TABS, value: dayPlans ? 'day-plans' : tab, onChange: pickTab } : undefined}
         siteName={activeSite.name}
         onBack={handleBack}
       />

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import s from './basket.module.css';
 import { cx } from './ui';
 import { formatMoney, formatShortDate, formatTime, isoDate, trimNumber, weekdayLong, weekdayShort } from './format';
-import { aboutADay, lastUseText, needOverWindow, orderFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
+import { aboutADay, lastUseText, needOverWindow, orderFigure, packFigure, runsOutOn, sameUnits, stockFigure, usualOrder } from './logic';
 import type { BasketLine, BasketOrder, UseDay } from './types';
 import type { SinceLastLooked } from './useBasket';
 
@@ -34,7 +34,7 @@ function coverDays(line: BasketLine, deliveryDate: string | null, quantity: numb
   let stock = Math.max(0, line.onHand ?? line.workings?.onHand ?? 0);
   let arriving = 0;
   let order = 0;
-  const until = line.workings?.needUntil;
+  const until = line.needUntil ?? line.workings?.needUntil;
   return line.forecast.map((day) => {
     arriving += line.incoming.filter((d) => d.date === day.date).reduce((sum, d) => sum + d.quantity, 0);
     if (day.date === deliveryDate) order += quantity * line.packSize;
@@ -89,7 +89,7 @@ function PlanMarker({ line }: { line: BasketLine }) {
 }
 
 function CoverChart({ line, deliveryDate, today, layout, quantity }: { line: BasketLine; deliveryDate: string | null; today: string; layout: Layout; quantity: number }) {
-  const until = line.workings?.needUntil;
+  const until = line.needUntil ?? line.workings?.needUntil;
   const days = coverDays(line, deliveryDate, quantity).filter((d) => !until || d.day.date <= until);
   const busiest = Math.max(...days.map((d) => d.day.quantity));
   const scale = (day: UseDay) => (busiest > 0 ? Math.max(8, (day.quantity / busiest) * 100) : 8);
@@ -413,11 +413,11 @@ export default function LineWhy({
         <div className={s.glance}>
           <div className={s.glanceBox}>
             <div className={s.glanceLabel}>On hand</div>
-            <div className={s.glanceValue}>{line.onHand === null ? 'Not known' : stockFigure(line.onHand, line)}</div>
+            <div className={s.glanceValue}>{line.onHand === null ? 'Not known' : packFigure(line.onHand, line)}</div>
           </div>
           <div className={s.glanceBox}>
             <div className={s.glanceLabel}>Need</div>
-            <div className={s.glanceValue}>{line.workings ? stockFigure(line.workings.need, line) : line.forecast.length ? stockFigure(needOverWindow(line), line) : 'Not known'}</div>
+            <div className={s.glanceValue}>{line.workings ? packFigure(line.workings.need, line) : line.forecast.length ? packFigure(needOverWindow(line), line) : 'Not known'}</div>
           </div>
           <div className={s.glanceBox}>
             <div className={s.glanceLabel}>Used, last 3 {weekdayShort(today)}</div>

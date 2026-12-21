@@ -58,6 +58,8 @@ import { getCommand } from './registry';
 import {
   allowedFor, currentSiteId, findRecipients, introFor, isSendTask, parseTaskAsk, parseWhat, parseWhen, stepFrom, type TaskAsk,
 } from '@/components/Pret/tasks/parseTask';
+import { DAILY_TASK_SEED, parseDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
+import { lowerFirst, whenLabel } from '@/components/Pret/dayplan/plans/data';
 import { recipientSites } from '@/components/Pret/tasks/taskStore';
 import type {
   RecipeEditKind,
@@ -219,6 +221,8 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
   const activeTaskIdRef = useRef<string | null>(null);
   /** A task being asked for in the chat, waiting on who, what or when. */
   const pendingTaskRef = useRef<{ stage: 'who' | 'what' | 'when'; ask: TaskAsk; told: boolean } | null>(null);
+  /** Edify asked what the daily task is. */
+  const pendingDailyRef = useRef(false);
   const receiptToTaskRef = useRef<Record<string, string>>({});
   const cmdStatesRef = useRef<Record<string, CardState>>({});
   const pendingLinkRef = useRef<
@@ -572,6 +576,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       // freshTask: false.
       if (opts.freshTask !== false) {
         pendingTaskRef.current = null;
+        pendingDailyRef.current = false;
         setMessages([]);
         cmdStatesRef.current = {};
         setCmdStates({});
@@ -654,6 +659,10 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       // say, then one confirm card.
       if (intent.commandId === 'send-task') {
         startSendTask(intent.args);
+        return;
+      }
+      if (intent.commandId === 'add-daily-task') {
+        startDailyTask(intent.args);
         return;
       }
 
@@ -1962,9 +1971,45 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
     [continueSendTask],
   );
 
+  // ── Add a daily task ────────────────────────────────────────────
+  //
+  // A standing task for Tasks and checklists. With nothing after "Add a
+  // daily task:", Edify asks what it is and the reply comes back through
+  // answerPending.
+  const startDailyTask = useCallback(
+    (args: Record<string, unknown>) => {
+      const parsed = parseDailyTask(String(args.text ?? ''));
+      if (!parsed) {
+        pendingDailyRef.current = true;
+        pushQuinn('What’s the task, and when does it happen? For example "shift lead checks the fridge seals at 3pm" or "the team wipes down the coffee machine 30 minutes before close".');
+        return;
+      }
+      pendingDailyRef.current = false;
+      pushResponseFlow({
+        text: `Here’s how I’ve read it: ${lowerFirst(parsed.task.title)}, ${parsed.task.times[0].anchor === 'clock' ? 'at ' : ''}${lowerFirst(whenLabel(parsed.task.times[0]))}. Check it and add it to your tasks. Nothing reaches shops until you publish.`,
+        commandId: 'add-daily-task',
+        cardMsgType: 'cmd-add-daily-task',
+        cardArgs: parsed,
+        thinkingMs: 1000,
+      });
+    },
+    [pushQuinn, pushResponseFlow],
+  );
+
   /** The reply to "who / what / when?". Returns false when nothing is waiting. */
   const answerPending = useCallback(
     (text: string): boolean => {
+      if (pendingDailyRef.current) {
+        pendingDailyRef.current = false;
+        if (text.startsWith('/') || isSendTask(text)) return false;
+        pushUserEcho(text);
+        if (/^(cancel|stop|never ?mind|forget it)\b/i.test(text)) {
+          pushQuinn('OK, nothing added.');
+          return true;
+        }
+        startDailyTask({ text: `${DAILY_TASK_SEED}${text}` });
+        return true;
+      }
       const pending = pendingTaskRef.current;
       if (!pending) return false;
       // A slash command, or a whole new request, isn't an answer: start again.
@@ -2003,7 +2048,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       continueSendTask(ask, pending.told);
       return true;
     },
-    [continueSendTask, pushQuinn, pushUserEcho],
+    [continueSendTask, pushQuinn, pushUserEcho, startDailyTask],
   );
 
   const finishSendTask = useCallback(

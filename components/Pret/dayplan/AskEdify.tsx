@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Camera, Mic, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { AlertTriangle, ArrowRight, Camera, History, Mic, Plus, X } from 'lucide-react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { FRIDGE_LIMIT, hm, type Reading } from './planner';
+import { newChatId, saveChat, useSavedChats, type ChatMessage, type SavedChat } from './chatHistory';
+import { HOLD_CSS, HoldOverlay, RecordingRow, useHoldToTalk } from './HoldToTalk';
 
 /**
  * Ask Edify on the shop's day plan. The answers are scripted for the demo:
@@ -28,13 +31,16 @@ export type AskContext = {
   count: { title: string; lines?: number; href?: string } | null;
   bars: Bar[];
   suggestions: string[];
+  /** How today is trading against the forecast, in a sentence. */
+  sales?: string;
+  /** Jobs still to do before the shift ends, in time order. */
+  left?: { at: number; title: string }[];
 };
 
-export type AskStart = { text: string; voice?: boolean };
+/** `draft` opens with the words already in the box, `chat` reopens a past conversation, `browse` opens on the list of them. */
+export type AskStart = { text: string; voice?: boolean; draft?: string; chat?: string; browse?: boolean };
 
-type Message =
-  | { role: 'you'; text: string; voice?: boolean }
-  | { role: 'edify'; kind: 'fridge' | 'why' | 'short' | 'count' | 'photo' | 'fallback' | 'fridge-done' | 'updated'; text?: string };
+type Message = ChatMessage;
 
 export const FRIDGE_VOICE = 'Fridge temps. Walk-in three, bar fridge four, grab and go nine.';
 
@@ -59,31 +65,77 @@ function topic(text: string): Message & { role: 'edify' } {
   if (/order/.test(t) && /mov|why|when/.test(t)) return { role: 'edify', kind: 'why' };
   if (/short|missing|came/.test(t)) return { role: 'edify', kind: 'short' };
   if (/count/.test(t)) return { role: 'edify', kind: 'count' };
+  if (/sales|forecast|trading|takings/.test(t)) return { role: 'edify', kind: 'sales' };
+  if (/left|still to do|rest of (the|my) day/.test(t)) return { role: 'edify', kind: 'left' };
   return { role: 'edify', kind: 'fallback' };
 }
 
 export const recheckFor = (now: number) => Math.ceil((now + 25) / 5) * 5;
 
-export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUndo, onToast }: {
+export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day, history, onClose, onSaveFridge, onUndo, onToast }: {
   start: AskStart;
   /** On a wide screen it sits beside the day plan, not as a sheet over it. */
   wide?: boolean;
+  /** Fills a column it's placed in, under `history`, instead of being its own panel. */
+  embedded?: boolean;
+  /** Fills the space it's given, with past conversations down the side. Needs `siteId` and `day`. */
+  full?: boolean;
+  /** With these, the conversation is kept so it can be reopened later. */
+  siteId?: string;
+  day?: string;
+  history?: ReactNode;
   ctx: AskContext;
   onClose: () => void;
   onSaveFridge: (readings: Reading[]) => void;
   onUndo: (changeId: string) => void;
   onToast: (title: string, detail?: string, undo?: () => void) => void;
 }) {
-  const first = start.voice ? FRIDGE_VOICE : start.text;
-  const [messages, setMessages] = useState<Message[]>(() => [{ role: 'you', text: first, voice: start.voice }, start.voice ? { role: 'edify', kind: 'fridge' } : topic(first)]);
+  const chats = useSavedChats(siteId ?? '');
+  const reopened = start.chat ? chats.find(c => c.id === start.chat) : undefined;
+  const first = start.voice ? start.text || FRIDGE_VOICE : start.text;
+  const [chatId, setChatId] = useState(() => reopened?.id ?? newChatId());
+  const [startedAt, setStartedAt] = useState(() => reopened?.at ?? ctx.now);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    if (reopened) return reopened.messages;
+    if (!first) return [];
+    return [{ role: 'you', text: first, voice: start.voice }, start.voice && !start.text ? { role: 'edify', kind: 'fridge' } : topic(first)];
+  });
+  // Answers from a reopened conversation are a record: no buttons on them.
+  const [loadedN, setLoadedN] = useState(() => reopened?.messages.length ?? 0);
   const [readings, setReadings] = useState<Reading[]>(() => withDefaults(readingsIn(first)));
   const [editing, setEditing] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(!!start.browse);
+  const [draft, setDraft] = useState(start.draft);
+  const sideBySide = useMediaQuery('(min-width: 900px)');
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const fridgeOpen = messages.some(m => m.role === 'edify' && m.kind === 'fridge');
+  const fridgeOpen = messages.slice(loadedN).some(m => m.role === 'edify' && m.kind === 'fridge');
+  const fridgeDue = ctx.fridge?.due;
 
-  useEffect(() => { closeRef.current?.focus(); }, []);
+  useEffect(() => { if (!full) closeRef.current?.focus(); }, [full]);
   useEffect(() => { bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight }); }, [messages]);
+  useEffect(() => {
+    if (messages.length === loadedN) return;
+    const chat = snapshot({ id: chatId, siteId, day, at: startedAt, messages, readings, due: fridgeDue });
+    if (chat) saveChat(chat);
+  }, [chatId, siteId, day, startedAt, messages, loadedN, readings, fridgeDue]);
+
+  // Saving readings or settling the order closes the chat, so the outcome is written down first.
+  const closeWith = (text: string) => {
+    const chat = snapshot({ id: chatId, siteId, day, at: startedAt, messages: [...messages, { role: 'edify', kind: 'updated', text }], readings, due: fridgeDue });
+    if (chat) saveChat(chat);
+    onClose();
+  };
+  const openChat = (c: SavedChat | null) => {
+    setChatId(c?.id ?? newChatId());
+    setStartedAt(c?.at ?? ctx.now);
+    setMessages(c?.messages ?? []);
+    setLoadedN(c?.messages.length ?? 0);
+    setReadings(withDefaults([]));
+    setEditing(null);
+    setDraft(undefined);
+    setListOpen(false);
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', key);
@@ -104,40 +156,114 @@ export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUn
 
   const save = () => {
     onSaveFridge(readings);
-    onClose();
+    const over = readings.some(r => r.temp > FRIDGE_LIMIT);
+    closeWith(over ? `Saved the readings. Recheck at ${hm(recheckFor(ctx.now))}.` : 'Saved the readings. All in range.');
   };
 
   const keepOrder = (o: OrderMove) => {
-    onClose();
+    closeWith(`Kept checking your order at ${hm(o.to)}.`);
     onToast(`Kept at ${hm(o.to)}`, `Your order still closes at ${hm(o.from)}`);
   };
   const moveOrder = (o: OrderMove) => {
     onUndo(o.changeId);
-    onClose();
     const back = o.undone ? hm(o.to) : hm(o.from);
+    closeWith(`Moved checking your order to ${back}.`);
     onToast(`Moved back to ${back}`, undefined, () => onUndo(o.changeId));
   };
 
   const last = messages[messages.length - 1];
-  const placeholder = last.role === 'edify' && last.kind === 'fridge' ? 'Say a change, or ask' : 'Ask a follow-up';
+  const placeholder = !last ? 'Ask Edify' : last.role === 'edify' && last.kind === 'fridge' && messages.length > loadedN ? 'Say a change, or ask' : 'Ask a follow-up';
 
   const inner = (
     <>
       {!wide && <span aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: PALE, margin: '10px auto 0' }} />}
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: wide ? '20px 22px 6px' : '12px 22px 6px' }}>
-        <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Ask Edify</h2>
-        <button ref={closeRef} type="button" aria-label="Close Ask Edify" onClick={onClose} style={{ ...iconBtn, color: ink }}><X size={24} /></button>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: embedded ? '20px 16px 6px 20px' : wide ? '20px 22px 6px' : '12px 22px 6px' }}>
+        <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 18, fontWeight: embedded ? 800 : 700 }}>{embedded ? 'Today' : 'Ask Edify'}</h2>
+        <button ref={closeRef} type="button" aria-label={embedded ? 'Close this conversation' : 'Close Ask Edify'} onClick={onClose} style={{ ...iconBtn, color: ink }}><X size={24} /></button>
       </header>
 
-      <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: embedded ? '8px 20px 20px' : '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {history}
         {messages.map((m, i) => (m.role === 'you'
           ? <YouSaid key={i} text={m.text} voice={m.voice} />
-          : <div key={i}>{answer(m, i === messages.length - 1)}</div>))}
+          : <div key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</div>))}
       </div>
 
-      <Dock placeholder={placeholder} onAsk={ask} onMic={() => ask(fridgeOpen ? 'Grab and go seven' : FRIDGE_VOICE, true)} onPhoto={() => setMessages(m => [...m, { role: 'edify', kind: 'photo' }])} />
+      <div style={embedded ? { padding: '0 0 4px' } : undefined}>
+        <Dock light={embedded} placeholder={placeholder} onAsk={ask} onVoice={t => ask(t, true)} demoLine={fridgeOpen ? 'Grab and go seven' : FRIDGE_VOICE} onPhoto={() => setMessages(m => [...m, { role: 'edify', kind: 'photo' }])} />
+      </div>
     </>
   );
+
+  if (full) {
+    const list = (
+      <nav aria-label="Conversations" style={{ width: sideBySide ? 280 : '100%', flex: 'none', background: LAVENDER, display: 'flex', flexDirection: 'column', padding: '20px 12px', gap: 14, overflowY: 'auto' }}>
+        {!sideBySide && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <button type="button" onClick={() => setListOpen(false)} style={{ ...linkBtn, color: ink, padding: 8 }}>Back to chat</button>
+            <button type="button" onClick={onClose} style={{ ...secondaryBtn, minHeight: 40, padding: '0 14px', gap: 6, fontSize: 14 }}><X size={18} aria-hidden /> Close</button>
+          </div>
+        )}
+        <button type="button" onClick={() => openChat(null)} style={{ ...secondaryBtn, minHeight: 44, justifyContent: 'flex-start', gap: 8, padding: '0 16px', fontSize: 15 }}>
+          <Plus size={18} aria-hidden /> New chat
+        </button>
+        <div>
+          <h3 style={{ margin: '4px 8px 6px', fontSize: 13, fontWeight: 700 }}>Past conversations</h3>
+          {chats.length === 0 && <p style={{ margin: '0 8px', fontSize: 14, lineHeight: 1.5 }}>Nothing yet. Conversations with Edify stay here so you can go back to them.</p>}
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {chats.map(c => (
+              <li key={c.id}>
+                <button type="button" aria-current={c.id === chatId ? 'true' : undefined} onClick={() => openChat(c)} style={{ width: '100%', textAlign: 'left', border: 'none', borderRadius: 12, padding: '10px 12px', background: c.id === chatId ? '#fff' : 'transparent', color: ink, cursor: 'pointer', fontFamily: 'var(--font-primary)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{c.title}</span>
+                  <span style={{ fontSize: 13 }}>{`${c.day === day ? 'Today' : dayLabel(c.day)}, ${hm(c.at)}`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+    );
+    const conversation = (
+      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: `1px solid ${LAVENDER}` }}>
+          {!sideBySide && (
+            <button type="button" onClick={() => setListOpen(true)} style={{ ...linkBtn, color: ink, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, padding: 8 }}>
+              <History size={18} aria-hidden /> Past chats
+            </button>
+          )}
+          <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 18, fontWeight: 800, flex: 1, textAlign: sideBySide ? 'left' : 'center' }}>Ask Edify</h2>
+          <button type="button" onClick={onClose} style={{ ...secondaryBtn, minHeight: 40, padding: '0 14px', gap: 6, fontSize: 14 }}>
+            <X size={18} aria-hidden /> Close
+          </button>
+        </header>
+        <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '24px 20px' }}>
+          <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {messages.length === 0 && (
+              <div style={{ marginTop: '12vh', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+                <p style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>What do you need?</p>
+                <P>Ask about today&apos;s plan, or tell Edify what happened.</P>
+                {ctx.suggestions.length > 0 && <Chips items={ctx.suggestions} onPick={t => ask(t)} />}
+              </div>
+            )}
+            {messages.map((m, i) => (m.role === 'you'
+              ? <YouSaid key={i} text={m.text} voice={m.voice} />
+              : <div key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</div>))}
+          </div>
+        </div>
+        <div style={{ width: '100%', maxWidth: 744, margin: '0 auto', padding: '8px 0 12px' }}>
+          <Dock light autoFocus initial={draft} key={chatId} placeholder={placeholder} onAsk={ask} onVoice={t => ask(t, true)} demoLine={fridgeOpen ? 'Grab and go seven' : FRIDGE_VOICE} onPhoto={() => setMessages(m => [...m, { role: 'edify', kind: 'photo' }])} />
+        </div>
+      </main>
+    );
+    return (
+      <section aria-label="Ask Edify" style={{ height: '100%', background: '#fff', color: ink, display: 'flex', fontFamily: 'var(--font-primary)' }}>
+        {(sideBySide || listOpen) && list}
+        {(sideBySide || !listOpen) && conversation}
+      </section>
+    );
+  }
+
+  if (embedded) return inner;
 
   if (wide) {
     return (
@@ -158,11 +284,25 @@ export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUn
 
   function answer(m: Message & { role: 'edify' }, latest: boolean): ReactNode {
     switch (m.kind) {
-      case 'fridge': return fridgeAnswer(latest);
+      case 'fridge': return fridgeAnswer(latest, m);
       case 'updated': return <P>{m.text}</P>;
       case 'why': return whyAnswer(latest);
       case 'short': return shortAnswer();
       case 'count': return countAnswer();
+      case 'sales': return (
+        <>
+          <P>{ctx.sales ?? 'Sales are in line with the forecast so far.'}</P>
+          <HourChart bars={ctx.bars} markers={[{ at: ctx.now, label: `Now ${hm(ctx.now)}` }]} />
+        </>
+      );
+      case 'left': return ctx.left?.length ? (
+        <>
+          <P>{`${ctx.left.length} ${ctx.left.length === 1 ? 'job' : 'jobs'} left today:`}</P>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 0, listStyle: 'none', fontSize: 15, lineHeight: 1.6 }}>
+            {ctx.left.map(j => <li key={`${j.at}-${j.title}`}><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{hm(j.at)}</strong> {j.title}</li>)}
+          </ul>
+        </>
+      ) : <P>Nothing left on your plan today.</P>;
       case 'photo': return <P>Photos aren&apos;t in the demo yet. You&apos;d photograph a delivery note, a label or a fridge display and Edify would log it.</P>;
       default: return (
         <>
@@ -173,22 +313,24 @@ export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUn
     }
   }
 
-  function fridgeAnswer(latest: boolean) {
-    if (!ctx.fridge) return <P>Fridge temperatures are done for now. The next check is on your plan.</P>;
-    const over = readings.filter(r => r.temp > FRIDGE_LIMIT);
+  function fridgeAnswer(latest: boolean, m: Message & { role: 'edify' }) {
+    const due = m.due ?? ctx.fridge?.due;
+    if (due === undefined) return <P>There&apos;s no fridge check on your day plan, so there&apos;s nothing to log here.</P>;
+    const shown = m.readings ?? readings;
+    const over = shown.filter(r => r.temp > FRIDGE_LIMIT);
     const recheck = recheckFor(ctx.now);
     return (
       <>
         <P>
-          {`Here are the ${readings.length === 3 ? 'three ' : ''}readings for the ${hm(ctx.fridge.due)} check. `}
+          {`Here are the ${shown.length === 3 ? 'three ' : ''}readings for the ${hm(due)} check. `}
           {over.length ? `${listOf(over.map(r => r.name))} ${over.length === 1 ? 'is' : 'are'} too warm.` : 'All in range.'}
         </P>
         <div style={{ background: LAVENDER, borderRadius: 16, overflow: 'hidden', margin: '10px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '14px 16px 10px' }}>
             <strong style={{ fontSize: 15 }}>Fridge temperatures · {hm(ctx.now + 1)}</strong>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Not saved yet</span>
+            {latest && <span style={{ fontSize: 13, fontWeight: 600 }}>Not saved yet</span>}
           </div>
-          {readings.map(r => {
+          {shown.map(r => {
             const hot = r.temp > FRIDGE_LIMIT;
             return (
               <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: '1px solid #D9E0F7', background: hot ? 'var(--color-error-light)' : 'transparent' }}>
@@ -284,6 +426,18 @@ export default function AskEdify({ start, ctx, wide, onClose, onSaveFridge, onUn
   }
 }
 
+/** The conversation as it stands, with the fridge readings fixed in so it reads the same when reopened. Null until you've said something. */
+function snapshot({ id, siteId, day, at, messages, readings, due }: { id: string; siteId?: string; day?: string; at: number; messages: Message[]; readings: Reading[]; due?: number }): SavedChat | null {
+  const opener = messages.find((m): m is Message & { role: 'you' } => m.role === 'you');
+  if (!siteId || !day || !opener) return null;
+  return {
+    id, siteId, day, at, title: opener.text,
+    messages: messages.map(m => (m.role === 'edify' && m.kind === 'fridge' && !m.readings ? { ...m, readings, due } : m)),
+  };
+}
+
+const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 function withDefaults(said: Reading[]): Reading[] {
   const base: Reading[] = [{ name: 'Walk-in', temp: 3 }, { name: 'Bar fridge', temp: 4 }, { name: 'Grab and go', temp: 9 }];
   return said.length ? base.map(b => said.find(s => s.name === b.name) ?? b) : base;
@@ -335,30 +489,93 @@ export function Chips({ items, onPick }: { items: string[]; onPick: (t: string) 
   );
 }
 
-export function Dock({ placeholder, onAsk, onMic, onPhoto }: { placeholder: string; onAsk: (t: string) => void; onMic: () => void; onPhoto: () => void }) {
-  const [text, setText] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+/** Five lines, then it scrolls. */
+const DOCK_MAX_HEIGHT = 5 * 22 + 24;
+
+export function Dock({ placeholder, onAsk, onMic, onVoice, demoLine = FRIDGE_VOICE, onPhoto, light, initial, autoFocus, onType }: {
+  placeholder: string; onAsk: (t: string) => void; onMic?: () => void; onPhoto: () => void;
+  /** With this, the mic is hold to talk and gets what was said. */
+  onVoice?: (t: string) => void;
+  /** Said for you when the browser can't listen. */
+  demoLine?: string;
+  /** White with an outline, so it doesn't compete with the one dark card on the screen. */
+  light?: boolean;
+  initial?: string;
+  autoFocus?: boolean;
+  /** Hands the first thing typed to a fuller chat instead of keeping it here. */
+  onType?: (t: string) => void;
+}) {
+  const [text, setText] = useState(initial ?? '');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const talk = useHoldToTalk(t => onVoice?.(t), demoLine);
+  const talking = !!onVoice && talk.phase !== 'idle';
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!autoFocus || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [autoFocus]);
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, DOCK_MAX_HEIGHT)}px`;
+  }, [text]);
+  const fg = light ? '#08205E' : '#fff';
+  const bg = light ? '#fff' : NAVY;
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
     if (!text.trim()) return;
     onAsk(text.trim());
     setText('');
   };
+  const holding = talking && talk.phase === 'holding';
+  const micStyle: CSSProperties = {
+    width: 46, height: 46, borderRadius: '50%', border: 'none', background: light ? fg : '#fff', color: light ? '#fff' : NAVY,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none',
+    touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
+    transform: holding ? 'scale(1.35)' : undefined, boxShadow: holding ? `0 0 0 9px ${light ? 'rgba(8,32,94,0.14)' : 'rgba(255,255,255,0.22)'}` : undefined, transition: 'transform .12s, box-shadow .12s',
+  };
   return (
-    <form onSubmit={submit} style={{ margin: '0 12px 12px', display: 'flex', alignItems: 'center', gap: 6, background: NAVY, borderRadius: 100, padding: 5 }}>
-      <button type="button" aria-label="Add a photo" onClick={onPhoto} style={{ ...iconBtn, color: '#fff', padding: 10 }}><Camera size={20} /></button>
-      <input
-        value={text}
-        onChange={e => setText(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="ask-edify-input"
-        style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontSize: 16, fontFamily: 'var(--font-primary)' }}
-      />
-      <button type="button" aria-label="Speak to Edify" onClick={onMic} style={{ width: 46, height: 46, borderRadius: '50%', border: 'none', background: '#fff', color: NAVY, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}>
-        <Mic size={20} />
-      </button>
-      <style>{'.ask-edify-input::placeholder{color:#D3DBF7;opacity:1}'}</style>
-    </form>
+    <div style={{ position: 'relative', margin: '0 12px 12px' }}>
+      {onVoice && <HoldOverlay talk={talk} fg="#08205E" />}
+      <form onSubmit={submit} className={light ? 'ask-dock-light' : undefined} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, minHeight: light ? 53 : 56, background: bg, border: light ? `1.5px solid ${fg}` : 'none', borderRadius: light ? 26.5 : 28, padding: light ? 3.5 : 5 }}>
+        {talking ? <RecordingRow talk={talk} fg={fg} bg={bg} /> : (
+          <>
+            <button type="button" aria-label="Add a photo" onClick={onPhoto} style={{ ...iconBtn, color: fg, padding: 10 }}><Camera size={20} /></button>
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={text}
+              onChange={e => (onType && e.target.value ? onType(e.target.value) : setText(e.target.value))}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              className={light ? 'ask-edify-input-light' : 'ask-edify-input'}
+              style={{
+                flex: 1, minWidth: 0, alignSelf: 'center', background: 'transparent', border: 'none', outline: 'none', color: fg, fontSize: 16, lineHeight: '22px',
+                fontFamily: 'var(--font-primary)', resize: 'none', padding: '12px 0', margin: 0, maxHeight: DOCK_MAX_HEIGHT, overflowY: 'auto', display: 'block',
+              }}
+            />
+          </>
+        )}
+        {onVoice ? talk.phase !== 'locked' && (
+          <button type="button" aria-label="Hold to talk to Edify, or tap to talk hands-free" {...talk.mic} style={micStyle}>
+            <Mic size={20} aria-hidden />
+          </button>
+        ) : (
+          <button type="button" aria-label="Speak to Edify" onClick={onMic} style={micStyle}>
+            <Mic size={20} />
+          </button>
+        )}
+        <style>{`.ask-edify-input::placeholder{color:#D3DBF7;opacity:1}.ask-edify-input-light::placeholder{color:#47507A;opacity:1}.ask-dock-light:focus-within{outline:2px solid #4374EF;outline-offset:2px}${HOLD_CSS}`}</style>
+      </form>
+    </div>
   );
 }
 
@@ -373,7 +590,7 @@ export function HourChart({ bars, markers, rush }: { bars: Bar[]; markers?: { at
       <strong style={{ fontSize: 14.5 }}>Forecast sales today, by hour</strong>
       <div aria-hidden style={{ position: 'relative', height: 104, marginTop: markers?.length ? 32 : 10 }}>
         {[...(markers ?? [])].sort((a, b) => a.at - b.at).map((m, k, all) => (
-          <span key={m.label} style={{ position: 'absolute', left: x(m.at), top: -30, transform: all.length > 1 ? (k === 0 ? 'translateX(-88%)' : 'translateX(-12%)') : 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 700, padding: '1px 9px', borderRadius: 100, border: `1.5px ${m.was ? 'dashed' : 'solid'} ${NAVY}`, background: '#fff', textDecoration: m.was ? 'line-through' : 'none' }}>
+          <span key={m.label} style={{ position: 'absolute', left: x(m.at), top: -30, transform: all.length > 1 ? (k === 0 ? 'translateX(-88%)' : 'translateX(-12%)') : 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 700, padding: '1px 9px', borderRadius: 100, border: `1.5px ${m.was ? 'dashed' : 'solid'} ${NAVY}`, background: '#fff' }}>
             {m.label}
           </span>
         ))}

@@ -19,7 +19,7 @@ type NavTab = 'receive' | 'checklists' | 'tasks' | 'waste' | 'insights';
 
 const BOTTOM_NAV_HEIGHT = 64;
 
-export default function MobileShell() {
+export default function MobileShell({ composerSeed }: { composerSeed?: string } = {}) {
   const router = useRouter();
   const { activeSite } = useActiveSite();
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
@@ -92,7 +92,7 @@ export default function MobileShell() {
         }}
       >
         {view === 'command-centre' ? (
-          <Feed briefingRole={briefingRole} />
+          <Feed briefingRole={briefingRole} composerSeed={composerSeed} />
         ) : (
           <MobileDashboard role={briefingRole} phase={phase} />
         )}

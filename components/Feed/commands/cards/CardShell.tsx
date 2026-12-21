@@ -14,7 +14,7 @@
  * disappear, so the panel doubles as the session's audit trail.
  */
 
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import { useId, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { AlertTriangle, Check, Pencil, X } from 'lucide-react';
 import type React from 'react';
 
@@ -47,6 +47,8 @@ interface CardShellProps {
   /** Optional inline warning line, rendered between body and footer
    *  (e.g. "Variance −2 vs expected — Quinn will flag this"). */
   warning?: string;
+  /** Says why confirm is disabled, beside the buttons where people look when it won't press. */
+  footerNote?: string;
   /** When provided, a confirmed card shows an Edit button beside the
    *  Done badge — used by wizard flows where any step stays editable
    *  until the final confirm. */
@@ -65,10 +67,12 @@ export default function CardShell({
   onCancel,
   confirmDisabled,
   warning,
+  footerNote,
   onEdit,
   children,
 }: CardShellProps) {
   const disabled = state !== 'pending';
+  const noteId = useId();
   const style: React.CSSProperties = {
     marginTop: '8px',
     borderRadius: '14px',
@@ -224,6 +228,7 @@ export default function CardShell({
           style={{
             display: 'flex',
             justifyContent: 'flex-end',
+            alignItems: 'center',
             gap: '8px',
             padding: '12px 16px',
             borderTop: '1px solid var(--color-border-subtle, rgba(0,28,53,0.08))',
@@ -233,6 +238,9 @@ export default function CardShell({
             zIndex: 2,
           }}
         >
+          <p id={noteId} role="status" style={{ flex: 1, minWidth: 0, margin: 0, fontSize: '14px', fontWeight: 600, lineHeight: 1.35, color: 'var(--color-text-primary)' }}>
+            {footerNote}
+          </p>
           {onCancel && (
             <button
               type="button"
@@ -259,6 +267,7 @@ export default function CardShell({
               type="button"
               onClick={onConfirm}
               disabled={disabled || confirmDisabled}
+              aria-describedby={footerNote ? noteId : undefined}
               style={{
                 minHeight: '40px',
                 padding: '0 20px',

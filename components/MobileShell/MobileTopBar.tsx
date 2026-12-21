@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, Check, ChevronDown } from 'lucide-react';
 import { BRIEFING_ROLES, type BriefingRole } from '@/components/briefing';
+import EdifyBuddy from '@/components/Pret/dayplan/EdifyBuddy';
 
 export default function MobileTopBar({
   siteName,
@@ -51,7 +52,7 @@ export default function MobileTopBar({
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: '4px',
         height: '52px',
         paddingTop: 'max(0px, env(safe-area-inset-top))',
         paddingLeft: '4px',
@@ -88,23 +89,22 @@ export default function MobileTopBar({
 
       {/* Site name */}
       <span style={{
-        position: 'absolute',
-        left: '50%',
-        transform: 'translateX(-50%)',
+        flex: 1,
+        minWidth: 0,
         fontSize: '14px',
         fontWeight: 700,
         color: '#FFFFFF',
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
-        maxWidth: 'calc(100% - 160px)',
-        textAlign: 'center',
       }}>
         {siteName}
       </span>
 
+      <EdifyBuddy onDark height={36} />
+
       {/* Role pill + dropdown */}
-      <div style={{ position: 'relative', flexShrink: 0 }}>
+      <div style={{ position: 'relative', flexShrink: 0, marginLeft: '4px' }}>
         <button
           ref={buttonRef}
           type="button"

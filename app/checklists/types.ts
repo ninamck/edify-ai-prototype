@@ -206,7 +206,7 @@ export interface ChecklistTemplate {
   sections?: AuditSection[];
   /** Bumped on every saved edit. Tasks keep the version they were sent with. */
   version?: number;
-  /** A frozen copy made when a task was sent. Not listed in Manage checklists. */
+  /** A frozen copy made when a task was sent. Not listed in Day setup. */
   hidden?: boolean;
   /** For frozen copies: the template it came from. */
   sourceTemplateId?: string;

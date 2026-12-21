@@ -136,9 +136,9 @@ export function PhotoPicker({ photo, of, onChange }: { photo?: ClaimPhoto; of: s
           <button type="button" onClick={() => onChange(undefined)} aria-label="Remove photo" style={iconBtn}><X size={16} aria-hidden /></button>
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button type="button" onClick={() => fileRef.current?.click()} style={secondaryBtn}><Camera size={16} aria-hidden /> Take a photo</button>
-          <button type="button" onClick={() => take(DEMO_PHOTO, `IMG_${4000 + Math.floor(Math.random() * 999)}.jpg`)} style={linkBtn}>Use a demo photo</button>
+          <button type="button" onClick={() => take(DEMO_PHOTO, `IMG_${4000 + Math.floor(Math.random() * 999)}.jpg`)} aria-label="Use a demo photo" style={demoBtn}>Demo photo</button>
         </div>
       )}
       <input
@@ -188,7 +188,7 @@ function ReasonChips({ reasons, value, onPick }: { reasons: ClaimReason[]; value
   );
 }
 
-function Count({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
+export function Count({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
   const btn = (disabled: boolean): CSSProperties => ({ ...iconBtn, width: 44, height: 44, borderRadius: 0, background: 'rgba(0,28,53,0.04)', opacity: disabled ? 0.4 : 1, cursor: disabled ? 'not-allowed' : 'pointer' });
   return (
     <div role="group" aria-label={label} style={{ display: 'inline-flex', alignSelf: 'flex-start', alignItems: 'center', border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', borderRadius: 10, overflow: 'hidden' }}>
@@ -205,7 +205,7 @@ function Count({ value, max, onChange, label }: { value: number; max: number; on
   );
 }
 
-function Field({ label, labelId, note, below, htmlFor, style, children }: { label: string; labelId?: string; note?: string; below?: string; htmlFor?: string; style?: CSSProperties; children: React.ReactNode }) {
+export function Field({ label, labelId, note, below, htmlFor, style, children }: { label: string; labelId?: string; note?: string; below?: string; htmlFor?: string; style?: CSSProperties; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...style }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -223,5 +223,6 @@ const sheet: CSSProperties = { display: 'flex', flexDirection: 'column', width: 
 const input: CSSProperties = { width: '100%', minHeight: 44, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 10, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', background: '#fff', fontSize: 15, fontWeight: 500, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' };
 const iconBtn: CSSProperties = { display: 'grid', placeItems: 'center', width: 36, height: 36, flexShrink: 0, padding: 0, border: 'none', borderRadius: 100, background: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer' };
 const linkBtn: CSSProperties = { padding: '6px 0', border: 'none', background: 'none', fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' };
+const demoBtn: CSSProperties = { alignSelf: 'flex-end', minHeight: 28, padding: '0 2px', border: 'none', background: 'none', fontSize: 12, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'rgba(0, 28, 53, 0.72)', textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer', whiteSpace: 'nowrap' };
 const secondaryBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 18px', borderRadius: 100, border: '1.5px solid var(--color-border, rgba(0,28,53,0.18))', background: '#fff', fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)', cursor: 'pointer' };
 const primaryBtn: CSSProperties = { ...secondaryBtn, border: 'none', background: 'var(--color-accent-active, #001C35)', color: '#fff', fontWeight: 700 };

@@ -6,12 +6,9 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
-// Invoices area tabs — matching and credit notes are one surface behind
-// the sidebar's single "Invoices" entry. Duplicated in
-// app/credit-notes/layout.tsx so both routes render the same bar.
+// Credit notes moved to the Deliveries area (app/receive/layout.tsx), as in edify main.
 const INVOICES_TABS = [
-  { id: 'invoices',     label: 'Invoices',            href: '/invoices' },
-  { id: 'credit-notes', label: 'Credit notes', href: '/credit-notes' },
+  { id: 'invoices', label: 'Invoices', href: '/invoices' },
 ];
 
 export default function InvoicesLayout({ children }: { children: React.ReactNode }) {

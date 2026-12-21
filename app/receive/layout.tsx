@@ -12,10 +12,13 @@ const MOBILE_BREAKPOINT = '(max-width: 640px)';
 // record (GRNs) on the other. Controlled (stateTabs) rather than
 // route-based so the GRN detail route (/receive/grn/…) highlights
 // "Accepted deliveries" instead of prefix-matching both tabs.
+// Credit notes keeps its /credit-notes route but sits here, as in edify main.
 const DELIVERIES_TABS = [
   { id: 'receive', label: 'Receive' },
+  { id: 'credit-notes', label: 'Credit notes' },
   { id: 'accepted', label: 'Accepted' },
 ];
+const TAB_ROUTES: Record<string, string> = { receive: '/receive', 'credit-notes': '/credit-notes', accepted: '/receive/accepted' };
 
 export default function ReceiveLayout({ children }: { children: React.ReactNode }) {
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT);
@@ -53,8 +56,8 @@ export default function ReceiveLayout({ children }: { children: React.ReactNode 
           title="Deliveries"
           stateTabs={{
             items: DELIVERIES_TABS,
-            value: acceptedActive ? 'accepted' : 'receive',
-            onChange: id => router.push(id === 'accepted' ? '/receive/accepted' : '/receive'),
+            value: pathname.startsWith('/credit-notes') ? 'credit-notes' : acceptedActive ? 'accepted' : 'receive',
+            onChange: id => router.push(TAB_ROUTES[id] ?? '/receive'),
           }}
           siteName="Pret Victoria Hub"
           backTo="/"
@@ -74,7 +77,7 @@ export default function ReceiveLayout({ children }: { children: React.ReactNode 
           {children}
         </div>
       </div>
-      {acceptedActive && <DeliveryDemoPanel />}
+      <DeliveryDemoPanel />
     </div>
   );
 }

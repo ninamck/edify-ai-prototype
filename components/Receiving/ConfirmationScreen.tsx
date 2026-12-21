@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import StatusBadge from './StatusBadge';
 import { MOCK_COMPLETED_DELIVERIES, deliverySequenceTag } from './mockData';
 
@@ -26,6 +26,8 @@ interface ConfirmationScreenProps {
   onViewMaster?: () => void;
   /** Opens the Accepted tab where the new GRN row now lives. */
   onViewAccepted?: () => void;
+  /** Pret's BFL deliveries: the claims grouped by what BFL does with them, in place of the credit note summary. */
+  bflPanel?: ReactNode;
 }
 
 export default function ConfirmationScreen({
@@ -44,6 +46,7 @@ export default function ConfirmationScreen({
   onBackToDeliveries,
   onViewMaster,
   onViewAccepted,
+  bflPanel,
 }: ConfirmationScreenProps) {
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const statusLabel = backOrderCount > 0
@@ -121,7 +124,9 @@ export default function ConfirmationScreen({
         </div>
       </div>
 
-      {creditRefs.length > 0 && (
+      {bflPanel}
+
+      {!bflPanel && creditRefs.length > 0 && (
         <div style={{ border: '1px solid var(--color-border-subtle)', background: '#fff', borderRadius: '12px', padding: '18px 20px', marginBottom: '24px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 6px' }}>
             £{creditTotal.toFixed(2)} credit claimed from {supplier}

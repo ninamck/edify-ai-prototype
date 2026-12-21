@@ -20,17 +20,18 @@ import {
 const MAPPINGS = '/settings/integrations/netsuite/mappings';
 
 const RULES = [
-  'One journal per shop per business day. Closing stock is one per shop per week.',
-  'A journal is created when the shop closes the day, or completes its stock count for closing stock.',
-  'Every journal has a unique reference, so sending it again never creates a duplicate.',
+  'One journal per shop per business day. Opening and closing stock post once per shop per week, as two separate totals.',
+  'A journal is created when the shop closes the day, or completes its stock count for opening and closing stock.',
+  'Every journal has a unique external ID, so sending or replaying it never creates a duplicate.',
   'A journal must balance. An unbalanced journal is held and never sent.',
   'NetSuite receives values only: one line per account, with the shop as the department. Quantities and items stay in Edify.',
   'Values use the cost at the time of the transaction. A later price change never alters a sent journal.',
   'A sent journal is never edited or deleted. A correction posts as a new adjusting journal that references the original.',
   "Both sides of a transfer post in the same period, valued at the sending shop's cost.",
+  'A transfer posts only what the receiving shop accepted. Damaged or rejected items stay out of NetSuite.',
   'Every journal belongs to one NetSuite subsidiary, taken from the shop.',
   'A transfer between shops in different subsidiaries is held, because it cannot go on a normal journal.',
-  'Every account and department must exist and be active in NetSuite. Edify checks the synced lists before sending.',
+  'Every account and department must exist and be active in NetSuite. Departments change often, so Edify checks them with NetSuite just before every send. Accounts are checked against the morning sync.',
   'A journal that needs a missing mapping is held until the mapping is set. Setting it releases every journal held for that reason.',
   'A shop’s journals come from StarKIS or Edify, never both.',
   'Edify keeps what it sent and what NetSuite replied, for audit.',
@@ -201,21 +202,21 @@ function JournalsCard() {
               const s = types[t.key];
               return (
                 <tr key={t.key}>
-                  <Td><strong>{t.name}</strong></Td>
+                  <Td style={{ minWidth: 210 }}>
+                    <strong>{t.name}</strong>
+                    {t.note && <div style={{ ...muted, marginTop: 4 }}>{t.note}</div>}
+                  </Td>
                   <Td muted>{t.nsType}</Td>
                   <Td>
                     {t.defined ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <StyledSelect aria-label={`${t.name} frequency`} width={130} height={36} value={s.frequency} onChange={e => setType(t.key, { frequency: e.target.value })}>
-                          {FREQUENCY_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
-                        </StyledSelect>
-                        {t.frequencyNote && <PretToConfirm>{t.frequencyNote}</PretToConfirm>}
-                      </div>
+                      <StyledSelect aria-label={`${t.name} frequency`} width={130} height={36} value={s.frequency} onChange={e => setType(t.key, { frequency: e.target.value })}>
+                        {FREQUENCY_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                      </StyledSelect>
                     ) : <span style={muted}>{t.frequency}</span>}
                   </Td>
                   <Td>
                     {t.defined ? (
-                      <StyledSelect aria-label={`${t.name} trigger`} width={200} height={36} value={s.trigger} onChange={e => setType(t.key, { trigger: e.target.value })}>
+                      <StyledSelect aria-label={`${t.name} trigger`} width={220} height={36} value={s.trigger} onChange={e => setType(t.key, { trigger: e.target.value })}>
                         {TRIGGER_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
                       </StyledSelect>
                     ) : <span style={muted}>{t.trigger}</span>}

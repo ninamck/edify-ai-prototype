@@ -187,7 +187,7 @@ export const DEPARTMENTS: Department[] = [
 ];
 export const DEPT_BY_NUMBER = new Map(DEPARTMENTS.map(d => [d.number, d]));
 
-/** When each item went inactive in NetSuite. Edify only learns this at its next sync. */
+/** When each department went inactive in NetSuite. Edify checks departments just before every send, so it sees this straight away. */
 export const DEPT_INACTIVE_SINCE: Record<string, string> = { '0388': '2026-11-02T10:00' };
 
 export type Account = { code: string; name: string };
@@ -232,7 +232,7 @@ export const ACCOUNTS: Account[] = [
 export const ACCOUNT_BY_CODE = new Map(ACCOUNTS.map(a => [a.code, a]));
 export const accountLabel = (code: string) => `${code} · ${ACCOUNT_BY_CODE.get(code)?.name ?? 'Unknown account'}`;
 
-/** Finance deactivated Rejects in NetSuite on the evening of 3 June. */
+/** Finance deactivated Rejects in NetSuite on the evening of 3 June. Edify only learns about accounts at its next sync. */
 export const ACCOUNT_INACTIVE_SINCE: Record<string, string> = { '51500': '2027-06-03T18:00' };
 
 export type Subsidiary = { id: string; name: string };
@@ -263,20 +263,21 @@ export type JournalType = {
   blockedBy: string | null;
   /** Pret has documented the lines, so frequency and trigger can be edited. */
   defined: boolean;
-  frequencyNote?: string;
+  /** What the journal carries, when the name alone doesn't say. */
+  note?: string;
 };
 
 export const JOURNAL_TYPES: JournalType[] = [
   { key: 'stocktrf', name: 'Stock transfers and waste', nsType: 'STOCKTRF', frequency: 'Daily', trigger: 'Shop closes the day', on: true, blockedBy: null, defined: true },
-  { key: 'tcofp', name: 'TCOFP (theoretical cost of food and packaging)', nsType: 'SHOPTCOFP', frequency: 'Daily', trigger: 'Shop closes the day', on: false, blockedBy: "Finance to sign off Edify's calculation", defined: true, frequencyNote: 'Pret to confirm daily or weekly' },
-  { key: 'clsk', name: 'Closing stock', nsType: 'SHOPCLSK', frequency: 'Weekly', trigger: 'Stock count completed', on: false, blockedBy: 'Trigger and opening entry reference to agree', defined: true },
-  { key: 'cash', name: 'Cash sales and vouchers', nsType: '[NOT YET DOCUMENTED]', frequency: 'Daily', trigger: 'Cash-up completed', on: false, blockedBy: 'Payload from Pret', defined: false },
-  { key: 'purchases', name: 'Shop purchases', nsType: '[NOT YET DOCUMENTED]', frequency: 'Daily', trigger: '[TO CONFIRM]', on: false, blockedBy: 'Pret to document the journal', defined: false },
+  { key: 'tcofp', name: 'TCOFP (theoretical cost of food and packaging)', nsType: 'SHOPTCOFP', frequency: 'Daily', trigger: 'Shop closes the day', on: false, blockedBy: "Finance to sign off the calculation, including discounts. Pret checking today's hard-coded logic.", defined: true },
+  { key: 'clsk', name: 'Opening and closing stock', nsType: 'SHOPCLSK', frequency: 'Weekly', trigger: 'Stock count completed', on: false, blockedBy: 'NetSuite team to add a transaction type that tells opening from closing', defined: true, note: 'Two totals each week, opening and closing, posted separately. Never the difference between them.' },
+  { key: 'cash', name: 'Cash sales and vouchers', nsType: '[NOT YET DOCUMENTED]', frequency: 'Daily', trigger: 'Shop closes the day', on: false, blockedBy: 'Pret to confirm the float and the level of detail', defined: false, note: "Every till sale for the day, tax included, as one cash sale cleared to zero by each banking stream, such as Amex." },
+  { key: 'purchases', name: 'Shop purchases', nsType: '[NOT YET DOCUMENTED]', frequency: 'Daily', trigger: '[TO CONFIRM]', on: false, blockedBy: 'Pret to confirm whether it posts orders placed or deliveries received', defined: false },
   { key: 'pettycash', name: 'Petty cash', nsType: '[NOT YET DOCUMENTED]', frequency: 'Not used in the UK', trigger: 'n/a', on: false, blockedBy: 'Pret to decide whether it is needed', defined: false },
 ];
 export const JOURNAL_TYPE_BY_KEY = new Map(JOURNAL_TYPES.map(t => [t.key, t]));
 export const FREQUENCY_OPTIONS = ['Daily', 'Weekly'];
-export const TRIGGER_OPTIONS = ['Shop closes the day', 'Stock count completed', 'Cash-up completed'];
+export const TRIGGER_OPTIONS = ['Shop closes the day', 'Stock count completed'];
 
 export type Slot =
   | 'food' | 'packaging' | 'totalWaste' | 'shopWaste' | 'teamFood' | 'promotions' | 'kitchenWaste'
@@ -337,8 +338,8 @@ export const LINE_DEFS: LineDef[] = [
   { id: 'tcop', journal: 'tcofp', name: 'TCOP', side: 'debit', slot: 'tcPack', dept: 'shop', source: 'Theoretical packaging cost' },
   { id: 'tc-total', journal: 'tcofp', name: 'Total', side: 'credit', slot: 'tcTotal', dept: 'shop', source: 'Total = TCOF + TCOP' },
   { id: 'clsk-stock', journal: 'clsk', name: 'Stock', side: 'debit', slot: 'shopStock', dept: 'shop', source: 'Stock = Food + Packaging' },
-  { id: 'clsk-food', journal: 'clsk', name: 'Food', side: 'credit', slot: 'food', dept: 'shop', source: 'Closing food stock' },
-  { id: 'clsk-pack', journal: 'clsk', name: 'Packaging', side: 'credit', slot: 'packaging', dept: 'shop', source: 'Closing packaging stock' },
+  { id: 'clsk-food', journal: 'clsk', name: 'Food', side: 'credit', slot: 'food', dept: 'shop', source: 'Food stock counted, as one total' },
+  { id: 'clsk-pack', journal: 'clsk', name: 'Packaging', side: 'credit', slot: 'packaging', dept: 'shop', source: 'Packaging stock counted, as one total' },
 ];
 export const LINE_BY_ID = new Map(LINE_DEFS.map(l => [l.id, l]));
 

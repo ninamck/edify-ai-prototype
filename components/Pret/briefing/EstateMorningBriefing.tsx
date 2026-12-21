@@ -213,7 +213,7 @@ export default function EstateMorningBriefing() {
     ? `, but ${worst.name} was ${Math.abs(worst.salesPct).toFixed(0)}% under${worst.siteId === wasteLeader.siteId ? ' and wasted more than any other shop' : ''}`
     : '';
   const lede =
-    'Fresh Direct is still on its way to Gatwick Hub, which builds Heathrow’s 11:00 run. Islington’s Hub run came in 18 items short. ' +
+    'BFL is still on its way to Gatwick Hub, which builds Heathrow’s 11:00 run. Islington’s Hub run came in 18 items short. ' +
     `Yesterday was ${steady ? 'steady' : salesPct > 0 ? 'busy' : 'quiet'}: the estate sold ${Math.abs(salesPct).toFixed(0)}% ${salesPct >= 0 ? 'over' : 'under'} forecast${outlier}.`;
 
   const sheet = (
@@ -236,12 +236,12 @@ export default function EstateMorningBriefing() {
           <ToDoRow
             first
             marker="1"
-            title="Fresh Direct hasn't reached Gatwick Hub"
+            title="BFL hasn't reached Gatwick Hub"
             why="Your rule: tell me when a hub delivery is an hour late."
             action={{ label: 'Warn Heathrow', doneText: 'Sent to Marta and Raj' }}
             link={{ href: '/receive', label: 'See the delivery' }}
           >
-            It was due between 04:00 and 05:00 and the driver now says 09:30. Gatwick builds Heathrow&apos;s 11:00 run from this produce, so expect salad lines to be short at Heathrow.
+            It was due between 04:00 and 05:00 and the driver now says 09:30. Gatwick builds Heathrow&apos;s 11:00 run from what&apos;s on it, so expect salad lines to be short at Heathrow.
           </ToDoRow>
           <ToDoRow
             marker="2"
@@ -254,12 +254,12 @@ export default function EstateMorningBriefing() {
           </ToDoRow>
           <ToDoRow
             marker="3"
-            title="Bidfood hasn't reached King's Cross"
+            title="BFL hasn't reached King's Cross"
             why="Your rule: chase a supplier an hour after its window."
-            action={{ label: 'Chase Bidfood', doneText: "Emailed Bidfood's depot" }}
+            action={{ label: 'Chase BFL', doneText: "Emailed BFL's depot" }}
             link={{ href: '/order-history', label: 'See the order' }}
           >
-            Due between 05:00 and 06:00, with no word from Bidfood. Priya knows: Edify told her at 06:05.
+            Due between 05:00 and 06:00, with no word from BFL. Priya knows: Edify told her at 06:05.
           </ToDoRow>
         </ToDoList>
       </Part>
@@ -280,10 +280,10 @@ export default function EstateMorningBriefing() {
       <Part title="Suppliers" meta="On time and in full, last four weeks">
         <Suppliers />
         <Prose>
-          Fresh Direct has dropped 16 points in a month. Most of its late drops were at the hubs before 05:00, just as production starts, and today&apos;s Gatwick drop is the third this week.
+          BFL has dropped 16 points in a month. Most of its late drops were at the hubs before 05:00, just as production starts, and today&apos;s Gatwick drop is the third this week.
         </Prose>
         <div style={{ marginTop: 12 }}>
-          <TextLink href="/suppliers">See Fresh Direct&apos;s deliveries</TextLink>
+          <TextLink href="/suppliers">See BFL&apos;s deliveries</TextLink>
         </div>
       </Part>
 
@@ -323,8 +323,8 @@ export default function EstateMorningBriefing() {
       <Part title="Already handled">
         <Handled
           items={[
-            { at: '06:02', text: `Asked Arla for a ${money(23.2)} credit for Victoria Hub's short dairy, 16 items.` },
-            { at: '06:05', text: "Told Priya at King's Cross that Bidfood was late." },
+            { at: '06:05', text: "Told Priya at King's Cross that BFL was late." },
+            { at: '06:40', text: `Sent Victoria Hub's claim to BFL for 12 bottles of milk that didn't come, ${money(17.64)}.` },
           ]}
         />
       </Part>

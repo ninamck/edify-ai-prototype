@@ -209,6 +209,7 @@ function buildLine(spec: LineSpec, ctx: LineCtx): FixtureLine {
     stockSource,
     stockAsOf: asOf,
     forecast: expectedUse(ctx.today, ctx.coverEnd, daily, ctx.demand),
+    needUntil: ctx.nextDelivery,
     lastOrders: lastFour(ctx.today, last),
     lastUse: [21, 14, 7].map((back) => {
       const date = addDays(ctx.today, -back);
@@ -322,14 +323,14 @@ function product(id: string) {
   return found;
 }
 
-/** A real Pret order runs to about 300 lines. This fills each side to 50 so the basket feels like theirs without the scroll. */
-const LINES_PER_SIDE = 50;
+/** A Pret shop's BFL order normally runs to 100 to 150 lines, frozen included. This fills each side to 65. */
+const LINES_PER_SIDE = 65;
 
-function everydayLines(featured: LineSpec[]): LineSpec[] {
+function everydayLines(featured: LineSpec[], spoke: boolean): LineSpec[] {
   const taken = new Set(featured.map((spec) => spec.productId));
   return SIDES.flatMap((side) => {
     // Slower lines round to nothing needed before the next delivery, so Edify wouldn't suggest them.
-    const pool = PRET_CATALOGUE.filter((item) => !item.trial && item.dailyUse >= 1 && !taken.has(item.id) && sideOf(item.id) === side);
+    const pool = PRET_CATALOGUE.filter((item) => !item.trial && item.dailyUse >= 1 && !taken.has(item.id) && sideOf(item.id) === side && !(spoke && HUB_ONLY.has(item.id)));
     // A few spare, because lines with enough stock drop out once Edify works them out.
     const need = Math.max(0, LINES_PER_SIDE + 10 - featured.filter((spec) => sideOf(spec.productId) === side).length);
     const picks = Array.from({ length: Math.min(need, pool.length) }, (_, i) => pool[Math.floor((i * pool.length) / need)]);
@@ -410,7 +411,7 @@ export function buildFixtures(now: Date, site: BasketSite = DEFAULT_BASKET_SITE,
     { ...product('pret-organic-espresso-beans'), suggested: 1, onHand: 3, daily: 1.6, last: [1, 1, 1, 1], leftOff: true },
     { ...product('pret-12oz-cup-equity-high-street-franchise'), suggested: 1, onHand: 9, daily: 6, last: [1, 1, 0, 1] },
   ];
-  const bfl = order('sup-bfl', [...featured, ...everydayLines(featured)], { dateEstimated: false });
+  const bfl = order('sup-bfl', [...featured, ...everydayLines(featured, site.spoke)], { dateEstimated: false });
   const perSide = new Map<string, number>();
   bfl.lines = bfl.lines.filter((line) => {
     const side = sideOf(line.productId);
