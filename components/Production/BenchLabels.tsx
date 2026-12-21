@@ -5,10 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Minus, Plus, Printer, Tag, X } from 'lucide-react';
 import {
   formatHHMM,
-  labelIngredients,
-  labelKcal,
   labelsReady,
-  labelUseBy,
   markLabelsOn,
   parkLabelJob,
   recordLabelPrint,
@@ -16,9 +13,6 @@ import {
   useLabelJobs,
   type LabelJob,
 } from './labelJobs';
-
-const REPRINT_REASONS = ['Printer jammed', 'Label damaged', 'Misprinted', 'Fell off'];
-
 /** Jobs for one bench: still to do (oldest first) and done today. */
 export function useBenchLabelJobs(siteId: string, benchId: string | null) {
   const [jobs] = useLabelJobs();
@@ -230,7 +224,7 @@ function LabelsDrawer({
             <h3 style={sectionTitle}>Done today</h3>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {done.map(job => {
-                const reprints = job.prints.filter(p => p.reason).reduce((s, p) => s + p.qty, 0);
+                const reprints = job.prints.filter(p => p.reprint).reduce((s, p) => s + p.qty, 0);
                 return (
                   <div
                     key={job.id}
@@ -338,22 +332,19 @@ function PrintLabelsDialog({
   const remaining = Math.max(0, job.qty - stockPrinted(job));
   const max = mode === 'print' ? remaining : job.qty;
   const [qty, setQty] = useState(mode === 'print' ? remaining : 1);
-  const [reason, setReason] = useState<string | null>(null);
   const printRef = useRef<HTMLButtonElement>(null);
-  const now = useMemo(() => new Date(), []);
-  const ingredients = useMemo(() => labelIngredients(job.recipeId), [job.recipeId]);
-  const allergens = [...new Set(ingredients.map(i => i.allergen).filter((a): a is string => !!a))];
 
   useEscape(onClose, true);
   useEffect(() => {
     printRef.current?.focus();
   }, []);
 
-  const canPrint = qty > 0 && qty <= max && (mode === 'print' || !!reason);
+  const canPrint = qty > 0 && qty <= max;
+  const verb = mode === 'print' ? 'Print' : 'Reprint';
 
   function print() {
     if (!canPrint) return;
-    recordLabelPrint(job.id, qty, mode === 'reprint' ? reason ?? undefined : undefined);
+    recordLabelPrint(job.id, qty, mode === 'reprint');
     onClose();
   }
 
@@ -385,7 +376,7 @@ function PrintLabelsDialog({
         transition={{ duration: 0.18 }}
         onClick={e => e.stopPropagation()}
         style={{
-          width: 760,
+          width: 440,
           maxWidth: '100%',
           maxHeight: '100%',
           overflowY: 'auto',
@@ -399,7 +390,7 @@ function PrintLabelsDialog({
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>
           <div style={{ flex: 1 }}>
             <h2 id="print-labels-title" style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--color-text-primary)' }}>
-              {mode === 'print' ? 'Print labels' : 'Reprint labels'}
+              {mode === 'print' ? 'Print labels' : 'Reprint'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--color-text-secondary)' }}>
               {job.recipeName} · {job.qty} passed quality
@@ -410,136 +401,46 @@ function PrintLabelsDialog({
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 24, padding: 24 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div>
-              <div id="label-qty" style={fieldLabel}>How many</div>
-              <div role="group" aria-labelledby="label-qty" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <button
-                  type="button"
-                  aria-label="One fewer"
-                  onClick={() => setQty(q => Math.max(1, q - 1))}
-                  disabled={qty <= 1}
-                  style={stepBtn(qty <= 1)}
-                >
-                  <Minus size={22} />
-                </button>
-                <span
-                  aria-live="polite"
-                  style={{
-                    minWidth: 80,
-                    textAlign: 'center',
-                    fontSize: 40,
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: 'var(--color-text-primary)',
-                  }}
-                >
-                  {qty}
-                </span>
-                <button
-                  type="button"
-                  aria-label="One more"
-                  onClick={() => setQty(q => Math.min(max, q + 1))}
-                  disabled={qty >= max}
-                  style={stepBtn(qty >= max)}
-                >
-                  <Plus size={22} />
-                </button>
-              </div>
-              <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-                {mode === 'print'
-                  ? `Up to ${max}, one for each that passed quality. A spare allergen label can end up on the wrong product.`
-                  : 'Only to replace labels you can’t use. Bin the spoilt ones.'}
-              </p>
-            </div>
-
-            {mode === 'reprint' && (
-              <div>
-                <div id="reprint-reason" style={fieldLabel}>Why</div>
-                <div role="radiogroup" aria-labelledby="reprint-reason" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {REPRINT_REASONS.map(r => (
-                    <button
-                      key={r}
-                      type="button"
-                      role="radio"
-                      aria-checked={reason === r}
-                      onClick={() => setReason(r)}
-                      style={{
-                        minHeight: 44,
-                        padding: '0 16px',
-                        borderRadius: 22,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        fontFamily: 'var(--font-primary)',
-                        cursor: 'pointer',
-                        border: `1.5px solid ${reason === r ? 'var(--color-accent-active)' : 'var(--color-border)'}`,
-                        background: reason === r ? 'var(--color-accent-active)' : '#ffffff',
-                        color: reason === r ? '#ffffff' : 'var(--color-text-primary)',
-                      }}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--color-text-secondary)' }}>
-              <Printer size={16} /> Bench label printer
-            </div>
-          </div>
-
-          <div>
-            <div style={fieldLabel}>Label</div>
-            <div
-              aria-label="Label preview"
+        <div style={{ padding: 24 }}>
+          <div id="label-qty" style={fieldLabel}>How many</div>
+          <div role="group" aria-labelledby="label-qty" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              type="button"
+              aria-label="One fewer"
+              onClick={() => setQty(q => Math.max(1, q - 1))}
+              disabled={qty <= 1}
+              style={stepBtn(qty <= 1)}
+            >
+              <Minus size={22} />
+            </button>
+            <span
+              aria-live="polite"
               style={{
-                border: '1.5px solid var(--color-border)',
-                borderRadius: 10,
-                padding: 14,
-                fontSize: 11,
-                lineHeight: 1.45,
-                color: '#111111',
-                background: '#ffffff',
+                minWidth: 80,
+                textAlign: 'center',
+                fontSize: 40,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+                color: 'var(--color-text-primary)',
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.2 }}>{job.recipeName}</div>
-              <div style={{ marginTop: 8 }}>
-                <strong>Ingredients: </strong>
-                {ingredients.map((ing, i) => (
-                  <span key={ing.name}>
-                    {ing.allergen ? <strong>{ing.name}</strong> : ing.name}
-                    {i < ingredients.length - 1 ? ', ' : '.'}
-                  </span>
-                ))}
-              </div>
-              <div style={{ marginTop: 6 }}>
-                <strong>Allergens: </strong>
-                {allergens.length > 0 ? allergens.join(', ') : 'None'}
-              </div>
-              <div
-                style={{
-                  marginTop: 8,
-                  paddingTop: 8,
-                  borderTop: '1px solid #d4d4d4',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
-                <span>
-                  <strong>{labelKcal(job.recipeId)}</strong> kcal
-                </span>
-                <span>
-                  Use by <strong>{labelUseBy(job.recipeId, now)}</strong>
-                </span>
-              </div>
-            </div>
-            <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
-              Sample allergens and calories. Recipes in the prototype don’t hold them yet.
-            </p>
+              {qty}
+            </span>
+            <button
+              type="button"
+              aria-label="One more"
+              onClick={() => setQty(q => Math.min(max, q + 1))}
+              disabled={qty >= max}
+              style={stepBtn(qty >= max)}
+            >
+              <Plus size={22} />
+            </button>
           </div>
+          {mode === 'print' && (
+            <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+              One for each that passed quality.
+            </p>
+          )}
         </div>
 
         <div
@@ -561,7 +462,7 @@ function PrintLabelsDialog({
             disabled={!canPrint}
             style={{ ...primaryBtn, minWidth: 200, opacity: canPrint ? 1 : 0.5, cursor: canPrint ? 'pointer' : 'not-allowed' }}
           >
-            <Printer size={18} /> Print {qty} label{qty === 1 ? '' : 's'}
+            <Printer size={18} /> {verb} {qty} label{qty === 1 ? '' : 's'}
           </button>
         </div>
       </motion.div>

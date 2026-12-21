@@ -1,12 +1,7 @@
 'use client';
 
 import { readPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
-import {
-  PRET_INGREDIENT_USAGE,
-  PRET_INGREDIENTS,
-  getRecipe,
-  type RecipeId,
-} from './fixtures';
+import type { RecipeId } from './fixtures';
 
 /**
  * Food and allergy labels. Passing the quality check in PCR queues a job;
@@ -18,8 +13,8 @@ import {
 export type LabelPrint = {
   qty: number;
   at: string;
-  /** Required for a reprint, so spare allergen labels can be accounted for. */
-  reason?: string;
+  /** Replaces labels that couldn't be used, so it doesn't count towards the batch. */
+  reprint?: boolean;
 };
 
 export type LabelJob = {
@@ -57,7 +52,7 @@ export function printedQty(job: LabelJob): number {
 
 /** Labels meant for product, leaving out reprints that replace spoilt ones. */
 export function stockPrinted(job: LabelJob): number {
-  return job.prints.reduce((sum, p) => sum + (p.reason ? 0 : p.qty), 0);
+  return job.prints.reduce((sum, p) => sum + (p.reprint ? 0 : p.qty), 0);
 }
 
 /** Labels on, and at least one for every unit that passed. */
@@ -87,11 +82,11 @@ export function withdrawLabelJob(id: string) {
   update(jobs => jobs.filter(j => j.id !== id || j.prints.length > 0));
 }
 
-export function recordLabelPrint(id: string, qty: number, reason?: string) {
+export function recordLabelPrint(id: string, qty: number, reprint = false) {
   const at = new Date().toISOString();
   update(jobs =>
     jobs.map(j =>
-      j.id === id ? { ...j, parked: false, prints: [...j.prints, { qty, at, ...(reason ? { reason } : {}) }] } : j,
+      j.id === id ? { ...j, parked: false, prints: [...j.prints, { qty, at, ...(reprint ? { reprint } : {}) }] } : j,
     ),
   );
 }
@@ -109,63 +104,4 @@ export function formatHHMM(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-}
-
-// ─── Label content ──────────────────────────────────────────────────────────
-// Sample data: production recipes in the prototype carry no allergens or
-// nutrition, so allergens are matched from ingredient names and calories
-// are made up per recipe.
-
-const ALLERGEN_WORDS: Array<[RegExp, string]> = [
-  [/flour|bread|baguette|croissant|wrap|tortilla|brioche|pastry|bun|bagel|roll|focaccia|sourdough|crouton|pasta/i, 'Wheat (gluten)'],
-  [/butter|milk|cheese|cheddar|mozzarella|halloumi|feta|cream|yoghurt|yogurt|parmesan|brie/i, 'Milk'],
-  [/egg|mayo|mayonnaise|aioli/i, 'Egg'],
-  [/mustard/i, 'Mustard'],
-  [/sesame|tahini|hummus|houmous/i, 'Sesame'],
-  [/salmon|tuna|anchovy|fish/i, 'Fish'],
-  [/prawn|crab|lobster/i, 'Crustaceans'],
-  [/almond|walnut|cashew|hazelnut|pecan|pistachio|pesto/i, 'Nuts'],
-  [/peanut/i, 'Peanuts'],
-  [/soy|soya|tofu|edamame/i, 'Soya'],
-  [/celery/i, 'Celery'],
-];
-
-export type LabelIngredient = { name: string; allergen: string | null };
-
-export function labelIngredients(recipeId: RecipeId): LabelIngredient[] {
-  const recipe = getRecipe(recipeId);
-  const ids = new Set<RecipeId>([recipeId, ...(recipe?.subRecipes ?? []).map(s => s.recipeId)]);
-  const seen = new Set<string>();
-  const out: LabelIngredient[] = [];
-  for (const usage of PRET_INGREDIENT_USAGE) {
-    if (!ids.has(usage.recipeId) || seen.has(usage.ingredientId)) continue;
-    const ingredient = PRET_INGREDIENTS.find(i => i.id === usage.ingredientId);
-    if (!ingredient) continue;
-    seen.add(usage.ingredientId);
-    const hit = ALLERGEN_WORDS.find(([re]) => re.test(ingredient.name));
-    out.push({ name: ingredient.name, allergen: hit ? hit[1] : null });
-  }
-  if (out.length === 0 && recipe) {
-    const hit = ALLERGEN_WORDS.find(([re]) => re.test(recipe.name));
-    out.push({ name: recipe.name, allergen: hit ? hit[1] : null });
-  }
-  return out;
-}
-
-export function labelKcal(recipeId: RecipeId): number {
-  const category = getRecipe(recipeId)?.category;
-  const base = category === 'Bakery' ? 280 : category === 'Salad' ? 320 : category === 'Snack' ? 190 : category === 'Beverage' ? 140 : 430;
-  let hash = 0;
-  for (const ch of recipeId) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
-  return base + (hash % 12) * 10;
-}
-
-/** Use-by from the time the labels print, using the recipe's shelf life. */
-export function labelUseBy(recipeId: RecipeId, printedAt: Date): string {
-  const minutes = getRecipe(recipeId)?.shelfLifeMinutes;
-  if (minutes == null) return 'End of day';
-  const d = new Date(printedAt.getTime() + minutes * 60_000);
-  const sameDay = d.toDateString() === printedAt.toDateString();
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return sameDay ? `Today ${time}` : `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
