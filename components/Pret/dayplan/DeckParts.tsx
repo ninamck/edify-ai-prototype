@@ -286,21 +286,20 @@ export function InnerSheet({ title, subtitle, tall, onClose, children }: { title
   );
 }
 
-export type Idea = { ask: string; what: string; now?: boolean };
+export type Idea = { ask: string; now?: boolean };
 
-/** Things a GM can ask, with what each one does, so someone new learns what Edify can do. */
+/** Things a GM can ask, so someone new learns what Edify can do. */
 export function IdeasList({ ideas, onPick }: { ideas: Idea[]; onPick: (ask: string) => void }) {
   return (
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
       {ideas.map(i => (
         <li key={i.ask}>
-          <button type="button" onClick={() => onPick(i.ask)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px 12px 16px', minHeight: 64, borderRadius: 16, border: `1px solid ${C.divider}`, background: '#fff', color: C.ink, cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-primary)' }}>
+          <button type="button" onClick={() => onPick(i.ask)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px 10px 16px', minHeight: 48, borderRadius: 16, border: `1px solid ${C.divider}`, background: '#fff', color: C.ink, cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-primary)' }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: T.md, fontWeight: 700 }}>
                 {`“${i.ask}”`}
                 {i.now && <span style={{ padding: '2px 8px', borderRadius: 100, background: C.edifyTint, fontSize: T.xs, fontWeight: 700 }}>Useful now</span>}
               </span>
-              <span style={{ display: 'block', marginTop: 2, fontSize: T.sm, color: C.muted, lineHeight: 1.45 }}>{i.what}</span>
             </span>
             <ChevronRight size={20} aria-hidden style={{ flex: 'none' }} />
           </button>

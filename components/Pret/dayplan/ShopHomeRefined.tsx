@@ -453,13 +453,13 @@ export default function ShopHomeRefined({ look, layout = 'list', showMe = true, 
   };
   const edifyChanges = plan.log.flatMap(l => l.changes).filter(c => !c.undone).length;
   const ideas: Idea[] = [
-    { ask: 'Log fridge temps', what: 'Say the readings out loud. Edify saves them and adds a recheck if one is too warm.', now: !!fridge && (fridge.state === 'late' || fridge.at <= now + 60) },
-    { ask: 'Start the count by voice', what: countItem ? `Count ${lower(countItem.title)} by saying what you see instead of typing.` : 'Count stock by saying what you see instead of typing.', now: !!countItem && countItem.at <= now + 60 },
-    { ask: 'What came short?', what: 'See what a delivery was missing, line by line.', now: shorts.length > 0 },
-    ...(order ? [{ ask: 'Why did you move my order?', what: 'Edify explains why it changed the time, and you can put it back.', now: true }] : []),
-    { ask: 'How are sales against forecast?', what: 'How today is trading hour by hour, and when the busiest hour is.' },
-    { ask: "What's left today?", what: 'Every job still to do on your shift, in time order.' },
-    { ask: 'Add a photo', what: 'Photograph a delivery note, a label or a fridge display and Edify logs it.' },
+    { ask: 'Log fridge temps', now: !!fridge && (fridge.state === 'late' || fridge.at <= now + 60) },
+    { ask: 'Start the count by voice', now: !!countItem && countItem.at <= now + 60 },
+    { ask: 'What came short?', now: shorts.length > 0 },
+    ...(order ? [{ ask: 'Why did you move my order?', now: true }] : []),
+    { ask: 'How are sales against forecast?' },
+    { ask: "What's left today?" },
+    { ask: 'Add a photo' },
   ].sort((a, b) => Number(!!b.now) - Number(!!a.now));
   const pickIdea = (t: string) => { setSheet(null); pick(t); };
   const seeChanges = () => {
@@ -759,7 +759,7 @@ export default function ShopHomeRefined({ look, layout = 'list', showMe = true, 
 
   const screen = (
     <div style={wide
-      ? { position: 'relative', background: theme.page, color: C.ink, fontFamily: 'var(--font-primary)', borderRadius: 24 }
+      ? { position: 'relative', background: theme.page, color: C.ink, fontFamily: 'var(--font-primary)' }
       : { position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', background: theme.page, color: C.ink, fontFamily: 'var(--font-primary)' }}
     >
       <style>{'.dp-assign:focus-within{outline:2px solid #4374EF;outline-offset:2px}.dp-listen{animation:dpListen .9s infinite ease-in-out}@keyframes dpListen{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}@media (prefers-reduced-motion:reduce){.dp-listen{animation:none}}'}</style>
@@ -848,7 +848,7 @@ export default function ShopHomeRefined({ look, layout = 'list', showMe = true, 
   // On a tablet the day's record is the right-hand column. Starting a chat takes over the screen, like any chat app.
   const thread = <TodayThread log={plan.log} onUndo={onUndo} now={now} />;
   const aside = (
-    <aside aria-label="Today" style={{ position: 'sticky', top: 16, height: 'calc(100dvh - 140px)', minHeight: 480, display: 'flex', flexDirection: 'column', color: C.ink, fontFamily: 'var(--font-primary)' }}>
+    <aside aria-label="Today" style={{ height: '100%', display: 'flex', flexDirection: 'column', color: C.ink, fontFamily: 'var(--font-primary)' }}>
       <header style={{ padding: '22px 20px 14px 22px', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ ...h2, fontSize: 15, lineHeight: '36px' }}>Today</h2>
@@ -879,7 +879,7 @@ export default function ShopHomeRefined({ look, layout = 'list', showMe = true, 
   );
   // The wide cards layout: what needs you on the left, the day's record and Ask Edify on the right.
   const dayAside = (
-    <aside aria-labelledby="dp-today" style={{ position: 'sticky', top: 16, height: 'calc(100dvh - 140px)', minHeight: 480, display: 'flex', flexDirection: 'column', color: C.ink, fontFamily: 'var(--font-primary)' }}>
+    <aside aria-labelledby="dp-today" style={{ height: '100%', display: 'flex', flexDirection: 'column', color: C.ink, fontFamily: 'var(--font-primary)' }}>
       <header style={{ padding: '22px 20px 12px 22px', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 id="dp-today" style={{ ...h2, fontSize: 15, lineHeight: '36px' }}>Today</h2>
@@ -899,15 +899,15 @@ export default function ShopHomeRefined({ look, layout = 'list', showMe = true, 
   );
   if (ask) {
     return (
-      <div ref={rootRef} style={{ height: 'calc(100dvh - 140px)', minHeight: 480, borderRadius: 24, border: `1px solid ${theme.border}`, overflow: 'hidden' }}>
+      <div ref={rootRef} style={{ height: '100%', minHeight: 480, overflow: 'hidden' }}>
         <AskEdify full start={ask} ctx={ctx} siteId={siteId} day={dayId} onClose={closeAsk} onSaveFridge={saveFridge} onUndo={onUndo} onToast={(title, detail, undo) => setToast({ title, detail, undo })} />
       </div>
     );
   }
   return (
-    <div ref={rootRef} style={{ display: 'flex', alignItems: 'flex-start', background: theme.page, borderRadius: 24, border: `1px solid ${theme.border}` }}>
-      <div style={{ flex: 1, minWidth: 0 }}>{screen}</div>
-      <div style={{ position: 'relative', width: 360, flex: 'none', alignSelf: 'stretch', borderLeft: `1px solid ${theme.border}` }}>{cards ? dayAside : aside}</div>
+    <div style={{ display: 'flex', height: '100%', minHeight: 480, background: theme.page }}>
+      <div style={{ flex: 1, minWidth: 0, overflowY: 'auto' }}><div ref={rootRef}>{screen}</div></div>
+      <div style={{ position: 'relative', width: 360, flex: 'none', borderLeft: `1px solid ${theme.border}` }}>{cards ? dayAside : aside}</div>
     </div>
   );
 }

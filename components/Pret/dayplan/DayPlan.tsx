@@ -239,8 +239,9 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       reset={{ label: 'Reset', onClick: reset }}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}
       screen
+      fill
     >
-      {look === 'today' ? <ShopHome {...homeProps} /> : <ShopHomeRefined key={layout} look={look} layout={layout} {...homeProps} onUntick={untick} />}
+      {look === 'today' ? <div style={{ height: '100%', overflowY: 'auto', padding: 16 }}><ShopHome {...homeProps} /></div> : <ShopHomeRefined key={layout} look={look} layout={layout} {...homeProps} onUntick={untick} />}
     </BriefingFrame>
   );
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, Camera, History, Mic, Plus, X } from 'lucide-react';
+import EdifyMark from '@/components/EdifyMark/EdifyMark';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { FRIDGE_LIMIT, hm, type Reading } from './planner';
 import { newChatId, saveChat, useSavedChats, type ChatMessage, type SavedChat } from './chatHistory';
@@ -182,11 +183,11 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
         <button ref={closeRef} type="button" aria-label={embedded ? 'Close this conversation' : 'Close Ask Edify'} onClick={onClose} style={{ ...iconBtn, color: ink }}><X size={24} /></button>
       </header>
 
-      <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: embedded ? '8px 20px 20px' : '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: embedded ? '8px 20px 20px' : '8px 22px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {history}
         {messages.map((m, i) => (m.role === 'you'
           ? <YouSaid key={i} text={m.text} voice={m.voice} />
-          : <div key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</div>))}
+          : <EdifySaid key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</EdifySaid>))}
       </div>
 
       <div style={embedded ? { padding: '0 0 4px' } : undefined}>
@@ -197,25 +198,25 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
 
   if (full) {
     const list = (
-      <nav aria-label="Conversations" style={{ width: sideBySide ? 280 : '100%', flex: 'none', background: LAVENDER, display: 'flex', flexDirection: 'column', padding: '20px 12px', gap: 14, overflowY: 'auto' }}>
+      <nav aria-label="Conversations" style={{ width: sideBySide ? 280 : '100%', flex: 'none', background: 'var(--color-bg-surface)', borderRight: sideBySide ? '1px solid var(--color-border-subtle)' : undefined, display: 'flex', flexDirection: 'column', padding: '16px 12px', gap: 14, overflowY: 'auto' }}>
         {!sideBySide && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button type="button" onClick={() => setListOpen(false)} style={{ ...linkBtn, color: ink, padding: 8 }}>Back to chat</button>
-            <button type="button" onClick={onClose} style={{ ...secondaryBtn, minHeight: 40, padding: '0 14px', gap: 6, fontSize: 14 }}><X size={18} aria-hidden /> Close</button>
+            <button type="button" onClick={() => setListOpen(false)} style={{ ...linkBtn, color: 'var(--color-text-primary)', padding: 8 }}>Back to chat</button>
+            <button type="button" onClick={onClose} style={chromeBtn}><X size={16} aria-hidden /> Close</button>
           </div>
         )}
-        <button type="button" onClick={() => openChat(null)} style={{ ...secondaryBtn, minHeight: 44, justifyContent: 'flex-start', gap: 8, padding: '0 16px', fontSize: 15 }}>
-          <Plus size={18} aria-hidden /> New chat
+        <button type="button" onClick={() => openChat(null)} style={{ ...chromeBtn, justifyContent: 'flex-start', padding: '0 12px' }}>
+          <Plus size={16} aria-hidden /> New chat
         </button>
         <div>
-          <h3 style={{ margin: '4px 8px 6px', fontSize: 13, fontWeight: 700 }}>Past conversations</h3>
-          {chats.length === 0 && <p style={{ margin: '0 8px', fontSize: 14, lineHeight: 1.5 }}>Nothing yet. Conversations with Edify stay here so you can go back to them.</p>}
+          <h3 style={{ margin: '4px 8px 6px', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>Past conversations</h3>
+          {chats.length === 0 && <p style={{ margin: '0 8px', fontSize: 13, lineHeight: 1.5, color: 'var(--color-text-secondary)' }}>Nothing yet. Conversations with Edify stay here so you can go back to them.</p>}
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
             {chats.map(c => (
               <li key={c.id}>
-                <button type="button" aria-current={c.id === chatId ? 'true' : undefined} onClick={() => openChat(c)} style={{ width: '100%', textAlign: 'left', border: 'none', borderRadius: 12, padding: '10px 12px', background: c.id === chatId ? '#fff' : 'transparent', color: ink, cursor: 'pointer', fontFamily: 'var(--font-primary)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{c.title}</span>
-                  <span style={{ fontSize: 13 }}>{`${c.day === day ? 'Today' : dayLabel(c.day)}, ${hm(c.at)}`}</span>
+                <button type="button" aria-current={c.id === chatId ? 'true' : undefined} onClick={() => openChat(c)} style={{ width: '100%', textAlign: 'left', border: 'none', borderRadius: 8, padding: '8px 10px', background: c.id === chatId ? 'var(--color-bg-hover)' : 'transparent', color: 'var(--color-text-primary)', cursor: 'pointer', fontFamily: 'var(--font-primary)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{c.title}</span>
+                  <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{`${c.day === day ? 'Today' : dayLabel(c.day)}, ${hm(c.at)}`}</span>
                 </button>
               </li>
             ))}
@@ -225,19 +226,22 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
     );
     const conversation = (
       <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: `1px solid ${LAVENDER}` }}>
+        <header style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--color-border-subtle)' }}>
           {!sideBySide && (
-            <button type="button" onClick={() => setListOpen(true)} style={{ ...linkBtn, color: ink, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, padding: 8 }}>
-              <History size={18} aria-hidden /> Past chats
+            <button type="button" onClick={() => setListOpen(true)} style={chromeBtn}>
+              <History size={16} aria-hidden /> Past chats
             </button>
           )}
-          <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 18, fontWeight: 800, flex: 1, textAlign: sideBySide ? 'left' : 'center' }}>Ask Edify</h2>
-          <button type="button" onClick={onClose} style={{ ...secondaryBtn, minHeight: 40, padding: '0 14px', gap: 6, fontSize: 14 }}>
-            <X size={18} aria-hidden /> Close
+          <span aria-hidden style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--color-quinn-bg)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+            <EdifyMark size={13.5} color="var(--color-accent-quinn)" strokeWidth={2} />
+          </span>
+          <h2 id="ask-edify-title" style={{ margin: 0, fontSize: 14, fontWeight: 700, flex: 1 }}>Ask Edify</h2>
+          <button type="button" onClick={onClose} style={chromeBtn}>
+            <X size={16} aria-hidden /> Close
           </button>
         </header>
         <div ref={bodyRef} aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '24px 20px' }}>
-          <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {messages.length === 0 && (
               <div style={{ marginTop: '12vh', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                 <p style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>What do you need?</p>
@@ -247,7 +251,7 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
             )}
             {messages.map((m, i) => (m.role === 'you'
               ? <YouSaid key={i} text={m.text} voice={m.voice} />
-              : <div key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</div>))}
+              : <EdifySaid key={i}>{answer(m, i === messages.length - 1 && i >= loadedN)}</EdifySaid>))}
           </div>
         </div>
         <div style={{ width: '100%', maxWidth: 744, margin: '0 auto', padding: '8px 0 12px' }}>
@@ -256,7 +260,7 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
       </main>
     );
     return (
-      <section aria-label="Ask Edify" style={{ height: '100%', background: '#fff', color: ink, display: 'flex', fontFamily: 'var(--font-primary)' }}>
+      <section aria-label="Ask Edify" style={{ height: '100%', background: '#fff', color: 'var(--color-text-primary)', display: 'flex', fontFamily: 'var(--font-primary)' }}>
         {(sideBySide || listOpen) && list}
         {(sideBySide || !listOpen) && conversation}
       </section>
@@ -298,7 +302,7 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
       case 'left': return ctx.left?.length ? (
         <>
           <P>{`${ctx.left.length} ${ctx.left.length === 1 ? 'job' : 'jobs'} left today:`}</P>
-          <ul style={{ margin: '6px 0 0', paddingLeft: 0, listStyle: 'none', fontSize: 15, lineHeight: 1.6 }}>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 0, listStyle: 'none', fontSize: 'inherit', lineHeight: 'inherit' }}>
             {ctx.left.map(j => <li key={`${j.at}-${j.title}`}><strong style={{ fontVariantNumeric: 'tabular-nums' }}>{hm(j.at)}</strong> {j.title}</li>)}
           </ul>
         </>
@@ -325,17 +329,17 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
           {`Here are the ${shown.length === 3 ? 'three ' : ''}readings for the ${hm(due)} check. `}
           {over.length ? `${listOf(over.map(r => r.name))} ${over.length === 1 ? 'is' : 'are'} too warm.` : 'All in range.'}
         </P>
-        <div style={{ background: LAVENDER, borderRadius: 16, overflow: 'hidden', margin: '10px 0' }}>
+        <div style={{ background: 'var(--color-bg-hover)', border: '1px solid var(--color-border-subtle)', borderRadius: 10, overflow: 'hidden', margin: '10px 0', color: 'var(--color-text-primary)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '14px 16px 10px' }}>
-            <strong style={{ fontSize: 15 }}>Fridge temperatures · {hm(ctx.now + 1)}</strong>
+            <strong style={{ fontSize: 13.5 }}>Fridge temperatures · {hm(ctx.now + 1)}</strong>
             {latest && <span style={{ fontSize: 13, fontWeight: 600 }}>Not saved yet</span>}
           </div>
           {shown.map(r => {
             const hot = r.temp > FRIDGE_LIMIT;
             return (
-              <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: '1px solid #D9E0F7', background: hot ? 'var(--color-error-light)' : 'transparent' }}>
+              <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: '1px solid var(--color-border-subtle)', background: hot ? 'var(--color-error-light)' : 'transparent' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 600 }}>{r.name}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.name}</div>
                   {hot && <div style={{ fontSize: 13 }}>Over the {FRIDGE_LIMIT}°C limit</div>}
                 </div>
                 {editing === r.name ? (
@@ -347,16 +351,16 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
                     defaultValue={r.temp}
                     onBlur={e => { const v = Number(e.target.value); if (!Number.isNaN(v)) setReadings(rs => rs.map(x => (x.name === r.name ? { ...x, temp: v } : x))); setEditing(null); }}
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                    style={{ width: 70, fontSize: 16, padding: '4px 8px', borderRadius: 8, border: `1.5px solid ${NAVY}`, fontFamily: 'var(--font-primary)', color: ink }}
+                    style={{ width: 70, fontSize: 16, padding: '4px 8px', borderRadius: 8, border: '1.5px solid var(--color-accent-active)', fontFamily: 'var(--font-primary)', color: 'var(--color-text-primary)' }}
                   />
                 ) : (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                     {hot && <AlertTriangle size={16} color="var(--color-error)" aria-label="Too warm" />}
                     {r.temp}°C
                   </span>
                 )}
                 {latest && editing !== r.name && (
-                  <button type="button" onClick={() => setEditing(r.name)} aria-label={`Edit ${r.name}`} style={{ ...linkBtn, color: ink }}>Edit</button>
+                  <button type="button" onClick={() => setEditing(r.name)} aria-label={`Edit ${r.name}`} style={{ ...linkBtn, color: 'var(--color-text-primary)' }}>Edit</button>
                 )}
               </div>
             );
@@ -404,12 +408,12 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
         {ctx.shorts.map(s => (
           <div key={s.from} style={{ marginBottom: 10 }}>
             <P>{`${s.from} came in ${s.items} items short at ${s.at}:`}</P>
-            <ul style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 15, lineHeight: 1.6 }}>
+            <ul style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 'inherit', lineHeight: 'inherit' }}>
               {s.lines.map(l => <li key={l}>{l}</li>)}
             </ul>
           </div>
         ))}
-        <Link href="/receive" style={{ ...secondaryBtn, textDecoration: 'none', display: 'inline-flex' }}>See deliveries</Link>
+        <Link href="/receive" style={{ ...chatBtnSecondary, marginTop: 6 }}>See deliveries</Link>
       </>
     );
   }
@@ -420,7 +424,7 @@ export default function AskEdify({ start, ctx, wide, embedded, full, siteId, day
     return (
       <>
         <P>{`Counting by voice isn't in the demo yet. ${c.title}${c.lines ? ` has ${c.lines} lines and` : ''} opens on screen.`}</P>
-        {c.href && <Link href={c.href} style={{ ...primaryBtn, textDecoration: 'none', marginTop: 10 }}>Start count <ArrowRight size={18} aria-hidden /></Link>}
+        {c.href && <Link href={c.href} style={{ ...chatBtn, marginTop: 10 }}>Start count <ArrowRight size={16} aria-hidden /></Link>}
       </>
     );
   }
@@ -453,26 +457,51 @@ export const primaryBtn: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, padding: '0 20px', borderRadius: 100,
   border: 'none', background: NAVY, color: '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-primary)', cursor: 'pointer',
 };
-const secondaryBtn: CSSProperties = { ...primaryBtn, background: '#fff', color: NAVY, border: `2px solid ${NAVY}` };
+/** The Command Centre's header buttons: white, hairline border, square-ish corners. */
+const chromeBtn: CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 10, border: '1px solid var(--color-border-subtle)',
+  background: '#fff', color: 'var(--color-text-primary)', fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer', flex: 'none',
+};
 
 function P({ children }: { children: ReactNode }) {
-  return <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{children}</p>;
+  return <p style={{ margin: 0, fontSize: 'inherit', lineHeight: 'inherit' }}>{children}</p>;
 }
+
+/** The same bubbles as the Command Centre chat. */
+const bubble: CSSProperties = {
+  maxWidth: '88%', padding: '11px 14px', border: '1px solid var(--color-border-subtle)',
+  fontSize: 13.5, lineHeight: 1.6, color: 'var(--color-text-secondary)',
+};
 
 function YouSaid({ text, voice }: { text: string; voice?: boolean }) {
   return (
-    <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: NAVY, color: '#fff', borderRadius: '18px 18px 6px 18px', padding: '9px 14px', fontSize: 15, lineHeight: 1.45 }}>
-      {voice && <Mic size={15} aria-label="Said out loud" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />}
+    <div style={{ ...bubble, alignSelf: 'flex-end', background: 'var(--color-bg-hover)', borderRadius: '14px 14px 4px 14px' }}>
+      {voice && <Mic size={14} aria-label="Said out loud" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />}
       {text}
     </div>
   );
 }
 
+function EdifySaid({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ ...bubble, alignSelf: 'flex-start', width: 'fit-content', background: '#fff', borderRadius: '14px 14px 14px 4px', boxShadow: '0 2px 8px rgba(0, 28, 53,0.08), 0 0 0 1px rgba(0, 28, 53,0.03)' }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-accent-active)', marginBottom: 6, letterSpacing: '0.04em' }}>EDIFY</div>
+      {children}
+    </div>
+  );
+}
+
+const chatBtn: CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: 10,
+  border: 'none', background: 'var(--color-accent-active)', color: '#fff', fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-primary)', cursor: 'pointer', textDecoration: 'none',
+};
+const chatBtnSecondary: CSSProperties = { ...chatBtn, background: '#fff', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' };
+
 function Choice({ primary, secondary }: { primary: { label: string; onClick: () => void }; secondary: { label: string; onClick: () => void } }) {
   return (
-    <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-      <button type="button" onClick={primary.onClick} style={{ ...primaryBtn, flex: 1.3 }}>{primary.label}</button>
-      <button type="button" onClick={secondary.onClick} style={{ ...secondaryBtn, flex: 1 }}>{secondary.label}</button>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+      <button type="button" onClick={secondary.onClick} style={chatBtnSecondary}>{secondary.label}</button>
+      <button type="button" onClick={primary.onClick} style={chatBtn}>{primary.label}</button>
     </div>
   );
 }
@@ -521,7 +550,7 @@ export function Dock({ placeholder, onAsk, onMic, onVoice, demoLine = FRIDGE_VOI
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, DOCK_MAX_HEIGHT)}px`;
   }, [text]);
-  const fg = light ? '#08205E' : '#fff';
+  const fg = light ? 'var(--color-text-primary)' : '#fff';
   const bg = light ? '#fff' : NAVY;
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
@@ -534,15 +563,16 @@ export function Dock({ placeholder, onAsk, onMic, onVoice, demoLine = FRIDGE_VOI
     width: 46, height: 46, borderRadius: '50%', border: 'none', background: light ? fg : '#fff', color: light ? '#fff' : NAVY,
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none',
     touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
-    transform: holding ? 'scale(1.35)' : undefined, boxShadow: holding ? `0 0 0 9px ${light ? 'rgba(8,32,94,0.14)' : 'rgba(255,255,255,0.22)'}` : undefined, transition: 'transform .12s, box-shadow .12s',
+    transform: holding ? 'scale(1.35)' : undefined, boxShadow: holding ? `0 0 0 9px ${light ? 'rgba(0,28,53,0.14)' : 'rgba(255,255,255,0.22)'}` : undefined, transition: 'transform .12s, box-shadow .12s',
   };
+  const cameraStyle: CSSProperties = { ...iconBtn, width: 46, height: 46, padding: 0, alignItems: 'center', justifyContent: 'center', flex: 'none', color: fg };
   return (
     <div style={{ position: 'relative', margin: '0 12px 12px' }}>
       {onVoice && <HoldOverlay talk={talk} fg="#08205E" />}
-      <form onSubmit={submit} className={light ? 'ask-dock-light' : undefined} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, minHeight: light ? 53 : 56, background: bg, border: light ? `1.5px solid ${fg}` : 'none', borderRadius: light ? 26.5 : 28, padding: light ? 3.5 : 5 }}>
+      <form onSubmit={submit} className={light ? 'ask-dock-light' : undefined} style={{ display: 'flex', alignItems: 'flex-end', gap: 4, minHeight: light ? 53 : 56, background: bg, border: light ? `1.5px solid ${fg}` : 'none', borderRadius: light ? 20 : 28, boxShadow: light ? '0 4px 20px rgba(0, 28, 53,0.09)' : undefined, padding: light ? 3.5 : 5 }}>
         {talking ? <RecordingRow talk={talk} fg={fg} bg={bg} /> : (
           <>
-            <button type="button" aria-label="Add a photo" onClick={onPhoto} style={{ ...iconBtn, color: fg, padding: 10 }}><Camera size={20} /></button>
+            <button type="button" aria-label="Add a photo" onClick={onPhoto} style={cameraStyle}><Camera size={20} aria-hidden /></button>
             <textarea
               ref={inputRef}
               rows={1}
@@ -573,7 +603,7 @@ export function Dock({ placeholder, onAsk, onMic, onVoice, demoLine = FRIDGE_VOI
             <Mic size={20} />
           </button>
         )}
-        <style>{`.ask-edify-input::placeholder{color:#D3DBF7;opacity:1}.ask-edify-input-light::placeholder{color:#47507A;opacity:1}.ask-dock-light:focus-within{outline:2px solid #4374EF;outline-offset:2px}${HOLD_CSS}`}</style>
+        <style>{`.ask-edify-input::placeholder{color:#D3DBF7;opacity:1}.ask-edify-input-light::placeholder{color:var(--color-text-muted);opacity:1}.ask-dock-light:focus-within{outline:2px solid #4374EF;outline-offset:2px}${HOLD_CSS}`}</style>
       </form>
     </div>
   );
@@ -586,18 +616,18 @@ export function HourChart({ bars, markers, rush }: { bars: Bar[]; markers?: { at
   const x = (m: number) => `${((m / 60 - first) / (last - first)) * 100}%`;
   const peak = bars.reduce((a, b) => (b.value > a.value ? b : a), bars[0]);
   return (
-    <div style={{ background: LAVENDER, borderRadius: 16, padding: '14px 16px 10px', margin: '10px 0' }}>
-      <strong style={{ fontSize: 14.5 }}>Forecast sales today, by hour</strong>
+    <div style={{ background: '#fff', border: '1px solid var(--color-border-subtle)', borderRadius: 10, padding: '14px 16px 10px', margin: '10px 0' }}>
+      <strong style={{ fontSize: 13.5, color: 'var(--color-text-primary)' }}>Forecast sales today, by hour</strong>
       <div aria-hidden style={{ position: 'relative', height: 104, marginTop: markers?.length ? 32 : 10 }}>
         {[...(markers ?? [])].sort((a, b) => a.at - b.at).map((m, k, all) => (
-          <span key={m.label} style={{ position: 'absolute', left: x(m.at), top: -30, transform: all.length > 1 ? (k === 0 ? 'translateX(-88%)' : 'translateX(-12%)') : 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 700, padding: '1px 9px', borderRadius: 100, border: `1.5px ${m.was ? 'dashed' : 'solid'} ${NAVY}`, background: '#fff' }}>
+          <span key={m.label} style={{ position: 'absolute', left: x(m.at), top: -30, transform: all.length > 1 ? (k === 0 ? 'translateX(-88%)' : 'translateX(-12%)') : 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 700, padding: '1px 9px', borderRadius: 100, border: `1.5px ${m.was ? 'dashed' : 'solid'} var(--color-accent-active)`, background: '#fff', color: 'var(--color-text-primary)' }}>
             {m.label}
           </span>
         ))}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 5 }}>
           {bars.map(b => {
             const inRush = !!rush && b.hour * 60 + 30 >= rush.from && b.hour * 60 + 30 < rush.to;
-            return <span key={b.hour} style={{ flex: 1, height: `${(b.value / max) * 100}%`, borderRadius: 4, background: inRush ? NAVY : '#C9D5F7' }} />;
+            return <span key={b.hour} style={{ flex: 1, height: `${(b.value / max) * 100}%`, borderRadius: '3px 3px 0 0', background: inRush ? 'var(--color-accent-mid)' : 'var(--color-accent-deep)' }} />;
           })}
         </div>
       </div>

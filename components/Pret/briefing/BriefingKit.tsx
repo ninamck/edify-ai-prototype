@@ -50,6 +50,7 @@ export function BriefingFrame({
   emailBody,
   phoneTime,
   screen,
+  fill,
   children,
 }: {
   width: number;
@@ -65,6 +66,8 @@ export function BriefingFrame({
   phoneTime?: string;
   /** The children are a whole app screen with their own scrolling, not a sheet to read. */
   screen?: boolean;
+  /** In Edify, the screen takes the whole area edge to edge, as it opens on a tablet. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
@@ -81,6 +84,42 @@ export function BriefingFrame({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const bar = barOpen && (
+    <section aria-label="Demo controls" style={{ flex: 'none', background: '#fff', borderTop: '1.5px dashed var(--color-border)', padding: '10px 16px 12px' }}>
+      <div style={{ maxWidth: width, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>
+          <Segmented label="How it arrives" options={VIEWS} value={view} onChange={setView} />
+          {view !== 'email' && controlsTop}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Link href={other.href} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none', marginRight: 8 }}>
+              {other.label}
+            </Link>
+            {reset && view !== 'email' && (
+              <button type="button" onClick={reset.onClick} style={demoBtn}>
+                <RotateCcw size={13} aria-hidden /> {reset.label}
+              </button>
+            )}
+            <button type="button" onClick={() => setBarOpen(false)} aria-label="Hide demo controls (D)" style={{ ...demoBtn, padding: 6 }}>
+              <X size={14} aria-hidden />
+            </button>
+          </div>
+        </div>
+        {controls && view !== 'email' && <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>{controls}</div>}
+      </div>
+    </section>
+  );
+
+  if (fill && screen && view === 'app' && !smallScreen) {
+    return (
+      <div style={{ height: '100%', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-primary)' }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+          <Narrow.Provider value={false}>{children}</Narrow.Provider>
+        </div>
+        {bar}
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-hover)', fontFamily: 'var(--font-primary)' }}>
@@ -110,30 +149,7 @@ export function BriefingFrame({
         </div>
       </div>
 
-      {barOpen && (
-        <section aria-label="Demo controls" style={{ flex: 'none', background: '#fff', borderTop: '1.5px dashed var(--color-border)', padding: '10px 16px 12px' }}>
-          <div style={{ maxWidth: width, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>
-              <Segmented label="How it arrives" options={VIEWS} value={view} onChange={setView} />
-              {view !== 'email' && controlsTop}
-              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Link href={other.href} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none', marginRight: 8 }}>
-                  {other.label}
-                </Link>
-                {reset && view !== 'email' && (
-                  <button type="button" onClick={reset.onClick} style={demoBtn}>
-                    <RotateCcw size={13} aria-hidden /> {reset.label}
-                  </button>
-                )}
-                <button type="button" onClick={() => setBarOpen(false)} aria-label="Hide demo controls (D)" style={{ ...demoBtn, padding: 6 }}>
-                  <X size={14} aria-hidden />
-                </button>
-              </div>
-            </div>
-            {controls && view !== 'email' && <div style={{ display: 'flex', alignItems: 'center', gap: '8px 16px', flexWrap: 'wrap' }}>{controls}</div>}
-          </div>
-        </section>
-      )}
+      {bar}
     </div>
   );
 }
