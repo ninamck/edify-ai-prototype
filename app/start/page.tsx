@@ -1,19 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, FlaskConical } from 'lucide-react';
 import { PLAYBOOK_PATH, demoCustomer } from '@/lib/demoConfig';
+import { MarkFace } from '@/components/Pret/dayplan/EdifyBuddy';
+import { body, card, eyebrow, h2, hairline, kbd, linkStyle, page } from './startStyles';
 
 /** The Notion guide that walks through this preview. Empty hides the link. */
 const GUIDE_URL = '';
 
-const hairline = '1px solid var(--color-border-subtle)';
-const card: CSSProperties = { background: '#fff', border: hairline, borderRadius: 14, padding: '18px 20px' };
-const h2: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--color-text-primary)' };
-const body: CSSProperties = { margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--color-text-secondary)' };
-const kbd: CSSProperties = { display: 'inline-block', minWidth: 20, padding: '0 6px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'var(--color-bg-surface)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, textAlign: 'center', color: 'var(--color-text-primary)' };
-const linkStyle: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 44, fontSize: 14, fontWeight: 700, color: 'var(--color-text-primary)', textDecorationLine: 'underline', textUnderlineOffset: 3 };
+const mark = (
+  <span aria-hidden style={{ display: 'inline-flex', verticalAlign: 'middle', margin: '0 2px' }}>
+    <MarkFace awake height={20} />
+  </span>
+);
 
 const STEPS: { title: string; body: ReactNode; href: string; cta: string }[] = [
   {
@@ -21,6 +22,16 @@ const STEPS: { title: string; body: ReactNode; href: string; cta: string }[] = [
     body: "Day plan shows Priya's shift at King's Cross: what's on now, what's next, and how Edify has planned the jobs around deliveries, rushes and checks.",
     href: '/briefing',
     cta: 'Open the day plan',
+  },
+  {
+    title: 'Open it from any page',
+    body: (
+      <>
+        The Edify mark {mark} at the top right of most pages is the day plan too. Its eyes open when something needs you. Click it and the plan opens beside whatever you&rsquo;re doing, with Ask Edify at the bottom: type, or hold the mic and talk to it.
+      </>
+    ),
+    href: '/assisted-ordering',
+    cta: 'Try it from Orders',
   },
   {
     title: 'Change the day and watch it re-plan',
@@ -54,20 +65,21 @@ const ALSO: { label: string; body: string; href: string }[] = [
   { label: 'COGS', body: 'Cost of goods, theoretical against actual.', href: '/cogs' },
 ];
 
-/** Pret's preview: what this is, that it's early, and where to start. */
+/** Pret's preview: what this is, that it's a prototype, and where to start. */
 export default function StartPage() {
   return (
-    <main style={{ maxWidth: 820, margin: '0 auto', padding: '40px 32px 80px', display: 'flex', flexDirection: 'column', gap: 32, color: 'var(--color-text-primary)' }}>
+    <main style={page}>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: demoCustomer.accent }}>
-          {demoCustomer.name} preview
-        </span>
-        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, lineHeight: 1.2 }}>Welcome, Natalia. This is early thinking.</h1>
+        <span style={{ ...eyebrow, color: demoCustomer.accent }}>{demoCustomer.name} preview</span>
+        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, lineHeight: 1.2 }}>Welcome, Natalia. This is a prototype.</h1>
         <p style={{ ...body, fontSize: 15.5, color: 'var(--color-text-primary)' }}>
-          This preview shows where we&rsquo;re taking Edify for Pret: a day plan that tells each shop what to do and when, and re-plans when the day changes. Our engineers are building the first version now. We&rsquo;ll refine it as we learn how shops use it and how much the AI should do, so a lot of what you see will change.
+          It shows where we&rsquo;re taking Edify for Pret. It&rsquo;s built to show the idea, not to run a shop: the shops, people and numbers are made up, and some screens are mock-ups.
+        </p>
+        <p style={{ ...body, fontSize: 15.5, color: 'var(--color-text-primary)' }}>
+          The part we most want you to try is the day plan. It tells each shop what to do and when, and re-plans when the day changes: sales run ahead, a recall comes in, a job gets missed. Nina is sending you a short video of it, including her talking to it.
         </p>
         <p style={{ ...body, fontSize: 15.5 }}>
-          We want you to see how much we&rsquo;re trying to handle, and to tell us where it doesn&rsquo;t fit how Pret runs a shop.
+          We&rsquo;re still refining the concept internally while our engineers build the first version, so expect a lot of this to change. This is what we&rsquo;re thinking today. If you have feedback, or something doesn&rsquo;t fit how Pret runs a shop, pass it on.
         </p>
         {GUIDE_URL && (
           <a href={GUIDE_URL} target="_blank" rel="noreferrer" style={{ ...linkStyle, alignSelf: 'flex-start', padding: '0 18px', borderRadius: 10, background: 'var(--color-text-primary)', color: '#fff', textDecorationLine: 'none' }}>
@@ -96,7 +108,12 @@ export default function StartPage() {
       </section>
 
       <section aria-labelledby="also-h" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 id="also-h" style={h2}>Also in here</h2>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h2 id="also-h" style={h2}>Also in here</h2>
+          <Link href="/start/areas" style={linkStyle}>
+            What to look at in each<ArrowRight size={14} aria-hidden />
+          </Link>
+        </div>
         <ul style={{ ...card, margin: 0, padding: 0, listStyle: 'none' }}>
           {ALSO.map((a, i) => (
             <li key={a.label} style={{ borderTop: i === 0 ? 'none' : hairline }}>
@@ -118,7 +135,7 @@ export default function StartPage() {
         </h2>
         <ul style={{ ...body, color: '#5C2A00', margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <li>The production screens are prototype only. They show early thinking and work differently from production in Edify today.</li>
-          <li>The shops, people and numbers are made up, and nothing you do here reaches a real shop. Reset on the day plan puts it back to the start.</li>
+          <li>Nothing you do here reaches a real shop. Reset on the day plan puts it back to the start.</li>
           <li>Switch shop at the top of any page to see a hub, an airport shop or a high-street shop.</li>
           <li>Come back to this page any time from Start here in the sidebar.</li>
         </ul>
