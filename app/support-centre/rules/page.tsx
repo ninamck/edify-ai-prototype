@@ -7,6 +7,7 @@ import * as ui from '@/components/Pret/supportCentreUi';
 import { AREAS, SHOPS, appliesTo, dayLabel, todayIso, useCatalogue, whereLabel, type Area, type CatalogueEntry, type Kind } from '@/components/Pret/rules/catalogue';
 import RulesCommandPanel, { RuleStructure } from '@/components/Pret/rules/RulesCommandPanel';
 import Link from 'next/link';
+import { isPretPreview } from '@/lib/demoConfig';
 import { mergeTemplates, useChecklistStore } from '@/app/checklists/templatesStore';
 import { scheduleLabel, useTaskSchedules, type TaskSchedule } from '@/components/Pret/tasks/taskStore';
 
@@ -235,7 +236,7 @@ export default function RulesPage() {
               );
             })}
             {inArea.length === 0 && <p style={ui.muted}>Nothing in this area applies at that shop.</p>}
-            {area === 'tasks' && (
+            {area === 'tasks' && !isPretPreview && (
               <p style={ui.muted}>
                 See today&rsquo;s progress on <Link href="/support-centre/tasks" style={{ color: 'var(--color-text-primary)', fontWeight: 600, textDecoration: 'underline' }}>Tasks</Link>.
               </p>

@@ -2,6 +2,7 @@
 
 import Sidebar from '@/components/Sidebar/Sidebar';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
+import ProductionPrototypeNote from '@/components/Preview/ProductionPrototypeNote';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePathname } from 'next/navigation';
 import QuinnProductionPanel, { QuinnTrigger } from '@/components/Production/QuinnProductionPanel';
@@ -297,6 +298,7 @@ export default function ProductionLayout({ children }: { children: React.ReactNo
             zIndex: 1,
           }}
         >
+          <ProductionPrototypeNote />
           {children}
         </div>
       </div>

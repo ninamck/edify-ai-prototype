@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { BriefingFrame, DemoGroup, Masthead, Narrow, Part, Segmented, SignOff } from '@/components/Pret/briefing/BriefingKit';
 import { useApprovalAsk } from '@/components/Pret/orderDesk';
+import { isPretPreview } from '@/lib/demoConfig';
 import { personFor } from '@/components/Pret/people';
 import { clearPretState, usePretState } from '@/components/Pret/pretStore';
 import { greeting } from '@/components/Pret/tasks/TaskBriefing';
@@ -227,7 +228,7 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       width={1040}
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
-      other={{ href: '/support-centre/briefing', label: "Support Centre's briefing" }}
+      other={isPretPreview ? undefined : { href: '/support-centre/briefing', label: "Support Centre's briefing" }}
       controlsTop={
         <>
           <VersionSwitch firstVersion={!!demo.firstVersion} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />

@@ -27,6 +27,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Mic, Plus } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { isPretPreview } from '@/lib/demoConfig';
 import UnitInput from './UnitInput';
 import type {
   CountTarget,
@@ -770,11 +771,13 @@ function CountRow({
               </span>
             )}
             {isMaster && <RowBadge label="MP" tone="info" />}
-            {item.noCountingUnit && (
+            {item.noCountingUnit && (isPretPreview ? (
+              <RowBadge label="No counting unit" tone="warning" />
+            ) : (
               <a href={`/support-centre/units?q=${encodeURIComponent(item.name)}`} style={{ textDecoration: 'none' }}>
                 <RowBadge label="No counting unit · set it up" tone="warning" />
               </a>
-            )}
+            ))}
           </div>
           <div
             style={{

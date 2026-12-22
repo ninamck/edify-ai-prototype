@@ -10,6 +10,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { normaliseRange, type DateRange } from '@/lib/dateRange';
+import { isPretPreview } from '@/lib/demoConfig';
 import type { RangeBinding } from '@/lib/chartRange';
 import { ALL_SITE_IDS, type RolesPersonaId, type SiteId } from './sites';
 import { PERIOD_META, type Audience, type DashboardInsight, type DashboardPeriod, type DemoDashboard } from './model';
@@ -44,7 +45,7 @@ const SEED_DASHBOARDS: DemoDashboard[] = [
   {
     id: 'personal-ed',
     kind: 'personal',
-    name: 'Ed\u2019s dashboard',
+    name: isPretPreview ? 'Your dashboard' : 'Ed\u2019s dashboard',
     owner: 'ed',
     insights: [
       seedInsight('pe-1', 'scoped:kpi-row'),

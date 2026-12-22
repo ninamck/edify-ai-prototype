@@ -23,12 +23,14 @@ import Sidebar from '@/components/Sidebar/Sidebar';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
 import DemoControls from '@/components/DemoControls/DemoControls';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { PLAYBOOK_PATH, isPretPreview } from '@/lib/demoConfig';
 
 const MOBILE_BREAKPOINT = '(max-width: 640px)';
 
 type Tab = { id: string; label: string; href: string };
 
 const SETTINGS_TABS: Tab[] = [
+  ...(isPretPreview ? [{ id: 'playbook', label: 'Playbook', href: PLAYBOOK_PATH }] : []),
   { id: 'context',      label: 'Context',      href: '/settings/context' },
   { id: 'production',   label: 'Production',    href: '/settings/production' },
   { id: 'sites',        label: 'Sites',        href: '/settings/sites' },

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import AreaTopBar from '@/components/TopBar/AreaTopBar';
+import ProductionPrototypeNote from '@/components/Preview/ProductionPrototypeNote';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import HubOperatorProviders from '@/components/Operator/HubOperatorProviders';
 import QuinnProductionPanel, { QuinnTrigger } from '@/components/Production/QuinnProductionPanel';
@@ -106,6 +107,7 @@ export default function DispatchLayout({ children }: { children: React.ReactNode
               zIndex: 1,
             }}
           >
+            <ProductionPrototypeNote />
             {children}
           </div>
         </div>

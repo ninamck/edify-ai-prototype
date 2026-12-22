@@ -10,13 +10,14 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { demoCustomer } from '@/lib/demoConfig';
+import { demoCustomer, isPretPreview } from '@/lib/demoConfig';
 import { track } from '@/components/Analytics/Analytics';
 
 function WelcomeInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const from = params.get('from') || '/';
+  const asked = params.get('from');
+  const from = isPretPreview && (!asked || asked === '/') ? '/start' : asked || '/';
   const [passcode, setPasscode] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);

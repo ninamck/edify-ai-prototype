@@ -24,7 +24,9 @@ import {
   Building2,
   Banknote,
   Newspaper,
+  Compass,
 } from 'lucide-react';
+import { isPretPreview } from '@/lib/demoConfig';
 
 import NavGroup from './NavGroup';
 import NavItem from './NavItem';
@@ -162,6 +164,15 @@ export default function Sidebar() {
       {/* Zone 1 — Home (site switcher lives in ShellTopBar) */}
       <div style={{ marginTop: compact ? 0 : '2px' }}>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {isPretPreview && (
+            <NavItem
+              label="Start here"
+              icon={Compass}
+              active={is('/start')}
+              compact={compact}
+              onClick={() => router.push('/start')}
+            />
+          )}
           {isGroupView && (
             <NavItem
               label="Franchise group"
@@ -393,16 +404,18 @@ export default function Sidebar() {
           {/* Activity sits in Performance so the audit log is grouped
               with the other "look back at what happened" surfaces
               (forecast accuracy, notebook reflections). */}
-          <NavItem
-            label="Activity"
-            icon={ActivityIcon}
-            compact={compact}
-            active={is('/activity')}
-            onClick={() => router.push('/activity')}
-          />
+          {!isPretPreview && (
+            <NavItem
+              label="Activity"
+              icon={ActivityIcon}
+              compact={compact}
+              active={is('/activity')}
+              onClick={() => router.push('/activity')}
+            />
+          )}
         </NavGroup>
 
-        {!isSpoke && (
+        {!isSpoke && !isPretPreview && (
           <NavGroup title="Support Centre" compact={compact}>
             <NavItem
               label="Support Centre"

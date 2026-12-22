@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Check, History, Pencil, Plus, Trash2, X } from 'lucide-react';
 import AddJobPanel from './AddJobPanel';
+import { PLAYBOOK_PATH } from '@/lib/demoConfig';
 import NoteDrawer from './NoteDrawer';
 import PublishSheet from './PublishSheet';
 import SetupPreview, { type PreviewState } from './SetupPreview';
@@ -280,7 +281,7 @@ function SetupScreen() {
             <Check size={16} aria-hidden color={C.onInk} style={{ flex: 'none' }} />
             <span style={{ flex: 1 }}>{toast.text}</span>
             {toast.undo && <button type="button" onClick={toast.undo} style={{ ...btn('quiet'), color: C.white, minHeight: 40 }}>Undo</button>}
-            {toast.link && <Link href="/support-centre/rules?area=tasks" style={{ ...btn('quiet'), color: C.white, minHeight: 40 }}>Open the Playbook</Link>}
+            {toast.link && <Link href={`${PLAYBOOK_PATH}?area=tasks`} style={{ ...btn('quiet'), color: C.white, minHeight: 40 }}>Open the Playbook</Link>}
             {(toast.undo || toast.link) ? (
               <button type="button" aria-label="Dismiss" onClick={() => setToast(null)} style={{ ...btn('quiet'), color: C.white, width: 40, minHeight: 40, padding: 0, textDecoration: 'none' }}><X size={18} aria-hidden /></button>
             ) : <span style={{ width: 10 }} />}

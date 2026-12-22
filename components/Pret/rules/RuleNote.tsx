@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Info } from 'lucide-react';
 import { useCatalogue, whereLabel } from './catalogue';
+import { PLAYBOOK_PATH } from '@/lib/demoConfig';
 
 /** Says which rule is asking for something, where it asks, so nobody has to know where rules live. */
 export default function RuleNote({ ruleId, lead }: { ruleId: string; lead: string }) {
@@ -14,7 +15,7 @@ export default function RuleNote({ ruleId, lead }: { ruleId: string; lead: strin
       <Info size={14} aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />
       <span>
         {lead}: Pret rule for {whereLabel(rule.where).toLowerCase()}, set by {rule.setBy}.{' '}
-        <Link href={`/support-centre/rules?rule=${rule.id}`} style={{ color: 'var(--color-accent-active)', fontWeight: 600 }}>
+        <Link href={`${PLAYBOOK_PATH}?rule=${rule.id}`} style={{ color: 'var(--color-accent-active)', fontWeight: 600 }}>
           See the rule
         </Link>
       </span>

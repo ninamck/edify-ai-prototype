@@ -27,6 +27,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { isPretPreview } from '@/lib/demoConfig';
 import {
   MessageSquare,
   X as XIcon,
@@ -226,6 +227,7 @@ export default function TaskHistoryList({
       {/* Always offer a hook into the full Activity page. The inline
           list stays a glance view (recents only); deep audit work —
           field diffs, blast radius, revert, edit — lives at /activity. */}
+      {(onExpand || !isPretPreview) && (
       <button
         type="button"
         onClick={() => {
@@ -261,6 +263,7 @@ export default function TaskHistoryList({
         {onExpand ? 'Show all' : 'Open Activity'}
         <ArrowUpRight size={12} strokeWidth={2} />
       </button>
+      )}
     </div>
   );
 }

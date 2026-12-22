@@ -1,4 +1,5 @@
 import type { CommandCentreVariant } from '@/components/Feed/CommandCentre';
+import { isPretPreview } from '@/lib/demoConfig';
 
 export type BriefingRole = 'ed' | 'cheryl' | 'gm' | 'playtomic' | 'dunkin' | 'pilot' | 'culinary' | 'plato';
 
@@ -53,7 +54,7 @@ export function timeAwareGreeting(role: BriefingRole): string {
   const tod = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
   switch (role) {
     case 'ed':
-      return `Good ${tod}, Ed.`;
+      return isPretPreview ? `Good ${tod}, Natalia.` : `Good ${tod}, Ed.`;
     case 'cheryl':
       return `Good ${tod}, Cheryl.`;
     case 'gm':

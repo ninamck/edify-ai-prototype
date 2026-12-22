@@ -24,6 +24,7 @@ import {
  */
 
 import type { Brand } from '@/components/Production/bkFixtures';
+import { isPretPreview } from '@/lib/demoConfig';
 export type ActiveSiteType = 'HUB' | 'SPOKE' | 'HYBRID' | 'HYBRID_HUB' | 'STANDALONE' | 'ALL';
 
 export type ActiveSite = {
@@ -47,7 +48,7 @@ export type ActiveSite = {
 
 const STORAGE_KEY = 'edify.activeSiteId';
 
-export const ACTIVE_SITES: ActiveSite[] = [
+const ALL_ACTIVE_SITES: ActiveSite[] = [
   {
     id: 'all-sites',
     name: 'All sites',
@@ -102,7 +103,12 @@ export const ACTIVE_SITES: ActiveSite[] = [
   },
 ];
 
-const DEFAULT_ACTIVE_SITE_ID = 'fitzroy-espresso';
+/** Pret's preview shows shops only, and opens on King's Cross, the shop the day plan is written around. */
+export const ACTIVE_SITES: ActiveSite[] = isPretPreview
+  ? ALL_ACTIVE_SITES.filter(s => s.type !== 'ALL')
+  : ALL_ACTIVE_SITES;
+
+const DEFAULT_ACTIVE_SITE_ID = isPretPreview ? 'fitzroy-kings-cross' : 'fitzroy-espresso';
 
 type ActiveSiteContextValue = {
   sites: ActiveSite[];

@@ -18,6 +18,7 @@ import SiteSettingsEditor, {
   type SettingsTabId,
 } from '@/components/Settings/SiteSettingsEditor';
 import HubOperatorProviders from '@/components/Operator/HubOperatorProviders';
+import ProductionPrototypeNote from '@/components/Preview/ProductionPrototypeNote';
 import { useProductionSite } from '@/components/Production/ProductionSiteContext';
 
 const TAB_IDS: SettingsTabId[] = [
@@ -55,6 +56,7 @@ function Inner() {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <ProductionPrototypeNote />
       <SiteSettingsEditor
         key={siteId}
         siteId={siteId}

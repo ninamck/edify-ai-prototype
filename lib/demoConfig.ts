@@ -65,6 +65,13 @@ const CUSTOMERS: Record<string, DemoCustomer> = {
     demoSiteLabel: 'Second Cup · international franchise — morning service, replayed',
     features: { multiCurrency: true },
   },
+  pret: {
+    id: 'pret',
+    name: 'Pret A Manger',
+    tagline: 'Day plans and shop controls, early concept',
+    accent: '#862633',
+    demoSiteLabel: "Pret King's Cross",
+  },
 };
 
 /** Brand baked in at build/deploy time. */
@@ -114,6 +121,15 @@ export function setDemoBrand(id: string) {
 
 /** True when this build wears a customer brand (i.e. not the internal one). */
 export const isDemoBuild = demoCustomer.id !== 'edify';
+
+/**
+ * True on Pret's preview build: Pret shops only, no Support Centre or Activity,
+ * the Playbook under Settings and a Start here page.
+ */
+export const isPretPreview = demoCustomer.id === 'pret';
+
+/** Where the Playbook lives. Pret's preview has no Support Centre, so it sits in Settings. */
+export const PLAYBOOK_PATH = isPretPreview ? '/settings/playbook' : '/support-centre/rules';
 
 /**
  * True when this build demos the multi-currency purchasing journey

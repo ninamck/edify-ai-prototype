@@ -1,5 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { GATE_COOKIE, expectedGateToken } from '@/lib/demoGate';
+import { PLAYBOOK_PATH, isPretPreview } from '@/lib/demoConfig';
+
+/** Pret's preview has no Support Centre or Activity: the Playbook moved to Settings, anything else goes home. */
+function pretPreviewRedirect(req: NextRequest): NextResponse | null {
+  if (!isPretPreview) return null;
+  const { pathname } = req.nextUrl;
+  const under = (p: string) => pathname === p || pathname.startsWith(p + '/');
+  if (!under('/support-centre') && !under('/activity')) return null;
+  const url = req.nextUrl.clone();
+  if (under('/support-centre/rules')) {
+    url.pathname = PLAYBOOK_PATH;
+  } else {
+    url.pathname = '/';
+    url.search = '';
+  }
+  return NextResponse.redirect(url);
+}
 
 /**
  * Passcode gate for the customer demo build.
@@ -10,6 +27,9 @@ import { GATE_COOKIE, expectedGateToken } from '@/lib/demoGate';
  * with the gate API and framework/static assets — see the matcher below).
  */
 export async function middleware(req: NextRequest) {
+  const moved = pretPreviewRedirect(req);
+  if (moved) return moved;
+
   const expected = await expectedGateToken();
   if (!expected) return NextResponse.next(); // gate disabled
 

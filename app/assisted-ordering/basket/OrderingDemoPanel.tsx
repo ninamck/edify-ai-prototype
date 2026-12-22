@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode 
 import { useRouter } from 'next/navigation';
 import { FlaskConical, RotateCcw, X } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
+import { isPretPreview } from '@/lib/demoConfig';
 import { DEMO_CLOCKS, DEMO_SEED, stampNow, useOrderingDemo, type DemoLastOrder, type OrderingDemo } from '@/components/Pret/orderingDemo';
 import { personFor, TEAM_MEMBER } from '@/components/Pret/people';
 import { clearPretState, readPretState, usePretState, writePretState } from '@/components/Pret/pretStore';
@@ -193,7 +194,9 @@ export default function OrderingDemoPanel({ basket }: { basket: BasketState }) {
 
       <Group label="Go to">
         <button type="button" style={BTN} onClick={() => router.push('/approvals')}>Review approvals</button>
-        <button type="button" style={BTN} onClick={() => { setActiveSiteId('all-sites'); router.push('/support-centre/orders'); }}>Support Centre Orders, as Leah</button>
+        {!isPretPreview && (
+          <button type="button" style={BTN} onClick={() => { setActiveSiteId('all-sites'); router.push('/support-centre/orders'); }}>Support Centre Orders, as Leah</button>
+        )}
         <button type="button" style={BTN} onClick={() => router.push('/order-history')}>Placed</button>
       </Group>
 

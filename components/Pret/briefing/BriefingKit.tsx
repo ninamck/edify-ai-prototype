@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { isPretPreview } from '@/lib/demoConfig';
 import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from './briefingData';
 
 /**
@@ -55,7 +56,7 @@ export function BriefingFrame({
 }: {
   width: number;
   email: { to: string; subject: string; time: string };
-  other: { href: string; label: string };
+  other?: { href: string; label: string };
   /** Demo controls on the first row, beside the view switch. */
   controlsTop?: ReactNode;
   /** Demo controls on the row below. Hidden in the email view. */
@@ -71,7 +72,7 @@ export function BriefingFrame({
   children: ReactNode;
 }) {
   const [view, setView] = useState<BriefingView>('app');
-  const [barOpen, setBarOpen] = useState(false);
+  const [barOpen, setBarOpen] = useState(isPretPreview);
   const smallScreen = useMediaQuery('(max-width: 640px)');
   const narrow = view === 'phone' || smallScreen;
 
@@ -92,9 +93,11 @@ export function BriefingFrame({
           <Segmented label="How it arrives" options={VIEWS} value={view} onChange={setView} />
           {view !== 'email' && controlsTop}
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Link href={other.href} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none', marginRight: 8 }}>
-              {other.label}
-            </Link>
+            {other && (
+              <Link href={other.href} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--color-link)', textDecoration: 'none', marginRight: 8 }}>
+                {other.label}
+              </Link>
+            )}
             {reset && view !== 'email' && (
               <button type="button" onClick={reset.onClick} style={demoBtn}>
                 <RotateCcw size={13} aria-hidden /> {reset.label}

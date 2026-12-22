@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { isPretPreview } from '@/lib/demoConfig';
 import { usePretState } from '@/components/Pret/pretStore';
 import { useCashAudience, type CashAudience } from '@/components/Pret/cashOperators';
 import {
@@ -61,10 +62,13 @@ export default function CashSetupPage() {
       <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h1 style={{ margin: 0, fontSize: T.title, fontWeight: 700, lineHeight: 1.2 }}>Cash set-up</h1>
         <p style={{ ...help, fontSize: T.body, maxWidth: 700 }}>
-          Every customer runs the same day in the same order: count the cash, compare it with the till, get it to the bank, keep the record. Set-up decides what each step asks for and shows. Skims, spot checks and till activity are on for everyone.
+          {isPretPreview
+            ? 'Every shop runs the same day in the same order: count the cash, compare it with the till, get it to the bank, keep the record. Set-up decides what each step asks for and shows. Skims, spot checks and till activity are on for every shop.'
+            : 'Every customer runs the same day in the same order: count the cash, compare it with the till, get it to the bank, keep the record. Set-up decides what each step asks for and shows. Skims, spot checks and till activity are on for everyone.'}
         </p>
       </header>
 
+      {!isPretPreview && (
       <section aria-labelledby="customer-h" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 id="customer-h" style={{ margin: 0, fontSize: T.section, fontWeight: 700 }}>Customer</h2>
         <div role="radiogroup" aria-labelledby="customer-h" style={{ display: 'grid', gridTemplateColumns: narrow ? '1fr' : `repeat(${CUSTOMERS.length}, minmax(0, 1fr))`, gap: 12 }}>
@@ -102,11 +106,12 @@ export default function CashSetupPage() {
           )}
         </p>
       </section>
+      )}
 
       {!parked && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div role="tablist" aria-label="View" style={{ display: 'flex', background: 'var(--color-bg-hover)', borderRadius: 100, padding: 3, width: 'fit-content' }}>
+            {!isPretPreview && <div role="tablist" aria-label="View" style={{ display: 'flex', background: 'var(--color-bg-hover)', borderRadius: 100, padding: 3, width: 'fit-content' }}>
               {([['settings', `Set up ${SETUP[audience].name}`], ['compare', 'Compare customers']] as const).map(([id, label]) => {
                 const active = view === id;
                 return (
@@ -125,7 +130,7 @@ export default function CashSetupPage() {
                   </button>
                 );
               })}
-            </div>
+            </div>}
             {view === 'settings' && changed > 0 && (
               <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: T.meta }}>
                 <span>{changed} {changed === 1 ? 'change' : 'changes'} from the {SETUP[audience].name} starting set-up.</span>

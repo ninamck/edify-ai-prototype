@@ -2,6 +2,7 @@
 
 import { usePretState } from './pretStore';
 import { cashNow } from '@/components/Pret/cashClock';
+import { isPretPreview } from '@/lib/demoConfig';
 import {
   CASH_SHOPS,
   at,
@@ -58,7 +59,7 @@ export const CASH_AUDIENCE_LABEL: Record<CashAudience, string> = { pret: 'Pret',
 
 export function useCashAudience(): [CashAudience, (a: CashAudience) => void] {
   const [stored, setStored] = usePretState<string>('cash-audience', 'pret');
-  const audience: CashAudience = stored === 'operators' ? 'pub' : stored === 'pub' || stored === 'dunkin' || stored === 'turtle' ? stored : 'pret';
+  const audience: CashAudience = isPretPreview ? 'pret' : stored === 'operators' ? 'pub' : stored === 'pub' || stored === 'dunkin' || stored === 'turtle' ? stored : 'pret';
   // Dunkin shows amounts in dollars. Set here, while the screen that branches on the set-up renders, so its amounts
   // agree with the branch it picked, including the first render after a reload.
   setHomeCurrency(audience === 'dunkin' ? 'USD' : 'GBP');
