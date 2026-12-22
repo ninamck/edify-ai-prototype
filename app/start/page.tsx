@@ -59,10 +59,10 @@ const STEPS: { title: string; body: ReactNode; href: string; cta: string }[] = [
 
 const ALSO: { label: string; body: string; href: string }[] = [
   { label: 'Orders', body: 'Suggested orders, approvals and what was placed.', href: '/assisted-ordering' },
-  { label: 'Deliveries', body: 'Checking a delivery in and raising credits.', href: '/receive' },
+  { label: 'Deliveries', body: 'Checking the BFL delivery and hub runs in.', href: '/receive' },
+  { label: 'Credit scenarios', body: 'Door claims, special credits and what BFL says back.', href: '/receive' },
+  { label: 'Recalls', body: 'A recall at the top of the day plan, and the check behind it.', href: '/briefing' },
   { label: 'Cash', body: 'Counts, closing the day, banking and history.', href: '/cash/today' },
-  { label: 'Manage stock', body: 'What needs attention, counts and history.', href: '/stock' },
-  { label: 'COGS', body: 'Cost of goods, theoretical against actual.', href: '/cogs' },
 ];
 
 /** Pret's preview: what this is, that it's a prototype, and where to start. */

@@ -25,12 +25,36 @@ const AREAS: Area[] = [
     id: 'deliveries',
     label: 'Deliveries',
     href: '/receive',
-    what: 'The BFL delivery and the hub runs arriving at the shop, and the credits that follow.',
+    what: 'The BFL delivery and the hub runs arriving at the shop.',
     tryIt: [
       <>Open the BFL delivery. It&rsquo;s filled in from the delivery notice, so lines that arrived as expected need nothing.</>,
-      <>Mark a line short or damaged. It becomes a claim that asks for the evidence that reason needs, and won&rsquo;t send until it&rsquo;s complete.</>,
-      <>Try <strong>Walk it with Edify</strong> to check a delivery in by voice. <strong>Credit notes</strong> shows where each claim is with BFL.</>,
+      <>Try <strong>Walk it with Edify</strong> to check a delivery in by voice, a group at a time, saying only what&rsquo;s wrong.</>,
     ],
+  },
+  {
+    id: 'credits',
+    label: 'Credit scenarios',
+    href: '/receive',
+    what: "Delivery credits, built from Pret's credit scenarios: what BFL credits on its own, what the shop claims at the door before 11:00, and special credits raised after the delivery is accepted.",
+    tryIt: [
+      <>On the BFL delivery, lines BFL has already settled, like not available, cancelled or substituted, say so and need nothing. A claim on them would be rejected.</>,
+      <>Claim a line. Each reason asks for the evidence BFL needs, like photos and a specific comment for damage, and won&rsquo;t send until it&rsquo;s complete.</>,
+      <>Press <strong>Demo</strong> at the bottom right and <strong>Jump to 11:01</strong>. Door claims switch off, and a quality problem becomes a special credit from the accepted delivery.</>,
+      <>Under <strong>BFL responds</strong> in the same panel, accept, reject, ask for more evidence or investigate, and follow the claim&rsquo;s status. <strong>Credit notes</strong> shows where each claim is.</>,
+    ],
+    know: "BFL and StarKIS are simulated: the Demo panel plays BFL. The Support Centre's view of every claim comes later.",
+  },
+  {
+    id: 'recalls',
+    label: 'Recalls',
+    href: '/briefing',
+    what: 'When the Support Centre recalls a product or an ingredient, it goes to the top of every affected shop\u2019s day plan, and Edify re-plans the day around it.',
+    tryIt: [
+      <>On the day plan, press <strong>Leah sends a recall</strong>. It lands at the top with three steps and a due time. Edify moves the next job, and at a hub takes the product off the bench plan.</>,
+      <>Press <strong>Start recall</strong>, count what you have and send the count. The recall credit goes to BFL with the recall reference, with no approval step.</>,
+      <>For an ingredient recall, open Deliveries, press <strong>Demo</strong>, then <strong>Start an ingredient recall</strong> and <strong>Open the check</strong>. It lists the ingredient and the products on the shelf made with it.</>,
+    ],
+    know: 'A recall is against the item, not a delivery, so every shop on it can claim, whichever delivery brought the stock in.',
   },
   {
     id: 'cash',
@@ -43,26 +67,6 @@ const AREAS: Area[] = [
       <><strong>Till activity</strong> shows voids, refunds, discounts and Joy of Pret. <strong>History</strong> looks back over past days.</>,
     ],
     know: 'The tills, safe counter, bank and collections are simulated. Set-up is a mock-up of what the Support Centre would configure.',
-  },
-  {
-    id: 'stock',
-    label: 'Manage stock',
-    href: '/stock',
-    what: 'Counting, live stock levels, waste and transfers. Counts also arrive as jobs on the day plan, from the count schedule or when Edify thinks stock looks wrong.',
-    tryIt: [
-      <>Start a <strong>Quick count</strong> and count by voice or from a list. A line that&rsquo;s far out asks for a recount.</>,
-      <><strong>Live levels</strong> shows what Edify estimates is on the shelf now, against the last count.</>,
-      <><strong>Waste</strong> and <strong>Transfers</strong> are the same jobs the day plan sends at close.</>,
-    ],
-    know: "Counting units are set on each product by the Support Centre. That screen isn't in this preview.",
-  },
-  {
-    id: 'cogs',
-    label: 'COGS',
-    href: '/cogs',
-    what: "Edify's cost of goods reporting: a daily flash report, single shop and consolidated views, line-level detail and variance.",
-    tryIt: [<>Switch between the tabs, and between full and quick counts, to see how the numbers change.</>],
-    know: "This is Edify's standard reporting. It isn't shaped for Pret yet.",
   },
 ];
 
@@ -77,7 +81,7 @@ export default function StartAreasPage() {
         <span style={{ ...eyebrow, color: demoCustomer.accent }}>{demoCustomer.name} preview</span>
         <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, lineHeight: 1.2 }}>What to look at in each area</h1>
         <p style={{ ...body, fontSize: 15.5, color: 'var(--color-text-primary)' }}>
-          The day plan sends shops into each of these. They&rsquo;re prototypes too, so some parts are mock-ups and the rules behind them are our reading of Pret&rsquo;s requirements so far.
+          The day plan sends shops into most of these. They&rsquo;re prototypes too, so some parts are mock-ups and the rules behind them are our reading of Pret&rsquo;s requirements so far.
         </p>
       </header>
 
