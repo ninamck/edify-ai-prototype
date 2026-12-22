@@ -22,7 +22,7 @@ export type BriefingView = 'app' | 'phone' | 'email';
 const VIEWS: { id: BriefingView; label: string }[] = [
   { id: 'app', label: 'In Edify' },
   { id: 'phone', label: 'On a phone' },
-  { id: 'email', label: 'In email' },
+  ...(isPretPreview ? [] : [{ id: 'email' as const, label: 'In email' }]),
 ];
 
 const ink = 'var(--color-text-primary)';

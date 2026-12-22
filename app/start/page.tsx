@@ -26,7 +26,7 @@ const STEPS: { title: string; body: ReactNode; href: string; cta: string }[] = [
     title: 'Change the day and watch it re-plan',
     body: (
       <>
-        The bar under the plan moves the clock and makes things happen: sales ahead or behind, a recall, a slow morning. <strong>How it arrives</strong> shows the same plan on a phone and in an email. Press <kbd style={kbd}>D</kbd> to hide or show the bar.
+        The bar under the plan moves the clock and makes things happen: sales ahead or behind, a recall, a slow morning. <strong>How it arrives</strong> shows the same plan on a phone. Press <kbd style={kbd}>D</kbd> to hide or show the bar.
       </>
     ),
     href: '/briefing',
