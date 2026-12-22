@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowRight, ArrowUpRight, FlaskConical } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, FlaskConical, PlayCircle } from 'lucide-react';
 import { PLAYBOOK_PATH, demoCustomer } from '@/lib/demoConfig';
 import { MarkFace } from '@/components/Pret/dayplan/EdifyBuddy';
 import { body, card, eyebrow, h2, hairline, kbd, linkStyle, page } from './startStyles';
 
 /** The Notion guide that walks through this preview. Empty hides the link. */
 const GUIDE_URL = '';
+const VIDEO_URL = 'https://screen.studio/share/Uy8MKbRm';
 
 const mark = (
   <span aria-hidden style={{ display: 'inline-flex', verticalAlign: 'middle', margin: '0 2px' }}>
@@ -76,17 +77,23 @@ export default function StartPage() {
           It shows where we&rsquo;re taking Edify for Pret. It&rsquo;s built to show the idea, not to run a shop: the shops, people and numbers are made up, and some screens are mock-ups.
         </p>
         <p style={{ ...body, fontSize: 15.5, color: 'var(--color-text-primary)' }}>
-          The part we most want you to try is the day plan. It tells each shop what to do and when, and re-plans when the day changes: sales run ahead, a recall comes in, a job gets missed. Nina is sending you a short video of it, including her talking to it.
+          The part we most want you to try is the day plan. It tells each shop what to do and when, and re-plans when the day changes: sales run ahead, a recall comes in, a job gets missed. Nina&rsquo;s short video walks through it, including her talking to it.
         </p>
         <p style={{ ...body, fontSize: 15.5 }}>
           We&rsquo;re still refining the concept internally while our engineers build the first version, so expect a lot of this to change. This is what we&rsquo;re thinking today. If you have feedback, or something doesn&rsquo;t fit how Pret runs a shop, pass it on.
         </p>
-        {GUIDE_URL && (
-          <a href={GUIDE_URL} target="_blank" rel="noreferrer" style={{ ...linkStyle, alignSelf: 'flex-start', padding: '0 18px', borderRadius: 10, background: 'var(--color-text-primary)', color: '#fff', textDecorationLine: 'none' }}>
-            Read the guide<ArrowUpRight size={15} aria-hidden />
-            <span className="sr-only">(opens in Notion)</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <a href={VIDEO_URL} target="_blank" rel="noreferrer" style={{ ...linkStyle, padding: '0 18px', borderRadius: 10, background: 'var(--color-text-primary)', color: '#fff', textDecorationLine: 'none' }}>
+            <PlayCircle size={16} aria-hidden />Watch the walkthrough<ArrowUpRight size={15} aria-hidden />
+            <span className="sr-only">(opens in a new tab)</span>
           </a>
-        )}
+          {GUIDE_URL && (
+            <a href={GUIDE_URL} target="_blank" rel="noreferrer" style={{ ...linkStyle, padding: '0 18px', borderRadius: 10, border: '1px solid var(--color-border)', textDecorationLine: 'none' }}>
+              Read the guide<ArrowUpRight size={15} aria-hidden />
+              <span className="sr-only">(opens in Notion)</span>
+            </a>
+          )}
+        </div>
       </header>
 
       <section aria-labelledby="start-h" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
