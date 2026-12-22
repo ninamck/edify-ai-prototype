@@ -96,7 +96,13 @@ export function SentHeader({ title, badge, lines, rows, open, onToggle }: {
   );
 }
 
-export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
+export function ShopList({ rows, label, filterLabels, keepOrder }: {
+  rows: ShopRow[];
+  label: string;
+  /** For lists where "done" isn't the word, like shops that claimed under a 75B. */
+  filterLabels?: Partial<Record<Filter, string>>;
+  keepOrder?: boolean;
+}) {
   const big = rows.length > PAGE;
   const counts: Record<Filter, number> = {
     late: rows.filter(r => r.state === 'late').length,
@@ -105,13 +111,13 @@ export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
     all: rows.length,
   };
   const [picked, setPicked] = useState<Filter | null>(null);
-  const filter: Filter = !big ? 'all' : picked && counts[picked] ? picked : counts.late ? 'late' : counts.waiting ? 'waiting' : 'all';
+  const filter: Filter = !big ? 'all' : picked && counts[picked] ? picked : keepOrder ? 'all' : counts.late ? 'late' : counts.waiting ? 'waiting' : 'all';
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const q = query.trim().toLowerCase();
   const shown = rows
     .filter(r => (filter === 'all' || r.state === filter) && (!q || r.name.toLowerCase().includes(q)))
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+    .sort((a, b) => (keepOrder ? 0 : ORDER[a.state] - ORDER[b.state]));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -119,7 +125,7 @@ export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <PillRow
             small
-            options={FILTERS.filter(f => f.value === 'all' || counts[f.value]).map(f => ({ value: f.value, label: `${f.label} ${counts[f.value].toLocaleString('en-GB')}` }))}
+            options={FILTERS.filter(f => f.value === 'all' || counts[f.value]).map(f => ({ value: f.value, label: `${filterLabels?.[f.value] ?? f.label} ${counts[f.value].toLocaleString('en-GB')}` }))}
             selected={filter}
             onSelect={(f: Filter) => { setPicked(f); setLimit(PAGE); }}
           />

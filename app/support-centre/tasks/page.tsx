@@ -17,6 +17,7 @@ import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
 import { EstateComingUp, EstateNeedsYou, Status } from '@/components/Pret/tasks/TaskBriefing';
 import { RowNote, SentHeader, ShopList, chaseOf, linkBtn, shopCount, type ShopRow, type ShopState } from '@/components/Pret/tasks/SentToShops';
 import { LiftedRecalls, LiveRecalls } from '@/components/Pret/recall/RecallDesk';
+import { Ended75Bs, Live75Bs } from '@/components/Pret/credits/Sent75Bs';
 
 type RecordState = { label: string; detail?: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean; state: ShopState };
 
@@ -182,6 +183,8 @@ function TasksPage() {
 
       <LiveRecalls />
 
+      <Live75Bs />
+
       <EstateNeedsYou />
 
       <section style={ui.card} aria-labelledby="sent-tasks">
@@ -232,6 +235,8 @@ function TasksPage() {
       </section>
 
       <EstateComingUp />
+
+      <Ended75Bs />
 
       <LiftedRecalls />
 
