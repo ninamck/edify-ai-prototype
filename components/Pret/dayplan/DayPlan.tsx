@@ -229,13 +229,13 @@ export default function DayPlan({ siteId }: { siteId: string }) {
       email={{ to: person.name, subject: `Your day at ${shopName(siteId)}: ${lower(count(subjectCount, 'thing'))} on your shift`, time: shiftStart }}
       phoneTime={hm(demo.clock)}
       other={isPretPreview ? undefined : { href: '/support-centre/briefing', label: "Support Centre's briefing" }}
-      controlsTop={
+      controlsTop={isPretPreview ? undefined : (
         <>
           <VersionSwitch firstVersion={!!demo.firstVersion} onVersion={v => setDemo(d => ({ ...d, firstVersion: v }))} />
           <Segmented label="Look" options={[...LOOKS]} value={look} onChange={setLook} />
           {look !== 'today' && <Segmented label="Layout" options={[...LAYOUTS]} value={layout} onChange={setLayout} />}
         </>
-      }
+      )}
       controls={<DemoBar demo={demo} siteId={siteId} onClock={c => setDemo(d => ({ ...d, clock: c }))} onEvent={trigger} />}
       reset={{ label: 'Reset', onClick: reset }}
       emailBody={<EmailSnapshot plan={morning} siteId={siteId} at={start} today={today} name={person.name} />}

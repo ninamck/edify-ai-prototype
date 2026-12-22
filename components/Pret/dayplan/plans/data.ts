@@ -1,4 +1,5 @@
 import { TASK_SHOPS, TEAM, firstName } from '@/components/Pret/tasks/teams';
+import { isPretPreview } from '@/lib/demoConfig';
 import { SEED_MEMO, extractNote } from '../setup/setupData';
 
 /* ---------- Time ---------- */
@@ -238,7 +239,7 @@ export type Watch = { id: string; name: string; when: string; role: RoleId; on: 
 export const SEED_NOTES: Note[] = [{
   id: 'n-wrap', title: 'Chicken wrap allergen change', body: 'The chicken wrap now contains mustard. Swap the allergen cards before opening and brief the team.',
   perRole: { manager: 'The chicken wrap now contains mustard. Swap the allergen cards before opening and brief the team.', lead: 'The chicken wrap now contains mustard. Check the allergen cards are the new ones.', team: 'The chicken wrap now contains mustard. Tell anyone who asks.' },
-  where: 'all', from: TODAY, until: '2026-12-20',
+  where: 'all', from: TODAY, until: isPretPreview ? '2027-02-28' : '2026-12-20',
 }];
 
 export type Setup = {
