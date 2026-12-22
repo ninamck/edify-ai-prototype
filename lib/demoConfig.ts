@@ -70,7 +70,7 @@ const CUSTOMERS: Record<string, DemoCustomer> = {
     name: 'Pret A Manger',
     tagline: 'Day plans and shop controls, early concept',
     accent: '#862633',
-    demoSiteLabel: "Pret King's Cross",
+    demoSiteLabel: 'Pret Victoria Hub',
   },
 };
 

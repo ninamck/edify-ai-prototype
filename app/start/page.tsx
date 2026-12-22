@@ -19,7 +19,7 @@ const mark = (
 const STEPS: { title: string; body: ReactNode; href: string; cta: string }[] = [
   {
     title: 'Open the day plan',
-    body: "Day plan shows Priya's shift at King's Cross: what's on now, what's next, and how Edify has planned the jobs around deliveries, rushes and checks.",
+    body: "Day plan shows Tom's shift at Victoria Hub, the kitchen that makes food for the shops around it: what's on now, what's next, and how Edify has planned production, deliveries and checks around the day.",
     href: '/briefing',
     cta: 'Open the day plan',
   },
@@ -136,7 +136,7 @@ export default function StartPage() {
         <ul style={{ ...body, color: '#5C2A00', margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <li>The production screens are prototype only. They show early thinking and work differently from production in Edify today.</li>
           <li>Nothing you do here reaches a real shop. Reset on the day plan puts it back to the start.</li>
-          <li>Switch shop at the top of any page to see a hub, an airport shop or a high-street shop.</li>
+          <li>Switch shop at the top of any page to see a station shop like King&rsquo;s Cross, an airport shop or a high-street shop.</li>
           <li>Come back to this page any time from Start here in the sidebar.</li>
         </ul>
       </section>

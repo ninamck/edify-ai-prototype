@@ -108,7 +108,7 @@ export const ACTIVE_SITES: ActiveSite[] = isPretPreview
   ? ALL_ACTIVE_SITES.filter(s => s.type !== 'ALL')
   : ALL_ACTIVE_SITES;
 
-const DEFAULT_ACTIVE_SITE_ID = isPretPreview ? 'fitzroy-kings-cross' : 'fitzroy-espresso';
+const DEFAULT_ACTIVE_SITE_ID = 'fitzroy-espresso';
 
 type ActiveSiteContextValue = {
   sites: ActiveSite[];
