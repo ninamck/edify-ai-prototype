@@ -54,6 +54,24 @@ export function cadenceLabel(c: ReportCadence): string {
 
 const STORAGE_KEY = 'edify-scheduled-reports-v1';
 
+export const CREDIT_REASONS_TITLE = 'Credit requests by reason · today';
+
+/** Pret's Support Centre gets the day's credit requests at close, so someone follows each one up with BFL. */
+export const CREDIT_REASONS_REPORT: ScheduledReport = {
+  id: 'seed-credit-reasons-daily',
+  name: 'Daily credit requests',
+  contents: [CREDIT_REASONS_TITLE],
+  recipients: ['credits.supportcentre@pret.com'],
+  format: 'csv',
+  cadence: { kind: 'daily' },
+  sendTime: '18:00',
+  siteScope: 'All sites (estate view)',
+  dataWindow: 'Today, as of send time',
+  owner: 'Leah Morgan',
+  active: true,
+  lastSentLabel: 'Yesterday, 18:00',
+};
+
 const SEED_REPORTS: ScheduledReport[] = [
   {
     id: 'seed-monday-digest',
@@ -83,6 +101,7 @@ const SEED_REPORTS: ScheduledReport[] = [
     active: true,
     lastSentLabel: 'Tue 21 Jul, 06:30',
   },
+  CREDIT_REASONS_REPORT,
   {
     id: 'seed-paused-access',
     name: 'Shoreditch GP pack',

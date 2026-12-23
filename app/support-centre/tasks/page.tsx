@@ -16,7 +16,7 @@ import { firstName, shopName } from '@/components/Pret/tasks/teams';
 import SendChecklistDialog from '@/components/Pret/tasks/SendChecklistDialog';
 import { EstateComingUp, EstateNeedsYou, Status } from '@/components/Pret/tasks/TaskBriefing';
 import { RowNote, SentHeader, ShopList, chaseOf, linkBtn, shopCount, type ShopRow, type ShopState } from '@/components/Pret/tasks/SentToShops';
-import { LiftedRecalls, LiveRecalls } from '@/components/Pret/recall/RecallDesk';
+import { Ended75Bs, Live75Bs } from '@/components/Pret/credits/Sent75Bs';
 
 type RecordState = { label: string; detail?: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; done: boolean; overdue: boolean; state: ShopState };
 
@@ -180,7 +180,7 @@ function TasksPage() {
         <button type="button" style={ui.primaryBtn} onClick={() => setSending(true)}>New task</button>
       </header>
 
-      <LiveRecalls />
+      <Live75Bs />
 
       <EstateNeedsYou />
 
@@ -233,7 +233,7 @@ function TasksPage() {
 
       <EstateComingUp />
 
-      <LiftedRecalls />
+      <Ended75Bs />
 
       {sending && <SendChecklistDialog senderSite="all-sites" onClose={() => setSending(false)} />}
     </div>

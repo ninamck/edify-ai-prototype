@@ -47,7 +47,8 @@ export type CommandId =
    *  plain language. Asks for what and when if they're missing, then a
    *  confirm card. See components/Pret/tasks. */
   | 'send-task'
-  | 'add-daily-task';
+  | 'add-daily-task'
+  | 'recall';
 
 /** A single resolved invocation of a command. Args are command-specific
  *  — each command exports its own arg shape. We use `unknown` here to

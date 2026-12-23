@@ -59,6 +59,8 @@ import {
   allowedFor, currentSiteId, findRecipients, introFor, isSendTask, parseTaskAsk, parseWhat, parseWhen, stepFrom, type TaskAsk,
 } from '@/components/Pret/tasks/parseTask';
 import { DAILY_TASK_SEED, parseDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
+import { introForRecall, isRecall, parseRecall } from '@/components/Pret/recall/parseRecall';
+import { bflProducts } from '@/components/Pret/recall/recallStore';
 import { lowerFirst, whenLabel } from '@/components/Pret/dayplan/plans/data';
 import { recipientSites } from '@/components/Pret/tasks/taskStore';
 import type {
@@ -659,6 +661,10 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       // say, then one confirm card.
       if (intent.commandId === 'send-task') {
         startSendTask(intent.args);
+        return;
+      }
+      if (intent.commandId === 'recall') {
+        startRecall(intent.args);
         return;
       }
       if (intent.commandId === 'add-daily-task') {
@@ -1971,6 +1977,30 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
     [continueSendTask],
   );
 
+  // ── Start a recall ──────────────────────────────────────────────
+  //
+  // Only the Support Centre sends recalls. What the sentence said fills
+  // the recall form; the rest is left for Leah to add on the card.
+  const startRecall = useCallback(
+    (args: Record<string, unknown>) => {
+      if (currentSiteId() !== 'all-sites') {
+        pushQuinn('Recalls go out from the Support Centre. Switch to All sites to start one.');
+        return;
+      }
+      const now = new Date();
+      const draft = parseRecall(String(args.text ?? ''), now);
+      const product = draft.productId ? bflProducts(now).find((p) => p.productId === draft.productId)?.name.replace(/\s*\(.*\)$/, '') : undefined;
+      pushResponseFlow({
+        text: introForRecall(draft, product),
+        commandId: 'recall',
+        cardMsgType: 'cmd-recall',
+        cardArgs: { draft },
+        thinkingMs: 1000,
+      });
+    },
+    [pushQuinn, pushResponseFlow],
+  );
+
   // ── Add a daily task ────────────────────────────────────────────
   //
   // A standing task for Tasks and checklists. With nothing after "Add a
@@ -2001,7 +2031,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
     (text: string): boolean => {
       if (pendingDailyRef.current) {
         pendingDailyRef.current = false;
-        if (text.startsWith('/') || isSendTask(text)) return false;
+        if (text.startsWith('/') || isSendTask(text) || isRecall(text)) return false;
         pushUserEcho(text);
         if (/^(cancel|stop|never ?mind|forget it)\b/i.test(text)) {
           pushQuinn('OK, nothing added.');
@@ -2013,7 +2043,7 @@ export function useCommandRunner({ setMessages, setChatStarted, setChatMinimized
       const pending = pendingTaskRef.current;
       if (!pending) return false;
       // A slash command, or a whole new request, isn't an answer: start again.
-      if (text.startsWith('/') || isSendTask(text)) {
+      if (text.startsWith('/') || isSendTask(text) || isRecall(text)) {
         pendingTaskRef.current = null;
         return false;
       }

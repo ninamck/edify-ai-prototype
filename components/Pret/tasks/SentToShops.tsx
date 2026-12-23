@@ -53,7 +53,7 @@ export const linkBtn: CSSProperties = {
   cursor: 'pointer',
 };
 
-export const shopCount = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'shop' : 'shops'}`;
+export const shopCount = (n: number, noun = 'shop') => `${n.toLocaleString('en-GB')} ${n === 1 ? noun : `${noun}s`}`;
 
 /** Chase the late shops first; when none are late, everyone not done. */
 export function chaseOf(rows: ShopRow[]): { ids: string[]; label: string } {
@@ -63,11 +63,13 @@ export function chaseOf(rows: ShopRow[]): { ids: string[]; label: string } {
   return { ids: waiting.map(r => r.id), label: `Remind the ${shopCount(waiting.length)} not done` };
 }
 
-export function SentHeader({ title, badge, lines, rows, open, onToggle }: {
+export function SentHeader({ title, badge, lines, rows, noun, open, onToggle }: {
   title: ReactNode;
   badge?: ReactNode;
   lines?: ReactNode[];
   rows: ShopRow[];
+  /** What the rows are called: recalls say "site". */
+  noun?: string;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -86,7 +88,7 @@ export function SentHeader({ title, badge, lines, rows, open, onToggle }: {
         ))}
       </div>
       <div style={{ flex: '0 0 180px', marginLeft: 'auto' }}>
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{done.toLocaleString('en-GB')} of {shopCount(counted.length)} done</p>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{done.toLocaleString('en-GB')} of {shopCount(counted.length, noun)} done</p>
         <div aria-hidden style={{ marginTop: 6, height: 6, borderRadius: 99, background: 'var(--color-bg-hover)', overflow: 'hidden' }}>
           <div style={{ width: `${counted.length ? (done / counted.length) * 100 : 0}%`, height: '100%', background: 'var(--color-success)' }} />
         </div>
@@ -96,7 +98,14 @@ export function SentHeader({ title, badge, lines, rows, open, onToggle }: {
   );
 }
 
-export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
+export function ShopList({ rows, label, noun = 'shop', filterLabels, keepOrder }: {
+  rows: ShopRow[];
+  label: string;
+  noun?: string;
+  /** For lists where "done" isn't the word, like shops that claimed under a 75B. */
+  filterLabels?: Partial<Record<Filter, string>>;
+  keepOrder?: boolean;
+}) {
   const big = rows.length > PAGE;
   const counts: Record<Filter, number> = {
     late: rows.filter(r => r.state === 'late').length,
@@ -105,13 +114,13 @@ export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
     all: rows.length,
   };
   const [picked, setPicked] = useState<Filter | null>(null);
-  const filter: Filter = !big ? 'all' : picked && counts[picked] ? picked : counts.late ? 'late' : counts.waiting ? 'waiting' : 'all';
+  const filter: Filter = !big ? 'all' : picked && counts[picked] ? picked : keepOrder ? 'all' : counts.late ? 'late' : counts.waiting ? 'waiting' : 'all';
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const q = query.trim().toLowerCase();
   const shown = rows
     .filter(r => (filter === 'all' || r.state === filter) && (!q || r.name.toLowerCase().includes(q)))
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+    .sort((a, b) => (keepOrder ? 0 : ORDER[a.state] - ORDER[b.state]));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -119,13 +128,13 @@ export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <PillRow
             small
-            options={FILTERS.filter(f => f.value === 'all' || counts[f.value]).map(f => ({ value: f.value, label: `${f.label} ${counts[f.value].toLocaleString('en-GB')}` }))}
+            options={FILTERS.filter(f => f.value === 'all' || counts[f.value]).map(f => ({ value: f.value, label: `${filterLabels?.[f.value] ?? f.label} ${counts[f.value].toLocaleString('en-GB')}` }))}
             selected={filter}
             onSelect={(f: Filter) => { setPicked(f); setLimit(PAGE); }}
           />
           <label style={SEARCH}>
             <Search size={14} aria-hidden style={{ color: 'var(--color-text-secondary)', flexShrink: 0 }} />
-            <input value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="Search shops" aria-label="Search shops" style={SEARCH_INPUT} />
+            <input value={query} onChange={e => { setQuery(e.target.value); setLimit(PAGE); }} placeholder={`Search ${noun}s`} aria-label={`Search ${noun}s`} style={SEARCH_INPUT} />
           </label>
         </div>
       )}
@@ -150,7 +159,7 @@ export function ShopList({ rows, label }: { rows: ShopRow[]; label: string }) {
         </ul>
       ) : (
         <p style={{ ...ui.muted, fontSize: 13 }}>
-          No shop matches &ldquo;{query.trim()}&rdquo;.{' '}
+          No {noun} matches &ldquo;{query.trim()}&rdquo;.{' '}
           <button type="button" style={ui.textBtn} onClick={() => setQuery('')}>Clear search</button>
         </p>
       )}

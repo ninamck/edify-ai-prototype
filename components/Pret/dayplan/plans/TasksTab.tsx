@@ -8,6 +8,7 @@ import { useDayPlans } from './store';
 import TaskDrawer, { type TaskDrawerMode } from './TaskDrawer';
 import PublishDrawer from './PublishDrawer';
 import { DayPlanStyles, PublishBar, meta, sub, useNarrow } from './ui';
+import { LiftedRecalls, LiveRecalls } from '@/components/Pret/recall/RecallDesk';
 
 const ORDER: Anchor[] = ['opening', 'shift', 'clock', 'hub', 'rush', 'handover', 'cutoff', 'close'];
 const sortKey = (m: Moment) => ORDER.indexOf(m.anchor) * 10000 + (m.anchor === 'clock' ? toMin(m.at ?? '09:00') : m.offset);
@@ -51,6 +52,8 @@ export default function TasksTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <DayPlanStyles />
 
+      <LiveRecalls />
+
       {groups.map(g => (
         <section key={g.id} style={ui.card} aria-labelledby={`tasks-${g.id}`}>
           <h2 id={`tasks-${g.id}`} style={ui.h2}>{g.label}</h2>
@@ -85,6 +88,8 @@ export default function TasksTab() {
           </ul>
         </section>
       ))}
+
+      <LiftedRecalls />
 
       <PublishBar count={changes.length} forMyShops={false} done={done} onDiscard={discard} onReview={() => { setTask(null); setReviewing(true); }} />
       <TaskDrawer mode={task} setup={draft} viewer="hq" edit={edit} onClose={() => setTask(null)} />

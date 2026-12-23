@@ -12,8 +12,9 @@
  * setCmdStates). The registry is purely descriptive.
  */
 
-import { Trash2, Boxes, ChefHat, Settings2, Utensils, Truck, ArrowLeftRight, Building2, CalendarClock, Sunrise, ListChecks } from 'lucide-react';
+import { Trash2, Boxes, ChefHat, Settings2, Utensils, Truck, ArrowLeftRight, Building2, CalendarClock, Sunrise, ListChecks, PackageX } from 'lucide-react';
 import { isSendTask } from '@/components/Pret/tasks/parseTask';
+import { isRecall } from '@/components/Pret/recall/parseRecall';
 import { isDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
 import type { ChatCommand } from './types';
 import { parseWaste, parseStock, parseRecipeEdit, parseProduction, parseMenu, parseSupplier, parseProductSwap, parseSiteSetup } from './parsers';
@@ -257,6 +258,21 @@ export const COMMAND_REGISTRY: ChatCommand[] = [
     cardMsgType: 'cmd-send-task',
     requiredArgs: [],
     promptFor: () => 'Who is it for?',
+  },
+  {
+    id: 'recall',
+    slash: '/recall',
+    chipLabel: 'Start a recall',
+    chipIcon: PackageX,
+    description: 'Recall a BFL product, recipes, or both, at every site or some. Say the batch code or use-by date and the reference; Edify fills in the recall for you to check and send.',
+    examples: [
+      'start a recall of Coronation Mayo batch L2304, ref RC-26-118, every site',
+      'recall Chicken & Rocket Wrap use-by tomorrow because of a listeria risk in the rocket',
+    ],
+    parse: (text) => (isRecall(text) ? { commandId: 'recall', args: { text }, confidence: 0.96 } : null),
+    cardMsgType: 'cmd-recall',
+    requiredArgs: [],
+    promptFor: () => 'What’s recalled?',
   },
   {
     id: 'add-daily-task',

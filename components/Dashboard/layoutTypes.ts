@@ -86,6 +86,8 @@ export function defaultWidthForChart(chartId: AnalyticsChartId): WidgetWidth {
 export const ALL_SITES_PREFIX = 'all-sites:';
 
 export type AllSitesWidgetId =
+  | 'all-sites:recalls'
+  | 'all-sites:credit-reasons'
   | 'all-sites:supplier-spend'
   | 'all-sites:price-rises'
   | 'all-sites:recipe-drift'
@@ -100,6 +102,8 @@ export function isAllSitesWidgetId(id: string): id is AllSitesWidgetId {
 }
 
 export const ALL_SITES_DEFAULT_LAYOUT: DashboardLayoutEntry[] = [
+  { id: 'all-sites:recalls', visible: true, width: 'full' },
+  { id: 'all-sites:credit-reasons', visible: true, width: 'full' },
   { id: 'all-sites:supplier-spend', visible: true, width: 'half' },
   { id: 'all-sites:price-rises', visible: true, width: 'half' },
   { id: 'all-sites:recipe-drift', visible: true, width: 'half' },

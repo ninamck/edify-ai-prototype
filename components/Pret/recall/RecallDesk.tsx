@@ -6,35 +6,43 @@ import { AlertTriangle, PackageX, Plus, Trash2 } from 'lucide-react';
 import { useActiveSite } from '@/components/ActiveSite/ActiveSiteContext';
 import * as ui from '@/components/Pret/supportCentreUi';
 import { Status } from '@/components/Pret/tasks/TaskBriefing';
-import { RowNote, SentHeader, ShopList, chaseOf, linkBtn as TASK_LINK, shopCount, type ShopRow } from '@/components/Pret/tasks/SentToShops';
-import CardShell, { PillRow } from '@/components/Feed/commands/cards/CardShell';
+import { RowNote, SentHeader, ShopList, linkBtn as TASK_LINK, type ShopRow } from '@/components/Pret/tasks/SentToShops';
+import CardShell, { type CardState } from '@/components/Feed/commands/cards/CardShell';
+import { writePretState } from '@/components/Pret/pretStore';
+import { CHECKLISTS_TAB_KEY } from '@/app/checklists/tabs';
 import { ChipPicker, Section, Toggle, divider, fieldLabel, inputStyle, linkBtn, mutedStyle, pillBtn } from '@/components/Pret/tasks/TaskFields';
 import StyledSelect from '@/components/ui/StyledSelect';
+import { Choice } from '@/components/Pret/dayplan/plans/ui';
 import { RECALL } from '@/components/Pret/dayplan/planner';
 import { hm, useNow } from '@/components/Stock/live/liveStock';
 import {
   bflProducts,
   clearRecalls,
   defaultRecallSteps,
-  ingredientNoticeOf,
-  ingredientOptions,
-  isIngredientRecall,
+  hasRecipes,
   isLive,
+  isRepack,
+  kindOf,
   madeWithOf,
   liftRecall,
   liveRecallOf,
   lotOf,
+  noticeOf,
   raiseDemoEstateRecall,
   raiseRecall,
   rangeName,
   rangesOf,
+  recallLines,
   recallShopOptions,
-  remindShops,
   shopState,
   submitRecallCheck,
   unitOf,
   useRecalls,
+  usedWith,
   RECALL_DUE_MINUTES,
+  RECIPES,
+  type FoodAction,
+  type PackagingAction,
   type Recall,
   type RecallShop,
   type RecallStep,
@@ -45,7 +53,7 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 const creditedOf = (s: RecallShop) => s.credited ?? 0;
 const shelfOf = (s: RecallShop) => Object.entries(s.made ?? {}).map(([name, n]) => `${n} ${name}`).join(', ');
 const at = (iso: string) => hm(new Date(iso));
-/** Live recalls, top of the Support Centre Tasks page, so Leah sees which shops still owe a count. */
+/** Live recalls, top of Day setup's Tasks, so Leah sees which sites still owe a count and can lift a recall. */
 export function LiveRecalls() {
   const now = useNow();
   const [recalls] = useRecalls();
@@ -57,7 +65,7 @@ export function LiveRecalls() {
       <style>{CSS}</style>
       {live.length > 1 && (
         <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
-          {live.length} recalls live, {live.reduce((n, r) => n + r.shops.filter((s) => !s.doneAt).length, 0)} shop checks still to come in.
+          {live.length} recalls live, {live.reduce((n, r) => n + r.shops.filter((s) => !s.doneAt).length, 0)} site checks still to come in.
         </p>
       )}
       {live.map((r) => <LiveRecall key={r.id} recall={r} now={now} />)}
@@ -65,15 +73,15 @@ export function LiveRecalls() {
   );
 }
 
-/** The recall form inside New task: the item, its batch code or use-by date, the notice's reference, and the shops that stock it. */
-export function RecallForm({ onDone }: { onDone: () => void }) {
+/** The recall form inside New task: the supplier product and/or recipes, the batch code and/or use-by date, the notice's reference, and the sites. */
+export function RecallForm({ draft, state = 'pending', onDone, onSent = onDone }: { draft?: RecallDraft; state?: CardState; onDone: () => void; onSent?: (recall: Recall) => void }) {
   const now = useNow();
   const [recalls] = useRecalls();
   if (!now) return null;
   return (
     <div className="rdk" style={BODY}>
       <style>{CSS}</style>
-      <RaiseRecall now={now} recalls={recalls} onCancel={onDone} onSent={onDone} />
+      <RaiseRecall now={now} recalls={recalls} draft={draft} state={state} onCancel={onDone} onSent={onSent} />
     </div>
   );
 }
@@ -96,10 +104,10 @@ export function LiftedRecalls() {
               return (
                 <li key={r.id} style={ROW}>
                   <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{r.product}, {lotOf(r)}{isIngredientRecall(r) ? ', and what was made with it' : ''}</div>
+                    <div style={{ fontWeight: 600 }}>{r.product}, {lotOf(r)}{r.productId && hasRecipes(r) ? `, and what was ${usedWith(kindOf(r.productId))}` : ''}</div>
                     <div style={SUB}>Raised {at(r.raisedAt)}, lifted {at(r.liftedAt!)} by {r.liftedBy?.split(' ')[0]}</div>
                   </div>
-                  <span style={SUB}>{units(found, r.shops[0]?.unit ?? 'units')} found · {gbp(value)} credited</span>
+                  <span style={SUB}>{r.productId ? `${units(found, r.shops[0]?.unit ?? 'units')} found · ` : ''}{gbp(value)} credited</span>
                 </li>
               );
             })}
@@ -108,115 +116,140 @@ export function LiftedRecalls() {
       )}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-        <button type="button" onClick={() => raiseDemoEstateRecall()} style={LINK_BTN}>Demo: a recall at 500 shops</button>
+        <button type="button" onClick={() => raiseDemoEstateRecall()} style={LINK_BTN}>Demo: a recall at 500 sites</button>
         {recalls.length > 0 && <button type="button" onClick={clearRecalls} style={LINK_BTN}>Demo: clear all recalls</button>}
       </div>
     </div>
   );
 }
 
-function RaiseRecall({ now, recalls, onCancel, onSent }: { now: Date; recalls: Recall[]; onCancel: () => void; onSent: () => void }) {
-  const [kind, setKind] = useState<'product' | 'ingredient'>('product');
-  const ingredients = useMemo(() => ingredientOptions(now), [now]);
-  const products = useMemo(() => (kind === 'ingredient' ? ingredients : bflProducts(now)), [kind, ingredients, now]);
+/** The recall form's opening values, so Command Centre can fill it from what Leah typed. */
+export type RecallDraft = { productId?: string; batch?: string; useBy?: string; ref?: string; why?: string; recipes?: string[]; siteKeys?: string[]; foodAction?: FoodAction; packagingAction?: PackagingAction };
+
+function RaiseRecall({ now, recalls, draft, state, onCancel, onSent }: { now: Date; recalls: Recall[]; draft?: RecallDraft; state: CardState; onCancel: () => void; onSent: (recall: Recall) => void }) {
+  const [sent, setSent] = useState<Recall | null>(null);
+  if (state !== 'pending') {
+    return (
+      <CardShell icon={PackageX} title={sent ? `Recall: ${sent.product}, ${lotOf(sent)}` : 'Recall'} subtitle={sent ? `${sent.shops.length} ${sent.shops.length === 1 ? 'site' : 'sites'} · due by ${at(sent.dueAt)}` : undefined} state={state}>
+        <p style={{ ...mutedStyle, margin: 4 }}>
+          {state === 'cancelled' ? 'Not sent.' : <>Sent. Follow it on <Link href="/checklists" onClick={() => writePretState(CHECKLISTS_TAB_KEY, 'tasks')} style={{ color: 'var(--color-text-primary)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>Day setup, Tasks</Link>.</>}
+        </p>
+      </CardShell>
+    );
+  }
+  return <RecallFields now={now} recalls={recalls} draft={draft} onCancel={onCancel} onSent={(r) => { setSent(r); onSent(r); }} />;
+}
+
+function RecallFields({ now, recalls, draft, onCancel, onSent }: { now: Date; recalls: Recall[]; draft?: RecallDraft; onCancel: () => void; onSent: (recall: Recall) => void }) {
+  const products = useMemo(() => bflProducts(now), [now]);
   const demoLive = !!liveRecallOf(recalls, RECALL.productId, { batch: RECALL.batch });
-  const [productId, setProductId] = useState(RECALL.productId);
-  const [lotBy, setLotBy] = useState<'batch' | 'useBy'>('batch');
-  const [batch, setBatch] = useState(demoLive ? '' : RECALL.batch);
-  const [useBy, setUseBy] = useState('');
-  const [ref, setRef] = useState(demoLive ? '' : RECALL.ref);
-  const [why, setWhy] = useState(demoLive ? '' : RECALL.why);
-  const madeWith = kind === 'ingredient' ? madeWithOf(productId) ?? [] : [];
-  const [leftOn, setLeftOn] = useState<Set<string>>(new Set());
+  const demo = !draft && !demoLive;
+  const [productId, setProductId] = useState(draft ? draft.productId ?? '' : RECALL.productId);
+  const [batch, setBatch] = useState(draft?.batch ?? (demo ? RECALL.batch : ''));
+  const [useBy, setUseBy] = useState(draft?.useBy ?? '');
+  const [ref, setRef] = useState(draft?.ref ?? (demo ? RECALL.ref : ''));
+  const [why, setWhy] = useState(draft?.why ?? (demo ? RECALL.why : ''));
+  const [ownRecipes, setOwnRecipes] = useState<string[] | null>(draft?.recipes ?? null);
   const [ownSteps, setOwnSteps] = useState<RecallStep[] | null>(null);
   const [editingSteps, setEditingSteps] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [foodAction, setFoodAction] = useState<FoodAction>(draft?.foodAction ?? 'throw');
+  const [packagingAction, setPackagingAction] = useState<PackagingAction>(draft?.packagingAction ?? 'throw');
   const fillNotice = (id: string, notice?: { batch: string; useBy?: string; ref: string; why: string }) => {
-    const live = notice && liveRecallOf(recalls, id, notice);
-    const n = live ? undefined : notice;
-    setLotBy(notice?.useBy ? 'useBy' : 'batch');
+    const n = notice && liveRecallOf(recalls, id, notice) ? undefined : notice;
     setBatch(n?.batch ?? '');
     setUseBy(n?.useBy ?? '');
     setRef(n?.ref ?? '');
     setWhy(n?.why ?? '');
   };
-  const pickKind = (next: 'product' | 'ingredient') => {
-    setKind(next);
-    setLeftOn(new Set());
+  const pickProduct = (id: string) => {
+    setProductId(id);
+    setOwnRecipes(null);
     setOwnSteps(null);
-    if (next === 'product') {
-      setProductId(RECALL.productId);
-      fillNotice(RECALL.productId, demoLive ? undefined : { batch: RECALL.batch, ref: RECALL.ref, why: RECALL.why });
-      return;
-    }
-    const first = ingredients[0]?.productId ?? '';
-    setProductId(first);
-    fillNotice(first, ingredientNoticeOf(first, now));
+    const notice = id === RECALL.productId ? { batch: RECALL.batch, ref: RECALL.ref, why: RECALL.why } : noticeOf(id, now);
+    if (notice) fillNotice(id, notice);
+    setFoodAction((notice && 'foodAction' in notice && notice.foodAction) || 'throw');
+    setPackagingAction((notice && 'packagingAction' in notice && notice.packagingAction) || 'throw');
+  };
+  const kind = kindOf(productId);
+  const packaging = kind !== 'food';
+  const pickAction = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setOwnSteps(null);
   };
   const [block, setBlock] = useState(false);
   const shopOptions = useMemo(() => recallShopOptions(now), [now]);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set(draft?.siteKeys));
   const siteIds = [...new Set(shopOptions.filter((o) => picked.has(o.key)).flatMap((o) => o.siteIds))];
   const ranges = rangesOf(siteIds, now);
-  const shelfOptions = madeWith
+  const recipeOptions = RECIPES
     .filter((m) => !siteIds.length || !m.rangeId || ranges.has(m.rangeId))
     .map((m) => ({ key: m.name, label: m.name, group: `${rangeName(m.rangeId)} range` }));
-  const shelf = shelfOptions.filter((o) => !leftOn.has(o.key));
+  const chosenRecipes = new Set(ownRecipes ?? madeWithOf(productId).map((m) => m.name));
+  const recipes = recipeOptions.filter((o) => chosenRecipes.has(o.key));
   const unit = useMemo(() => unitOf(productId, now), [productId, now]);
-  const lot = lotBy === 'useBy' ? { batch: '', useBy } : { batch };
-  const named = lotBy === 'useBy' ? !!useBy : !!batch.trim();
-  const steps = ownSteps ?? defaultRecallSteps({ productId, ...lot, unit, madeWith: kind === 'ingredient' ? shelf.map((o) => o.key) : undefined });
+  const lot = { batch, useBy: useBy || undefined };
+  const named = !!batch.trim() || !!useBy;
+  const actions = packaging ? { foodAction, packagingAction } : {};
+  const steps = ownSteps ?? defaultRecallSteps({ productId, ...lot, unit, madeWith: recipes.map((o) => o.key), ...actions });
   const already = named ? liveRecallOf(recalls, productId, lot) : undefined;
-  const problem = !named
-    ? lotBy === 'useBy' ? 'Add the use-by date from the recall notice.' : 'Add the batch code from the recall notice.'
-    : already
-      ? `${already.product} ${lotOf(already)} is already recalled, sent at ${at(already.raisedAt)}.`
-      : !ref.trim()
-        ? 'Add the recall reference. Every credit carries it.'
-        : siteIds.length === 0
-          ? 'Add at least one shop.'
-          : steps.some((s) => s.count && !s.text.trim())
-            ? 'Write the count step.'
-            : null;
-  const shopsLabel = `${siteIds.length} ${siteIds.length === 1 ? 'shop' : 'shops'}`;
+  const problem = !productId && recipes.length === 0
+    ? 'Pick a supplier product, a recipe, or both.'
+    : !named
+      ? 'Add the batch code, the use-by date, or both, from the recall notice.'
+      : already
+        ? `${already.product} ${lotOf(already)} is already recalled, sent at ${at(already.raisedAt)}.`
+        : !ref.trim()
+          ? 'Add the recall reference. Every credit carries it.'
+          : siteIds.length === 0
+            ? 'Add at least one site.'
+            : steps.some((s) => s.count && !s.text.trim())
+              ? 'Write the count step.'
+              : null;
+  const sitesLabel = `${siteIds.length} ${siteIds.length === 1 ? 'site' : 'sites'}`;
   const flip = (set: Set<string>, key: string) => {
     const next = new Set(set);
     if (next.has(key)) next.delete(key);
     else next.add(key);
     return next;
   };
+  const flipRecipe = (key: string) => {
+    setOwnRecipes([...flip(chosenRecipes, key)]);
+    setOwnSteps(null);
+  };
+  const editLot = (next: { batch?: string; useBy?: string }) => {
+    if (next.batch !== undefined) setBatch(next.batch);
+    if (next.useBy !== undefined) setUseBy(next.useBy);
+    setOwnSteps(null);
+  };
 
   return (
     <CardShell
       icon={PackageX}
       title="Recall"
-      subtitle={siteIds.length ? `${shopsLabel} · due in ${RECALL_DUE_MINUTES} minutes` : 'Who is it for?'}
+      subtitle={siteIds.length ? `${sitesLabel} · due in ${RECALL_DUE_MINUTES} minutes` : 'Who is it for?'}
       state="pending"
-      confirmLabel={siteIds.length ? `Send recall to ${shopsLabel}` : 'Send recall'}
-      confirmDisabled={!!problem}
-      footerNote={problem ?? undefined}
+      confirmLabel={siteIds.length ? `Send recall to ${sitesLabel}` : 'Send recall'}
+      footerNote={tried && problem ? problem : undefined}
       onConfirm={() => {
+        setTried(true);
         if (problem) return;
-        raiseRecall({ productId, ...lot, ref, why, siteIds, blockOrdering: block, now: new Date(), kind, madeWith: kind === 'ingredient' ? shelf.map((o) => o.key) : undefined, steps: steps.map((s) => s.text.trim()).filter(Boolean) });
-        onSent();
+        onSent(raiseRecall({ productId, ...lot, ref, why, siteIds, blockOrdering: block, now: new Date(), recipes: recipes.map((o) => o.key), steps: steps.map((s) => s.text.trim()).filter(Boolean), ...actions }));
       }}
       onCancel={onCancel}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: 4 }}>
         <Section title="What's recalled">
-          {ingredients.length > 0 && (
-            <PillRow small options={[{ value: 'product', label: 'Product' }, { value: 'ingredient', label: 'Ingredient' }]} selected={kind} onSelect={pickKind} />
-          )}
           <div className="rdk-grid">
             <label style={FIELD}>
-              <span style={fieldLabel}>{kind === 'ingredient' ? 'Ingredient' : 'Product'}</span>
-              <StyledSelect height={40} value={productId} onChange={(e) => {
-                setProductId(e.target.value);
-                setLeftOn(new Set());
-                setOwnSteps(null);
-                const notice = kind === 'ingredient' ? ingredientNoticeOf(e.target.value, now) : undefined;
-                if (notice) fillNotice(e.target.value, notice);
-              }}>
-                {products.map((p) => <option key={p.productId} value={p.productId}>{p.name}</option>)}
+              <span style={fieldLabel}>Supplier product</span>
+              <StyledSelect height={40} value={productId} onChange={(e) => pickProduct(e.target.value)}>
+                <option value="">None, recipes only</option>
+                {PRODUCT_GROUPS.map(([k, label]) => (
+                  <optgroup key={k} label={label}>
+                    {products.filter((p) => p.kind === k).map((p) => <option key={p.productId} value={p.productId}>{p.name}</option>)}
+                  </optgroup>
+                ))}
               </StyledSelect>
             </label>
             <label style={FIELD}>
@@ -225,58 +258,76 @@ function RaiseRecall({ now, recalls, onCancel, onSent }: { now: Date; recalls: R
             </label>
           </div>
           <div style={FIELD}>
-            <span style={fieldLabel} id="rdk-lot">Which ones</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }} role="group" aria-labelledby="rdk-lot">
-              <PillRow small options={[{ value: 'batch', label: 'Batch code' }, { value: 'useBy', label: 'Use-by date' }]} selected={lotBy} onSelect={(v) => { setLotBy(v); setOwnSteps(null); }} />
-              {lotBy === 'useBy' ? (
-                <input type="date" value={useBy} onChange={(e) => { setUseBy(e.target.value); setOwnSteps(null); }} aria-label="Use-by date" style={{ ...inputStyle, width: 180 }} />
+            <span style={fieldLabel} id="rdk-recipes">{packaging ? `Recipes ${usedWith(kind)}` : 'Recipes'}</span>
+            <div role="group" aria-labelledby="rdk-recipes">
+              {recipeOptions.length ? (
+                <ChipPicker
+                  chips={recipes}
+                  onRemove={flipRecipe}
+                  options={recipeOptions}
+                  groups={[...new Set(recipeOptions.map((o) => o.group))]}
+                  chosen={(o) => chosenRecipes.has(o.key)}
+                  onToggle={(o) => flipRecipe(o.key)}
+                  searchLabel="Search recipes"
+                  noMatch="No recipe matches that."
+                />
               ) : (
-                <input value={batch} onChange={(e) => { setBatch(e.target.value); setOwnSteps(null); }} aria-label="Batch code" placeholder="From the recall notice" style={{ ...inputStyle, width: 180 }} />
+                <p style={mutedStyle}>None of these sites sell a recipe on the list.</p>
               )}
             </div>
+          </div>
+          <div className="rdk-grid rdk-half">
+            <label style={FIELD}>
+              <span style={fieldLabel}>Batch code</span>
+              <input value={batch} onChange={(e) => editLot({ batch: e.target.value })} placeholder="From the recall notice" style={inputStyle} />
+            </label>
+            <label style={FIELD}>
+              <span style={fieldLabel}>Use-by date</span>
+              <input type="date" value={useBy} onChange={(e) => editLot({ useBy: e.target.value })} style={inputStyle} />
+            </label>
           </div>
           <label style={FIELD}>
             <span style={fieldLabel}>Why it’s recalled</span>
             <textarea value={why} onChange={(e) => setWhy(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
           </label>
+          {packaging && recipes.length > 0 && (
+            <div style={FIELD}>
+              <span style={fieldLabel} aria-hidden>Food {usedWith(kind)}</span>
+              <Choice
+                label={`Food ${usedWith(kind)}`}
+                value={foodAction}
+                onChange={pickAction(setFoodAction)}
+                options={[{ id: 'throw', label: 'Throw it away' }, { id: 'repack', label: kind === 'label' ? 'Relabel it' : 'Repack it' }]}
+              />
+            </div>
+          )}
+          {packaging && (
+            <div style={FIELD}>
+              <span style={fieldLabel} aria-hidden>The recalled {kind === 'label' ? 'labels' : 'packaging'}</span>
+              <Choice
+                label={`The recalled ${kind === 'label' ? 'labels' : 'packaging'}`}
+                value={packagingAction}
+                onChange={pickAction(setPackagingAction)}
+                options={[{ id: 'throw', label: 'Throw it away' }, { id: 'collect', label: 'Keep it for BFL to collect' }]}
+              />
+            </div>
+          )}
         </Section>
 
         <div style={divider} />
 
-        <Section title="Shops" aside={siteIds.length ? <span style={mutedStyle}>{shopsLabel}</span> : undefined}>
+        <Section title="Sites" aside={siteIds.length ? <span style={mutedStyle}>{sitesLabel}</span> : undefined}>
           <ChipPicker
             chips={shopOptions.filter((o) => picked.has(o.key)).map((o) => ({ key: o.key, label: o.label.split(', ')[0] }))}
             onRemove={(key) => setPicked((p) => flip(p, key))}
             options={shopOptions}
-            groups={['Ranges', 'Shops']}
+            groups={['Ranges', 'Sites']}
             chosen={(o) => picked.has(o.key)}
             onToggle={(o) => setPicked((p) => flip(p, o.key))}
-            searchLabel="Search ranges or shops"
-            noMatch="No range or shop matches that."
+            searchLabel="Search ranges or sites"
+            noMatch="No range or site matches that."
           />
         </Section>
-
-        {kind === 'ingredient' && (
-          <>
-            <div style={divider} />
-            <Section title="Also take off the shelf">
-              {shelfOptions.length ? (
-                <ChipPicker
-                  chips={shelf}
-                  onRemove={(key) => setLeftOn((s) => flip(s, key))}
-                  options={shelfOptions}
-                  groups={[...new Set(shelfOptions.map((o) => o.group))]}
-                  chosen={(o) => !leftOn.has(o.key)}
-                  onToggle={(o) => setLeftOn((s) => flip(s, o.key))}
-                  searchLabel="Search products"
-                  noMatch="No product matches that."
-                />
-              ) : (
-                <p style={mutedStyle}>None of these shops sell anything made with it.</p>
-              )}
-            </Section>
-          </>
-        )}
 
         <div style={divider} />
 
@@ -330,9 +381,12 @@ function RaiseRecall({ now, recalls, onCancel, onSent }: { now: Date; recalls: R
           )}
         </Section>
 
-        <div style={divider} />
-
-        <Toggle checked={block} onChange={setBlock} label="Block ordering at these shops until the recall is lifted" />
+        {productId && (
+          <>
+            <div style={divider} />
+            <Toggle checked={block} onChange={setBlock} label="Block ordering at these sites until the recall is lifted" />
+          </>
+        )}
       </div>
     </CardShell>
   );
@@ -345,7 +399,6 @@ function LiveRecall({ recall, now }: { recall: Recall; now: Date }) {
   const credited = recall.shops.reduce((n, s) => n + creditedOf(s), 0);
   const unit = recall.shops[0]?.unit ?? 'units';
   const shelf = (recall.madeWith ?? []).map((m) => m.name);
-  const lastReminder = recall.reminders?.at(-1);
   const rows: ShopRow[] = recall.shops.map((shop) => {
     const state = shopState(recall, shop, now);
     if (state === 'done') {
@@ -371,11 +424,8 @@ function LiveRecall({ recall, now }: { recall: Recall; now: Date }) {
           {state === 'late' ? `Late since ${at(recall.dueAt)}` : `Waiting, due ${at(recall.dueAt)}`}
         </Status>
       ),
-      detail: shop.remindedAt && <RowNote>Reminder sent {at(shop.remindedAt)}</RowNote>,
-      action: <button type="button" style={ui.textBtn} onClick={() => remindShops(recall.id, [shop.siteId])} aria-label={`Send ${shop.siteName} a reminder`}>Remind</button>,
     };
   });
-  const chase = chaseOf(rows);
   const others = recall.shops.filter((s, k) => rows[k].state !== 'done' && s.siteId !== activeSiteId && !s.siteId.startsWith('demo-'));
 
   return (
@@ -385,10 +435,12 @@ function LiveRecall({ recall, now }: { recall: Recall; now: Date }) {
         badge={<span style={{ ...PILL, ...PILL_BAD }}><AlertTriangle size={12} aria-hidden /> Recall live</span>}
         lines={[
           `${recall.ref ? `Recall ${recall.ref} · ` : ''}Sent by ${recall.raisedBy} at ${at(recall.raisedAt)} · due by ${at(recall.dueAt)}${recall.blockOrdering ? ' · ordering blocked' : ''}`,
-          shelf.length > 0 && `Also off the shelf: ${shelf.length > 2 ? `${shelf.slice(0, 2).join(', ')} and ${shelf.length - 2} more` : shelf.join(' and ')}`,
-          `${units(found, unit)} found · ${gbp(credited)} credited to BFL`,
+          recall.productId && shelf.length > 0 && `${isRepack(recall) ? (kindOf(recall.productId) === 'label' ? 'Relabel' : 'Repack') : 'Also off the shelf'}: ${shelf.length > 2 ? `${shelf.slice(0, 2).join(', ')} and ${shelf.length - 2} more` : shelf.join(' and ')}`,
+          recall.packagingAction === 'collect' && 'Kept for BFL to collect',
+          recall.productId ? `${units(found, unit)} found · ${gbp(credited)} credited to BFL` : `${gbp(credited)} credited to BFL`,
         ]}
         rows={rows}
+        noun="site"
         open={open}
         onToggle={() => setOpen(!open)}
       />
@@ -396,14 +448,10 @@ function LiveRecall({ recall, now }: { recall: Recall; now: Date }) {
       {open && (
         <div style={{ marginTop: 12, marginLeft: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-            {chase.ids.length > 0 && (
-              <button type="button" style={ui.primaryBtn} onClick={() => remindShops(recall.id, chase.ids)}>{chase.label}</button>
-            )}
             <Link href="/credit-notes" style={TASK_LINK}>See the credit notes</Link>
             <button type="button" style={TASK_LINK} onClick={() => liftRecall(recall.id)}>Lift recall</button>
           </div>
-          {lastReminder && <p style={ui.muted}>Last reminder {at(lastReminder.at)} to {shopCount(lastReminder.siteIds.length)}.</p>}
-          <ShopList rows={rows} label={`Shops on the ${recall.product} recall`} />
+          <ShopList rows={rows} noun="site" label={`Sites on the ${recall.product} recall`} />
 
       {others.length > 0 && (
         <div style={DEMO}>
@@ -412,12 +460,13 @@ function LiveRecall({ recall, now }: { recall: Recall; now: Date }) {
             type="button"
             style={{ ...BTN, height: 32, fontSize: 12 }}
             onClick={() => others.forEach((shop) => {
-              const found = DEMO_FOUND[shop.siteId] ?? 1;
-              const made = isIngredientRecall(recall) && recall.madeWith?.[0] ? { [recall.madeWith[0].name]: found + 1 } : undefined;
-              submitRecallCheck(recall.id, shop.siteId, found, found || made ? DEMO_PHOTO : undefined, made);
+              const found = recall.productId ? DEMO_FOUND[shop.siteId] ?? 1 : 0;
+              const made = recall.madeWith?.[0] ? { [recall.madeWith[0].name]: (DEMO_FOUND[shop.siteId] ?? 1) + 1 } : undefined;
+              const photos = Object.fromEntries(recallLines(recall, shop, found, made).map((l) => [l.key, DEMO_PHOTO]));
+              submitRecallCheck(recall.id, shop.siteId, found, photos, made);
             })}
           >
-            The other shops send their counts
+            The other sites send their counts
           </button>
         </div>
       )}
@@ -432,6 +481,7 @@ const DEMO_FOUND: Record<string, number> = { 'fitzroy-heathrow': 2, 'fitzroy-gat
 
 const CSS = `
 .rdk-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.rdk-half { grid-template-columns: 1fr 1fr; }
 .rdk button:focus-visible, .rdk a:focus-visible, .rdk input:focus-visible, .rdk select:focus-visible, .rdk textarea:focus-visible { outline: 2px solid var(--color-accent-active); outline-offset: 2px; }
 @media (max-width: 700px) { .rdk-grid { grid-template-columns: 1fr; } }
 `;
@@ -443,8 +493,9 @@ const LIST: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 const ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 0', borderBottom: '1px solid var(--color-border-subtle)', fontSize: 14 };
 const SUB: CSSProperties = { fontSize: 12.5, color: 'var(--color-text-secondary)' };
 const FIELD: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 };
-const PILL: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 999, borderWidth: 1, borderStyle: 'solid', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' };
-const PILL_BAD: CSSProperties = { background: 'var(--color-error-light)', borderColor: 'var(--color-error-border)', color: 'var(--color-error)' };
+const PRODUCT_GROUPS = [['food', 'Food and drink'], ['packaging', 'Packaging'], ['label', 'Labels']] as const;
+export const PILL: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 999, borderWidth: 1, borderStyle: 'solid', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' };
+export const PILL_BAD: CSSProperties = { background: 'var(--color-error-light)', borderColor: 'var(--color-error-border)', color: 'var(--color-error)' };
 const BTN: CSSProperties = { height: 40, padding: '0 16px', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', background: '#fff', color: 'var(--color-text-primary)', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
 const STEP_NUM: CSSProperties = { width: 18, flexShrink: 0, fontSize: 13.5, fontWeight: 700, color: 'var(--color-text-secondary)', textAlign: 'right' };
 const ICON_BTN: CSSProperties = { width: 40, height: 40, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--color-text-secondary)', cursor: 'pointer' };

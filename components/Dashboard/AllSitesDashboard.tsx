@@ -26,10 +26,24 @@ import {
   UsageGapChart,
   WasteBySiteChart,
 } from '@/components/Dashboard/parts/AllSitesCharts';
+import RecallTrackingTile from '@/components/Pret/recall/RecallTrackingTile';
+import CreditReasonsTile from '@/components/Pret/credits/CreditReasonsTile';
+import { CREDIT_REASONS_TITLE } from '@/components/ScheduledReports/scheduledReportsStore';
 
-type Tile = { title: string; height: number; window: string; chart: ReactNode };
+/** `height` fixes a chart's drawing area; a tile without one grows with its content. */
+type Tile = { title: string; height?: number; window: string; chart: ReactNode };
 
 const TILES: Record<string, Tile> = {
+  'all-sites:recalls': {
+    title: 'Recalls',
+    window: 'Live',
+    chart: <RecallTrackingTile />,
+  },
+  'all-sites:credit-reasons': {
+    title: CREDIT_REASONS_TITLE,
+    window: 'Today',
+    chart: <CreditReasonsTile />,
+  },
   'all-sites:supplier-spend': {
     title: 'Spend by supplier · this month vs last',
     height: 300,
@@ -93,7 +107,7 @@ function ChartCard({
   /** Chat/Email chips, pinned to the right of the title. */
   actions?: ReactNode;
   children: ReactNode;
-  height: number;
+  height?: number;
 }) {
   return (
     <div

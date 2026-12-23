@@ -104,6 +104,7 @@ import RotaEstateCard from '@/components/Feed/commands/cards/RotaEstateCard';
 import VarianceSweepCard from '@/components/Feed/commands/cards/VarianceSweepCard';
 import SendTaskCard from '@/components/Pret/tasks/SendTaskCard';
 import AddDailyTaskCard from '@/components/Pret/dayplan/plans/AddDailyTaskCard';
+import { RecallForm, type RecallDraft } from '@/components/Pret/recall/RecallDesk';
 import type { Task as DailyTask } from '@/components/Pret/dayplan/plans/data';
 import type { TaskAsk } from '@/components/Pret/tasks/parseTask';
 import { sweepEstate } from '@/components/Feed/commands/rota/sweep';
@@ -650,6 +651,7 @@ const WORKSPACE_MSG_TYPES = new Set<string>([
   'cmd-variance-sweep',
   'cmd-send-task',
   'cmd-add-daily-task',
+  'cmd-recall',
 ]);
 
 /** Cards that need the full workspace width: the rota grid lays seven
@@ -698,6 +700,7 @@ const WORKSPACE_POINTER_LABELS: Record<string, string> = {
   'cmd-variance-sweep': 'Morning variance sweep',
   'cmd-send-task': 'Sending a task',
   'cmd-add-daily-task': 'Adding a daily task',
+  'cmd-recall': 'Starting a recall',
 };
 
 /** Working-state row for the in-Feed wizard. Mirrors
@@ -9546,7 +9549,7 @@ export default function Feed({
     // detectors that fire on words inside it ("the wrap recipe changed").
     if (explicitChart === undefined && !tableOpts && !awaitingRecipeName) {
       const taskIntent = parseCommand(text);
-      if (taskIntent?.commandId === 'send-task' || taskIntent?.commandId === 'add-daily-task') {
+      if (taskIntent?.commandId === 'send-task' || taskIntent?.commandId === 'add-daily-task' || taskIntent?.commandId === 'recall') {
         commandRunner.runCommand(taskIntent, { userText: text });
         return;
       }
@@ -10722,6 +10725,19 @@ export default function Feed({
                               state={commandRunner.cmdStates[m.id] ?? m.cmdState ?? 'pending'}
                               onSent={(summary) => commandRunner.finishSendTask(m.id, summary)}
                               onCancel={() => commandRunner.cancelCard(m.id)}
+                            />
+                          );
+                        })()}
+                        {m.msgType === 'cmd-recall' && (() => {
+                          const args = m.cmdArgsJson ? (JSON.parse(m.cmdArgsJson) as { draft: RecallDraft }) : null;
+                          if (!args) return null;
+                          const state = commandRunner.cmdStates[m.id] ?? m.cmdState ?? 'pending';
+                          return (
+                            <RecallForm
+                              draft={args.draft}
+                              state={state}
+                              onDone={() => commandRunner.cancelCard(m.id)}
+                              onSent={(r) => commandRunner.finishSendTask(m.id, { title: `Recall: ${r.product}`, subtitle: `${r.shops.length} ${r.shops.length === 1 ? 'site' : 'sites'}` })}
                             />
                           );
                         })()}

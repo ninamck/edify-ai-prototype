@@ -25,6 +25,7 @@ import { parseRotaRebalance } from './rota/parseRota';
 import { parseVarianceSweep } from './rota/parseSweep';
 import { isSendTask } from '@/components/Pret/tasks/parseTask';
 import { isDailyTask } from '@/components/Pret/dayplan/plans/parseDailyTask';
+import { isRecall } from '@/components/Pret/recall/parseRecall';
 
 // ─── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -962,7 +963,12 @@ export function parseCommand(text: string): CommandIntent | null {
     if (/^\/sweep\b/i.test(trimmed))        return parseVarianceSweep(trimmed) ?? { commandId: 'variance-sweep', args: {}, confidence: 1 };
     if (/^\/(task|checklist)\b/i.test(trimmed)) return { commandId: 'send-task', args: { text: trimmed }, confidence: 1 };
     if (/^\/daily\b/i.test(trimmed)) return { commandId: 'add-daily-task', args: { text: trimmed }, confidence: 1 };
+    if (/^\/recall\b/i.test(trimmed)) return { commandId: 'recall', args: { text: trimmed }, confidence: 1 };
   }
+
+  // "Send a recall to every site" names sites the way a task does, so a
+  // recall is checked before sending a task.
+  if (isRecall(trimmed)) return { commandId: 'recall', args: { text: trimmed }, confidence: 0.96 };
 
   // A daily task is a standing part of the day plan, not a one-off send,
   // so it is checked before sending.
