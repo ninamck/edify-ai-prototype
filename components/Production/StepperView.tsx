@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import BenchLabels, { useBenchLabelJobs, type BenchPacks } from './BenchLabels';
 import type { PackIngredient } from './shelfLifeLabels';
-import { queueLabelJob } from './labelJobs';
+import { passLabelQuality, queueMadeLabelJob } from './labelJobs';
 import { usePlan, type PlanLine } from './PlanStore';
 import PretCrewLineDisplay from './PretCrewLineDisplay';
 import BenchCleanTakeover, { benchCleanSlotAt, logBenchClean, nowInMinutes } from './BenchCleanTakeover';
@@ -462,21 +462,20 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
 
   const onBench = open && !hotMode && !!selectedBench && !!selectedRunId;
 
-  // Demo only: stands in for a team leader passing quality on the PCR screen.
-  function startDemoLabelJob() {
-    if (!currentStep || !selectedBench) return;
-    const { line } = currentStep;
-    queueLabelJob({
-      id: `demo-${line.item.id}-${Date.now()}`,
-      siteId,
-      benchId: selectedBench.id,
-      benchName: selectedBench.name,
-      recipeId: line.recipe.id,
-      recipeName: line.recipe.name,
-      qty: Math.max(1, line.effectivePlanned),
-      passedAt: new Date().toISOString(),
-      passedBy: 'Team leader',
-    });
+  // Demo only: stands in for a team leader passing quality on the PCR screen
+  // with two rejected, for the oldest recipe this bench made that PCR hasn't checked.
+  const uncheckedJob =
+    [...benchLabels.todo, ...benchLabels.done]
+      .filter(j => !j.quality)
+      .sort((a, b) => a.madeAt.localeCompare(b.madeAt))[0] ?? null;
+  function demoQualityCheck() {
+    if (!uncheckedJob) return;
+    const { siteId: jobSite, benchId, recipeId, benchName, recipeName, made } = uncheckedJob;
+    passLabelQuality(
+      { batchId: `demo-pcr-${uncheckedJob.id}`, siteId: jobSite, benchId, recipeId, benchName, recipeName },
+      Math.max(1, made - 2),
+      'Team leader',
+    );
   }
 
   function startStepper(benchId: string, runId: string) {
@@ -502,6 +501,17 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
   function markComplete() {
     if (!currentStep) return;
     const id = currentStep.line.item.id;
+    if (selectedBench) {
+      queueMadeLabelJob({
+        id: `made-${siteId}-${date}-${selectedBench.id}-${selectedRunId}-${id}`,
+        siteId,
+        benchId: selectedBench.id,
+        benchName: selectedBench.name,
+        recipeId: currentStep.line.recipe.id,
+        recipeName: currentStep.line.recipe.name,
+        made: Math.max(1, currentStep.line.effectivePlanned),
+      });
+    }
     setCompletedIds(prev => {
       const next = new Set(prev);
       next.add(id);
@@ -599,7 +609,7 @@ export default function StepperView({ open, onClose, siteId, date = DEMO_TODAY }
                   : null
             }
             onDemoBenchClean={working && !benchClean ? startDemoClean : null}
-            onDemoLabelJob={working ? startDemoLabelJob : null}
+            onDemoLabelJob={working && uncheckedJob ? demoQualityCheck : null}
             labelsToDo={onBench ? benchLabels.todo.length : null}
             onOpenLabels={() => setLabelsOpen(true)}
           />
@@ -776,7 +786,7 @@ function StepperTopBar({
         <button
           type="button"
           onClick={onDemoLabelJob}
-          title="Demo only: pass quality on this recipe so its labels arrive"
+          title="Demo only: PCR passes the oldest unchecked recipe from this bench, with 2 rejected"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -792,7 +802,7 @@ function StepperTopBar({
             cursor: 'pointer',
           }}
         >
-          <Sparkles size={13} /> Demo: quality passed
+          <Sparkles size={13} /> Demo: PCR rejects 2
         </button>
       )}
 

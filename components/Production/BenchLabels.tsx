@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Minus, Plus, Printer, Tag, X } from 'lucide-react';
+import { CheckCircle2, Printer, Tag, X } from 'lucide-react';
+import LabelCountInput from './LabelCountInput';
 import {
   formatHHMM,
   labelsReady,
@@ -27,7 +28,7 @@ export function useBenchLabelJobs(siteId: string, benchId: string | null) {
   const [jobs] = useLabelJobs();
   return useMemo(() => {
     const mine = jobs.filter(j => j.siteId === siteId && j.benchId === benchId);
-    const todo = mine.filter(j => !labelsReady(j)).sort((a, b) => a.passedAt.localeCompare(b.passedAt));
+    const todo = mine.filter(j => !labelsReady(j)).sort((a, b) => a.madeAt.localeCompare(b.madeAt));
     const done = mine
       .filter(j => labelsReady(j))
       .sort((a, b) => (lastPrint(b)?.at ?? '').localeCompare(lastPrint(a)?.at ?? ''));
@@ -39,9 +40,10 @@ type Dialog = { jobId: string; mode: 'print' | 'reprint' } | null;
 type LabelTab = 'food' | 'shelflife';
 
 /**
- * The labeller's side of label printing, inside the bench stepper. Batches
- * that pass quality land quietly in the drawer, counted on the Labels
- * button; the drawer holds everything still to label and what's done today.
+ * The labeller's side of label printing, inside the bench stepper. Recipes
+ * land quietly in the drawer when the bench completes them, counted on the
+ * Labels button; PCR lowers the count if it rejects any. The drawer holds
+ * everything still to label and what's done today.
  */
 export default function BenchLabels({
   siteId,
@@ -256,7 +258,7 @@ function LabelsDrawer({
           <h3 style={sectionTitle}>To label</h3>
           {todo.length === 0 ? (
             <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-              Nothing to label. Batches appear here when they pass the quality check.
+              Nothing to label. Recipes appear here when you tap Complete.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -273,7 +275,8 @@ function LabelsDrawer({
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {done.map(job => {
                 const reprints = job.prints.filter(p => p.reprint).reduce((s, p) => s + p.qty, 0);
-                const spare = stockPrinted(job) - job.qty;
+                const printed = stockPrinted(job);
+                const spare = printed - job.qty;
                 return (
                   <div
                     key={job.id}
@@ -291,9 +294,10 @@ function LabelsDrawer({
                         {job.recipeName}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
-                        {job.qty} printed at {formatHHMM(lastPrint(job)!.at)}
+                        {printed} printed at {formatHHMM(lastPrint(job)!.at)}
                         {reprints > 0 && ` · ${reprints} reprinted`}
-                        {spare > 0 && ` · recounted, bin ${spare} spare`}
+                        {spare > 0 && (job.quality ? ` · ${spare} spare, bin them` : ` · ${spare} extra`)}
+                        {!job.quality && ' · not checked yet'}
                       </div>
                     </div>
                     <button type="button" onClick={() => onPrint(job, 'reprint')} style={smallBtn}>
@@ -473,21 +477,10 @@ function PackLabelDialog({
             The date printed on the original pack.
           </p>
 
-          <div id="pack-qty" style={fieldLabel}>How many</div>
-          <div role="group" aria-labelledby="pack-qty" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-            <button type="button" aria-label="One fewer" onClick={() => setQty(q => Math.max(1, q - 1))} disabled={qty <= 1} style={stepBtn(qty <= 1)}>
-              <Minus size={22} />
-            </button>
-            <span
-              aria-live="polite"
-              style={{ minWidth: 60, textAlign: 'center', fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--color-text-primary)' }}
-            >
-              {qty}
-            </span>
-            <button type="button" aria-label="One more" onClick={() => setQty(q => Math.min(20, q + 1))} disabled={qty >= 20} style={stepBtn(qty >= 20)}>
-              <Plus size={22} />
-            </button>
-          </div>
+          <label htmlFor="pack-qty" style={{ ...fieldLabel, display: 'block' }}>
+            How many
+          </label>
+          <LabelCountInput id="pack-qty" value={qty} onChange={setQty} min={1} max={50} label="How many shelf-life labels" />
         </div>
 
         <div
@@ -520,9 +513,11 @@ function TodoRow({ job, onPrint }: { job: LabelJob; onPrint: (job: LabelJob, mod
   const toPrint = job.qty - printed;
 
   const status =
-    printed === 0
-      ? `${job.qty} passed quality at ${formatHHMM(job.passedAt)}`
-      : `Recounted to ${job.qty}. ${printed} already printed.`;
+    printed > 0
+      ? `${printed} printed, ${toPrint} to go`
+      : job.quality
+        ? `${job.qty} passed quality at ${formatHHMM(job.quality.at)}`
+        : `${job.made} made at ${formatHHMM(job.madeAt)}`;
   const action = (
     <button type="button" onClick={() => onPrint(job, 'print')} style={{ ...primaryBtn, width: '100%' }}>
       <Printer size={18} /> {printed === 0 ? `Print ${job.qty} labels` : `Print ${toPrint} more`}
@@ -561,8 +556,8 @@ function PrintLabelsDialog({
   onClose: () => void;
 }) {
   const remaining = Math.max(0, job.qty - stockPrinted(job));
-  const max = mode === 'print' ? remaining : job.qty;
-  const [qty, setQty] = useState(mode === 'print' ? remaining : 1);
+  const max = mode === 'print' ? 999 : job.qty;
+  const [qty, setQty] = useState(mode === 'print' ? Math.max(1, remaining) : 1);
   const printRef = useRef<HTMLButtonElement>(null);
 
   useEscape(onClose, true);
@@ -624,7 +619,7 @@ function PrintLabelsDialog({
               {mode === 'print' ? 'Print labels' : 'Reprint'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--color-text-secondary)' }}>
-              {job.recipeName} · {job.qty} passed quality
+              {job.recipeName} · {job.quality ? `${job.qty} passed quality` : `${job.made} made`}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}>
@@ -633,43 +628,15 @@ function PrintLabelsDialog({
         </div>
 
         <div style={{ padding: 24 }}>
-          <div id="label-qty" style={fieldLabel}>How many</div>
-          <div role="group" aria-labelledby="label-qty" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              type="button"
-              aria-label="One fewer"
-              onClick={() => setQty(q => Math.max(1, q - 1))}
-              disabled={qty <= 1}
-              style={stepBtn(qty <= 1)}
-            >
-              <Minus size={22} />
-            </button>
-            <span
-              aria-live="polite"
-              style={{
-                minWidth: 80,
-                textAlign: 'center',
-                fontSize: 40,
-                fontWeight: 700,
-                fontVariantNumeric: 'tabular-nums',
-                color: 'var(--color-text-primary)',
-              }}
-            >
-              {qty}
-            </span>
-            <button
-              type="button"
-              aria-label="One more"
-              onClick={() => setQty(q => Math.min(max, q + 1))}
-              disabled={qty >= max}
-              style={stepBtn(qty >= max)}
-            >
-              <Plus size={22} />
-            </button>
-          </div>
+          <label htmlFor="label-qty" style={{ ...fieldLabel, display: 'block' }}>
+            How many
+          </label>
+          <LabelCountInput id="label-qty" value={qty} onChange={setQty} min={1} max={max} label={`How many labels to ${verb.toLowerCase()}`} />
           {mode === 'print' && (
             <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
-              One for each that passed quality.
+              {job.quality
+                ? 'One for each that passed quality. Change it if you need more or fewer.'
+                : 'One for each you made. If quality rejects any, bin their labels.'}
             </p>
           )}
         </div>
@@ -805,19 +772,3 @@ const fieldLabel: React.CSSProperties = {
   color: 'var(--color-text-muted)',
   marginBottom: 8,
 };
-
-function stepBtn(disabled: boolean): React.CSSProperties {
-  return {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    border: '1.5px solid var(--color-border)',
-    background: '#ffffff',
-    color: 'var(--color-text-primary)',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.4 : 1,
-  };
-}

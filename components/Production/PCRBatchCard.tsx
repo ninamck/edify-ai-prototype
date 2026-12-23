@@ -19,12 +19,13 @@ import { wasteLogUrlForBatch } from './wasteRouting';
 import { defaultOperatorForSite, operatorsForSite } from './pcrFixtures';
 import {
   formatHHMM,
+  labelJobForBatch,
   labelsReady,
   lastPrint,
-  queueLabelJob,
+  passLabelQuality,
   stockPrinted,
   useLabelJobs,
-  withdrawLabelJob,
+  withdrawLabelQuality,
   type LabelJob,
 } from './labelJobs';
 import {
@@ -123,44 +124,38 @@ export default function PCRBatchCard({
   const lockedReadOnly = !canSign || isDone;
 
   const [labelJobs] = useLabelJobs();
-  const labelJob = labelJobs.find(j => j.id === batch.id) ?? null;
+  const batchRef =
+    item && recipe ? { batchId: batch.id, siteId: item.siteId, benchId: batch.benchId, recipeId: recipe.id } : null;
+  // The bench may have printed before this check; that job is picked up here.
+  const labelJob = batchRef ? labelJobForBatch(labelJobs, batchRef) : null;
+  const checkedJob = labelJob?.quality?.batchId === batch.id ? labelJob : null;
   const passedQty = Math.max(0, made - rejected);
-  const labelsOn = labelsReady(labelJob);
+  const labelsOn = labelsReady(checkedJob);
 
   // The checker can leave this screen while the bench labels; coming back
   // picks the review up from the label job.
   const restored = useRef(false);
   useEffect(() => {
-    if (restored.current || lockedReadOnly || !labelJob) return;
+    if (restored.current || lockedReadOnly || !checkedJob) return;
     restored.current = true;
     if (qualityCheck == null) {
       setQualityCheck('pass');
-      setRejected(Math.max(0, made - labelJob.qty));
+      setRejected(Math.max(0, made - checkedJob.qty));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [labelJob, lockedReadOnly]);
+  }, [checkedJob, lockedReadOnly]);
 
-  // Passing quality sends the good units to the bench to label. The checker
+  // Passing quality sets the label count to the good units. The checker
   // ticks the label check only after the bench has printed them.
   const prevQuality = useRef(qualityCheck);
   useEffect(() => {
     const wasPassed = prevQuality.current === 'pass';
     prevQuality.current = qualityCheck;
-    if (lockedReadOnly || !requiresLabel || !item || !recipe || !bench) return;
+    if (lockedReadOnly || !requiresLabel || !batchRef || !recipe || !bench) return;
     if (qualityCheck === 'pass' && passedQty > 0) {
-      queueLabelJob({
-        id: batch.id,
-        siteId: item.siteId,
-        benchId: batch.benchId,
-        benchName: bench.name,
-        recipeId: recipe.id,
-        recipeName: recipe.name,
-        qty: passedQty,
-        passedAt: new Date().toISOString(),
-        passedBy: initialSigner,
-      });
-    } else if (labelJob && wasPassed) {
-      withdrawLabelJob(batch.id);
+      passLabelQuality({ ...batchRef, benchName: bench.name, recipeName: recipe.name }, passedQty, initialSigner);
+    } else if (checkedJob && wasPassed) {
+      withdrawLabelQuality(batch.id);
       setLabelCheck(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -168,9 +163,9 @@ export default function PCRBatchCard({
 
   // A recount after printing means the labels need checking again.
   useEffect(() => {
-    if (lockedReadOnly || !labelJob) return;
+    if (lockedReadOnly || !checkedJob) return;
     if (labelCheck === 'pass' && !labelsOn) setLabelCheck(null);
-  }, [labelJob, labelCheck, labelsOn, lockedReadOnly]);
+  }, [checkedJob, labelCheck, labelsOn, lockedReadOnly]);
 
   // Auto-complete: when all required answers are provided AND the manager
   // is signing fresh (not already-done), fire the appropriate callback.
@@ -257,7 +252,7 @@ export default function PCRBatchCard({
                 <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{draft.rejected}</strong>
               </>
             )}
-            {labelJob && labelsReady(labelJob) && <> · labels printed {formatHHMM(lastPrint(labelJob)!.at)}</>}
+            {checkedJob && labelsReady(checkedJob) && <> · labels printed {formatHHMM(lastPrint(checkedJob)!.at)}</>}
           </div>
         </div>
         {failed && (
@@ -391,7 +386,7 @@ export default function PCRBatchCard({
             />
             {!isDone && (
               <LabelStatus
-                job={labelJob}
+                job={qualityCheck === 'pass' ? checkedJob : labelJob}
                 benchName={bench.name}
                 qualityPassed={qualityCheck === 'pass' && passedQty > 0}
               />
@@ -431,7 +426,8 @@ function LabelStatus({
   let text: string;
   let tone: 'muted' | 'waiting' | 'done' = 'waiting';
   if (!qualityPassed) {
-    text = `Labels print at ${benchName} once quality passes`;
+    const early = job ? stockPrinted(job) : 0;
+    text = early > 0 ? `${early} already printed at ${benchName}` : `Labels print at ${benchName}`;
     tone = 'muted';
   } else if (!job) {
     text = `Sending to ${benchName}`;

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Minus, Plus, Printer, Tag, X } from 'lucide-react';
+import { Printer, Tag, X } from 'lucide-react';
 import { usePretState } from '@/components/Pret/pretStore';
+import LabelCountInput from './LabelCountInput';
 import { componentPrepWork, getIngredient, getRecipe, ingredientUsageFor } from './fixtures';
 import { formatHHMM } from './labelJobs';
 import type { PlanLine } from './PlanStore';
@@ -75,6 +76,8 @@ function formatAmount(q: number, unit: 'g' | 'ml' | 'unit'): string {
   return `${Math.round(q).toLocaleString('en-GB')}${unit}`;
 }
 
+const MAX_PER_TUB = 50;
+
 type Printed = Record<string, { qty: number; at: string }[]>;
 const NONE: Printed = {};
 
@@ -103,7 +106,6 @@ export function useWeighUpPrints() {
 export default function WeighUpLabelsButton({ lines }: { lines: WeighUpLine[] }) {
   const { printed, print: record } = useWeighUpPrints();
   const [open, setOpen] = useState(false);
-  const printedCount = lines.filter(l => printed[l.id]?.length).length;
 
   function print(qtyById: Record<string, number>) {
     record(qtyById);
@@ -135,14 +137,6 @@ export default function WeighUpLabelsButton({ lines }: { lines: WeighUpLine[] })
       >
         <Tag size={15} />
         Print labels
-        {printedCount > 0 && (
-          <span
-            aria-label={`${printedCount} of ${lines.length} tubs printed`}
-            style={{ fontWeight: 600, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}
-          >
-            {printedCount}/{lines.length}
-          </span>
-        )}
       </button>
       {open && typeof document !== 'undefined' &&
         createPortal(
@@ -181,7 +175,7 @@ function WeighUpDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const set = (id: string, n: number) => setQty(prev => ({ ...prev, [id]: Math.max(0, Math.min(20, n)) }));
+  const set = (id: string, n: number) => setQty(prev => ({ ...prev, [id]: Math.max(0, Math.min(MAX_PER_TUB, n)) }));
 
   return (
     <div
@@ -288,26 +282,15 @@ function WeighUpDialog({
                     {last && ` · printed ${formatHHMM(last.at)}`}
                   </div>
                 </div>
-                <div role="group" aria-label={`Labels for ${line.ingredient}, ${line.forName}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button type="button" aria-label="One fewer" onClick={() => set(line.id, n - 1)} disabled={n === 0} style={stepBtn(n === 0)}>
-                    <Minus size={18} />
-                  </button>
-                  <span
-                    aria-live="polite"
-                    style={{
-                      minWidth: 32,
-                      textAlign: 'center',
-                      fontSize: 20,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: n === 0 ? 'var(--color-text-muted)' : 'var(--color-text-primary)',
-                    }}
-                  >
-                    {n}
-                  </span>
-                  <button type="button" aria-label="One more" onClick={() => set(line.id, n + 1)} disabled={n >= 20} style={stepBtn(n >= 20)}>
-                    <Plus size={18} />
-                  </button>
+                <div role="group" aria-label={`Labels for ${line.ingredient}, ${line.forName}`}>
+                  <LabelCountInput
+                    size="sm"
+                    value={n}
+                    onChange={v => set(line.id, v)}
+                    min={0}
+                    max={MAX_PER_TUB}
+                    label={`Labels for ${line.ingredient}, ${line.forName}`}
+                  />
                 </div>
               </li>
             );
@@ -387,19 +370,3 @@ const iconBtn: React.CSSProperties = {
   cursor: 'pointer',
   flexShrink: 0,
 };
-
-function stepBtn(disabled: boolean): React.CSSProperties {
-  return {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    border: '1.5px solid var(--color-border)',
-    background: '#ffffff',
-    color: 'var(--color-text-primary)',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.4 : 1,
-  };
-}
