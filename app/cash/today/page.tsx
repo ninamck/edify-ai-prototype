@@ -24,13 +24,14 @@ import {
   tillCountGbp,
   timeOf,
   tillDataTo,
+  tillsOf,
   todaysCounts,
   toleranceOf,
 } from '@/components/Pret/cashStore';
-import { hmLabel } from '@/components/Pret/cashFixtures';
+import { hm, hmLabel } from '@/components/Pret/cashFixtures';
 import { dunkinCashDue, useCashAudience, useDunkinCash, usePretProcess } from '@/components/Pret/cashOperators';
 import { paidOutSummary, paidOutsFor, usePaidOutNotes } from '@/components/Pret/paidOuts';
-import { useSetupList, useSetupValue, useShopBanking } from '@/components/Pret/cashSetup';
+import { SAFE_AT_OPENING, useSetupList, useSetupValue, useShopBanking } from '@/components/Pret/cashSetup';
 import CashActions from '@/components/Pret/cash/CashActions';
 import { useCloseProgress } from '@/components/Pret/cash/CloseFlow';
 
@@ -105,10 +106,28 @@ function CashToday() {
       sub: `${exposure.oldestDay !== undefined ? `Oldest ${-exposure.oldestDay} ${exposure.oldestDay === -1 ? 'day' : 'days'}. ` : ''}${collector ? 'Next collection' : 'Next bank day'} ${nextCollection}.`,
       warn: exposure.oldestDay !== undefined && exposure.oldestDay <= -3,
     };
+  const minute = nowMinute(now);
+  const opensAt = hm(shop.open);
+  const openingDue = safeCounts.includes(SAFE_AT_OPENING) && minute >= opensAt - 60 && minute < opensAt + 90
+    && !today.some(c => c.kind === 'safe-float');
+  const afterClose = minute >= hm(shop.close);
+  const drawerTills = shop.tills.filter(t => !shop.noDrawer?.includes(t));
+  const tillsCounted = new Set(today.filter(c => c.kind === 'cash-out').flatMap(tillsOf));
+  const tillsLeft = progress.close ? 0 : drawerTills.filter(t => !tillsCounted.has(t)).length;
+  const oneTill = shop.tills.length === 1;
+  const zRead = `Closed at ${shop.close}, ${oneTill ? 'Z-read' : 'Z-reads'} in.`;
   const tillData = `Till data up to ${hmLabel(dataTo)}, ${lag} minutes behind.${lag > 20 ? ' Expected cash updates when it arrives.' : ''}`;
   const tillsCard = dunkin
-    ? { value: `${money(dunkinCashDue(shop, progress.todays, dataTo).due)} cash due`, sub: `So far today. ${tillData}`, warn: lag > 20 }
-    : { value: `${shop.tills.length} ${shop.tills.length === 1 ? 'till' : 'tills'}`, sub: tillData, warn: lag > 20 };
+    ? afterClose
+      ? { value: `${money(dunkinCashDue(shop, progress.todays, hm(shop.close)).due)} cash due`, sub: zRead, warn: false }
+      : { value: `${money(dunkinCashDue(shop, progress.todays, dataTo).due)} cash due`, sub: `So far today. ${tillData}`, warn: lag > 20 }
+    : afterClose
+      ? {
+        value: oneTill ? 'Till closed' : 'Tills closed',
+        sub: audience === 'pub' ? zRead : `${zRead} ${drawerTills.length - tillsLeft} of ${drawerTills.length} counted.`,
+        warn: false,
+      }
+      : { value: `${shop.tills.length} ${oneTill ? 'till' : 'tills'}`, sub: tillData, warn: lag > 20 };
 
   return (
     <div style={ui.page}>
@@ -145,7 +164,8 @@ function CashToday() {
         </Notice>
       ))}
 
-      <CashActions audience={audience} tills={tillsCard} safe={safeCard} bags={bagsCard} setup={actionSetup} paidOutsToExplain={paidOuts.open.length} />
+      <CashActions audience={audience} tills={tillsCard} safe={safeCard} bags={bagsCard} setup={actionSetup} paidOutsToExplain={paidOuts.open.length}
+        openingDue={openingDue} tillsLeft={afterClose ? tillsLeft : undefined} />
 
       <section style={ui.card} aria-labelledby="counts-h">
         <h2 id="counts-h" style={ui.h2}>Counts today</h2>

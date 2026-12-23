@@ -49,9 +49,14 @@ const SAFE_ACTIONS: [string, Action][] = [
   [SAFE_AT_CLOSE, { label: 'Closing safe count', href: '/cash/count?kind=safe-close' }],
 ];
 
-/** What the shop holds, with what the manager can do about each, and no times or statuses. */
-export default function CashActions({ audience, tills, safe, bags, setup, paidOutsToExplain }: {
+/**
+ * What the shop holds, with what the manager can do about each. The only time
+ * cues: the opening safe count while it is due, and after close, closing the
+ * tills in place of skims and spot checks. `tillsLeft` is set only after close.
+ */
+export default function CashActions({ audience, tills, safe, bags, setup, paidOutsToExplain, openingDue, tillsLeft }: {
   audience: CashAudience; tills: CardState; safe: CardState; bags: CardState; setup: ActionSetup; paidOutsToExplain?: number;
+  openingDue?: boolean; tillsLeft?: number;
 }) {
   const paidOuts: Action = { label: 'Paid outs', href: '/cash/paid-outs', note: paidOutsToExplain ? `${paidOutsToExplain} to explain` : undefined };
   const tillActions: Record<CashAudience, Action[]> = {
@@ -77,8 +82,16 @@ export default function CashActions({ audience, tills, safe, bags, setup, paidOu
       { label: 'Close a till', href: '/cash/count?kind=cash-out' },
     ],
   };
+  const afterClose = tillsLeft !== undefined;
+  const closeNote = !tillsLeft ? 'Counted' : audience === 'dunkin' ? 'To count' : `${tillsLeft} to count`;
+  const tillsNow = afterClose
+    ? tillActions[audience]
+      .filter(a => !/kind=(skim|spot-check)/.test(a.href) && !(audience === 'pub' && a.href.endsWith('kind=cash-out')))
+      .map(a => (a.href.endsWith('kind=cash-out') ? { ...a, note: closeNote } : a))
+    : tillActions[audience];
   const safeActions: Action[] = [
-    ...SAFE_ACTIONS.filter(([when]) => setup.safeCounts.includes(when)).map(([, a]) => a),
+    ...SAFE_ACTIONS.filter(([when]) => setup.safeCounts.includes(when))
+      .map(([when, a]) => (openingDue && when === SAFE_AT_OPENING ? { ...a, note: 'Due now' } : a)),
     { label: 'Ad hoc safe count', href: '/cash/count?kind=safe-check' },
   ];
   const bankActions: Action[] = [
@@ -86,11 +99,12 @@ export default function CashActions({ audience, tills, safe, bags, setup, paidOu
     ...(setup.charity ? [{ label: 'Charity banking', href: '/cash/charity' }] : []),
     ...(setup.change ? [{ label: 'Record change received', href: '/cash/change' }] : []),
   ];
+  const tillsCard = <ActionCard key="tills" id="tills-h" title={audience === 'dunkin' ? 'Till' : 'Tills'} state={tills} actions={setup.paidOuts ? [...tillsNow, paidOuts] : tillsNow} />;
+  const safeCard = <ActionCard key="safe" id="safe-h" title="Safe" state={safe} actions={safeActions} />;
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-        <ActionCard id="tills-h" title={audience === 'dunkin' ? 'Till' : 'Tills'} state={tills} actions={setup.paidOuts ? [...tillActions[audience], paidOuts] : tillActions[audience]} />
-        <ActionCard id="safe-h" title="Safe" state={safe} actions={safeActions} />
+        {openingDue ? [safeCard, tillsCard] : [tillsCard, safeCard]}
         <ActionCard id="banking-h" title="Banking" state={bags} actions={bankActions} />
       </div>
       <div>

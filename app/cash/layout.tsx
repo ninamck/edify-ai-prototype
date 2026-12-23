@@ -24,10 +24,9 @@ export default function CashLayout({ children }: { children: React.ReactNode }) 
     >
       {!isMobile && <Sidebar />}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-        <AreaTopBar title="Cash" tabs={CASH_TABS[audience]} backTo="/" />
+        <AreaTopBar title="Cash" tabs={CASH_TABS[audience]} backTo="/" rightSlot={<CashDemoBar />} />
         <div style={{ flex: 1, minHeight: 0, overflow: 'auto', position: 'relative' }}>{children}</div>
       </div>
-      <CashDemoBar />
     </div>
   );
 }
